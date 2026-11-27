@@ -67,6 +67,7 @@ fn replace_from_staging(
         &update.file_url(&update.plan.launcher.name),
         &update.plan.launcher,
         &staged_launcher,
+        &update.user_agent,
     )?;
     make_executable(&staged_launcher)?;
     let swapped = swap_in_hooks(&staged_hooks, exe_dir)?;
@@ -103,7 +104,12 @@ fn download_hooks(
             continue;
         };
         let staged_path = staging.join(&hook.file.name);
-        download_verified(&update.file_url(&hook.file.name), &hook.file, &staged_path)?;
+        download_verified(
+            &update.file_url(&hook.file.name),
+            &hook.file,
+            &staged_path,
+            &update.user_agent,
+        )?;
         staged.push((profile.hook_dll_name(), staged_path));
     }
     if staged.is_empty() {

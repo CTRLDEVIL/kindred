@@ -10,8 +10,8 @@ pub fn base_url_of(manifest_url: &str) -> &str {
         .map_or(manifest_url, |slash| &manifest_url[..=slash])
 }
 
-pub fn http_get(url: &str, max_bytes: u64) -> Result<Vec<u8>, UpdateError> {
-    get_bytes(http_agent().get(url), max_bytes)
+pub fn http_get(url: &str, max_bytes: u64, user_agent: &str) -> Result<Vec<u8>, UpdateError> {
+    get_bytes(http_agent(user_agent).get(url), max_bytes)
 }
 
 fn get_bytes(
@@ -27,22 +27,21 @@ fn get_bytes(
         .map_err(|error| UpdateError::Network(error.to_string()))
 }
 
-pub(super) fn open_download(url: &str) -> Result<impl std::io::Read + use<>, UpdateError> {
-    let response = http_agent()
+pub(super) fn open_download(
+    url: &str,
+    user_agent: &str,
+) -> Result<impl std::io::Read + use<>, UpdateError> {
+    let response = http_agent(user_agent)
         .get(url)
         .call()
         .map_err(describe_request_error)?;
     Ok(response.into_body().into_reader())
 }
 
-fn http_agent() -> Agent {
+fn http_agent(user_agent: &str) -> Agent {
     Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(HTTP_TIMEOUT_SECONDS)))
-        .user_agent(format!(
-            "kindred-launcher/{} ({})",
-            env!("CARGO_PKG_VERSION"),
-            std::env::consts::OS
-        ))
+        .user_agent(user_agent)
         .build()
         .into()
 }

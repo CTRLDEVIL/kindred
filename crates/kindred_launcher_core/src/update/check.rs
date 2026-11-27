@@ -13,6 +13,7 @@ pub struct AvailableUpdate {
     pub manifest: Manifest,
     pub plan: UpdatePlan,
     pub base_url: String,
+    pub user_agent: String,
 }
 
 impl AvailableUpdate {
@@ -31,10 +32,11 @@ pub fn check_for_update(
     own: &OwnBuild,
     platform: &str,
     default_game_id: &str,
+    user_agent: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
-    let manifest_bytes = http_get(manifest_url, MAX_MANIFEST_BYTES)?;
+    let manifest_bytes = http_get(manifest_url, MAX_MANIFEST_BYTES, user_agent)?;
     let signature_url = format!("{manifest_url}{MANIFEST_SIGNATURE_SUFFIX}");
-    let signature_bytes = http_get(&signature_url, SIGNATURE_MAX_BYTES)?;
+    let signature_bytes = http_get(&signature_url, SIGNATURE_MAX_BYTES, user_agent)?;
     verify_manifest_signature(&manifest_bytes, &signature_bytes, public_key_hex)?;
     let manifest = parse_manifest(&manifest_bytes)?;
     if !is_newer(own, &manifest) {
@@ -45,5 +47,6 @@ pub fn check_for_update(
         manifest,
         plan,
         base_url: base_url_of(manifest_url).to_owned(),
+        user_agent: user_agent.to_owned(),
     }))
 }

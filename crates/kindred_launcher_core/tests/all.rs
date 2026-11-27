@@ -12,3 +12,5 @@ mod scratch;
 mod steam_discovery;
 #[path = "vdf.rs"]
 mod vdf;
+#[path = "user_agent.rs"]
+mod user_agent;

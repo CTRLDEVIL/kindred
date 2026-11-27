@@ -31,14 +31,15 @@ pub fn download_verified(
     url: &str,
     expected: &ManifestFile,
     destination: &Path,
+    user_agent: &str,
 ) -> Result<(), UpdateError> {
-    match download_once(url, expected, destination) {
+    match download_once(url, expected, destination, user_agent) {
         Err(UpdateError::FileMismatch(_)) => {
             let unique = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_nanos());
             let retry_url = with_query(url, RETRY_QUERY_KEY, &unique.to_string());
-            download_once(&retry_url, expected, destination).map_err(|error| match error {
+            download_once(&retry_url, expected, destination, user_agent).map_err(|error| match error {
                 UpdateError::FileMismatch(name) => UpdateError::StaleCopy(name),
                 other => other,
             })
@@ -51,8 +52,9 @@ fn download_once(
     url: &str,
     expected: &ManifestFile,
     destination: &Path,
+    user_agent: &str,
 ) -> Result<(), UpdateError> {
-    let mut reader = open_download(url)?.take(expected.size.saturating_add(1));
+    let mut reader = open_download(url, user_agent)?.take(expected.size.saturating_add(1));
     let mut file = std::fs::File::create(destination)?;
     let mut hasher = Sha256::new();
     let mut chunk = vec![0u8; COPY_CHUNK_BYTES];
