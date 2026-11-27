@@ -1,8 +1,10 @@
 pub mod app_identity;
 pub mod config;
+pub mod copy_feedback;
 pub mod install;
 pub mod log_upload;
 pub mod logs;
+pub mod motion;
 pub mod profile;
 pub mod proton;
 pub mod second_copy;

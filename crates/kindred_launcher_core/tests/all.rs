@@ -1,9 +1,13 @@
 #[path = "channel.rs"]
 mod channel;
+#[path = "copy_feedback.rs"]
+mod copy_feedback;
 #[path = "log_upload.rs"]
 mod log_upload;
 #[path = "made_up_game.rs"]
 mod made_up_game;
+#[path = "motion.rs"]
+mod motion;
 #[path = "proton.rs"]
 mod proton;
 #[path = "scratch/mod.rs"]
