@@ -1,4 +1,6 @@
-use kindred_launcher_core::steam::{VdfError, VdfNode, library_paths, manifest_install_dir, parse_vdf};
+use kindred_launcher_core::steam::{
+    VdfError, VdfNode, library_paths, manifest_install_dir, parse_vdf,
+};
 
 const LIBRARY_FOLDERS: &str = r#"
 "libraryfolders"
@@ -36,7 +38,7 @@ const APP_MANIFEST: &str = r#"
 "AppState"
 {
 	"appid"		"1113560"
-	"installdir"		"NieR Replicant ver.1.22474487139"
+	"installdir"		"Made Up Game 1.0"
 	// comment line
 	"StateFlags"		"4"
 }
@@ -78,7 +80,7 @@ fn old_style_library_list_with_bare_paths_is_read() {
 fn manifest_install_dir_is_read_and_comments_are_skipped() {
     assert_eq!(
         manifest_install_dir(APP_MANIFEST).as_deref(),
-        Some("NieR Replicant ver.1.22474487139")
+        Some("Made Up Game 1.0")
     );
 }
 

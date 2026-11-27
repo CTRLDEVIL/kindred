@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
+use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::proton::{
     environ_uses_prefix, exe_defaults_key, find_proton_files_dir, key_is_empty, override_is_set,
     override_key, override_keys,
 };
-use kindred_launcher_core::GameProfile;
 
-use crate::made_up_game::{MADE_UP_GAME};
+use crate::made_up_game::MADE_UP_GAME;
 
 #[test]
 fn proton_files_dir_is_taken_from_the_config_info_paths() {
@@ -33,9 +33,7 @@ fn a_busy_prefix_is_found_in_a_process_environment() {
 
 #[test]
 fn override_key_targets_the_game_exe_and_detection_reads_wine_output() {
-    assert!(
-        override_key(MADE_UP_GAME.exe_names()[0]).ends_with("MadeUp.exe\\DllOverrides")
-    );
+    assert!(override_key(MADE_UP_GAME.exe_names()[0]).ends_with("MadeUp.exe\\DllOverrides"));
     assert!(override_is_set(
         "    xinput9_1_0    REG_SZ    native,builtin"
     ));

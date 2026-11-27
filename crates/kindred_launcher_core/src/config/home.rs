@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use crate::app_identity::AppIdentity;
 use crate::config::{
-    CONFIG_DIR_ENV_SUFFIX, CONFIG_FILE_NAME, LOCK_FILE_NAME, LOCK_RETRY_COUNT,
-    LOCK_RETRY_PAUSE_MS, SECOND_LAUNCHER_DIR_NAME,
+    CONFIG_DIR_ENV_SUFFIX, CONFIG_FILE_NAME, LOCK_FILE_NAME, LOCK_RETRY_COUNT, LOCK_RETRY_PAUSE_MS,
+    SECOND_LAUNCHER_DIR_NAME,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +29,12 @@ impl ConfigHome {
     pub fn holds_lock(&self) -> bool {
         self.lock.is_some()
     }
+}
+
+enum LockOutcome {
+    Held(File),
+    TakenByAnother,
+    Unavailable,
 }
 
 static PROCESS_HOME: OnceLock<Option<ConfigHome>> = OnceLock::new();
@@ -89,12 +95,6 @@ pub fn open_config_home(
             })
         }
     }
-}
-
-enum LockOutcome {
-    Held(File),
-    TakenByAnother,
-    Unavailable,
 }
 
 fn take_lock(dir: &Path, retries: u32) -> LockOutcome {

@@ -10,6 +10,7 @@ use kindred_hook::net::LOG_ENV_SUFFIX;
 use crate::app_identity::AppIdentity;
 use crate::config::data_dir;
 use crate::install::end_process_group;
+use crate::profile::GameProfile;
 use crate::second_copy::{
     CopyCommand, LOGS_FOLDER_NAME, ProtonSetup, SECOND_COPY_LOG_NAME, TOOL_MANIFEST_NAME,
     copy_command, copy_environment, proton_script_from_config_info, required_tool_app_id,
@@ -93,8 +94,8 @@ impl Sink {
     }
 }
 
-pub fn build_command(
-    game: &GameInstall,
+pub fn build_command<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
     link_port: u16,
     name: &str,
     boot_slot: Option<u8>,
@@ -109,7 +110,13 @@ pub fn build_command(
     } else {
         Some(proton_setup(game)?)
     };
-    let mut envs = copy_environment(game.profile.env_prefixes(), link_port, name, boot_slot, new_game);
+    let mut envs = copy_environment(
+        game.profile.env_prefixes(),
+        link_port,
+        name,
+        boot_slot,
+        new_game,
+    );
     if let Some(log_path) = log_path {
         envs.push((
             game.profile.second_copy_env_name(LOG_ENV_SUFFIX),
@@ -156,7 +163,7 @@ pub fn start_second_copy(command: &CopyCommand, app: &AppIdentity) -> Result<Sec
     })
 }
 
-fn proton_setup(game: &GameInstall) -> Result<ProtonSetup, String> {
+fn proton_setup<P: GameProfile + 'static>(game: &GameInstall<P>) -> Result<ProtonSetup, String> {
     let compat = game.proton_compat_dir();
     let config_info = std::fs::read_to_string(compat.join("config_info")).map_err(|error| {
         format!(

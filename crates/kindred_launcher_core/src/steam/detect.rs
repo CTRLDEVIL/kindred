@@ -11,10 +11,10 @@ const REGISTRY_KEY: &str = "HKCU\\Software\\Valve\\Steam";
 const REGISTRY_VALUE: &str = "SteamPath";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-pub fn detect_game(
-    profile: &'static dyn GameProfile,
+pub fn detect_game<P: GameProfile + 'static>(
+    profile: &'static P,
     configured_game_dir: Option<&Path>,
-) -> Option<GameInstall> {
+) -> Option<GameInstall<P>> {
     if let Some(game_dir) = configured_game_dir.filter(|dir| dir.is_dir()) {
         return Some(install_from_game_dir(profile, game_dir));
     }

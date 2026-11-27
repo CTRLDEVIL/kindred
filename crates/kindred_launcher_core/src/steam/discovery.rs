@@ -2,8 +2,8 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use kindred_hook::build_gate::PE_HEADER_READ_LEN;
 use crate::profile::GameProfile;
+use kindred_hook::build_gate::PE_HEADER_READ_LEN;
 
 use crate::steam::library::{library_paths, manifest_install_dir};
 
@@ -12,15 +12,26 @@ const REG_VALUE_TYPE: &str = "REG_SZ";
 const WINDOWS_DEFAULT_STEAM_PATHS: [&str; 2] =
     ["C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam"];
 
-#[derive(Debug, Clone)]
-pub struct GameInstall {
-    pub profile: &'static dyn GameProfile,
+#[derive(Debug)]
+pub struct GameInstall<P: GameProfile + 'static> {
+    pub profile: &'static P,
     pub game_dir: PathBuf,
     pub steamapps_dir: PathBuf,
     pub proton_prefix: Option<PathBuf>,
 }
 
-impl PartialEq for GameInstall {
+impl<P: GameProfile + 'static> Clone for GameInstall<P> {
+    fn clone(&self) -> Self {
+        Self {
+            profile: self.profile,
+            game_dir: self.game_dir.clone(),
+            steamapps_dir: self.steamapps_dir.clone(),
+            proton_prefix: self.proton_prefix.clone(),
+        }
+    }
+}
+
+impl<P: GameProfile + 'static> PartialEq for GameInstall<P> {
     fn eq(&self, other: &Self) -> bool {
         self.profile.game_id() == other.profile.game_id()
             && self.game_dir == other.game_dir
@@ -29,9 +40,9 @@ impl PartialEq for GameInstall {
     }
 }
 
-impl Eq for GameInstall {}
+impl<P: GameProfile + 'static> Eq for GameInstall<P> {}
 
-impl GameInstall {
+impl<P: GameProfile + 'static> GameInstall<P> {
     pub fn exe_path(&self) -> PathBuf {
         let names = self.profile.exe_names();
         let present = names
@@ -95,7 +106,10 @@ pub fn parse_reg_query_value(output: &str) -> Option<String> {
     })
 }
 
-pub fn find_game(profile: &'static dyn GameProfile, steam_roots: &[PathBuf]) -> Option<GameInstall> {
+pub fn find_game<P: GameProfile + 'static>(
+    profile: &'static P,
+    steam_roots: &[PathBuf],
+) -> Option<GameInstall<P>> {
     let mut libraries: Vec<PathBuf> = Vec::new();
     for root in steam_roots {
         push_unique(&mut libraries, root.clone());
@@ -114,7 +128,10 @@ pub fn find_game(profile: &'static dyn GameProfile, steam_roots: &[PathBuf]) -> 
         .find_map(|library| install_in_library(profile, library))
 }
 
-pub fn install_from_game_dir(profile: &'static dyn GameProfile, game_dir: &Path) -> GameInstall {
+pub fn install_from_game_dir<P: GameProfile + 'static>(
+    profile: &'static P,
+    game_dir: &Path,
+) -> GameInstall<P> {
     let steamapps_dir = game_dir
         .parent()
         .and_then(Path::parent)
@@ -127,7 +144,10 @@ pub fn install_from_game_dir(profile: &'static dyn GameProfile, game_dir: &Path)
     }
 }
 
-fn install_in_library(profile: &'static dyn GameProfile, library: &Path) -> Option<GameInstall> {
+fn install_in_library<P: GameProfile + 'static>(
+    profile: &'static P,
+    library: &Path,
+) -> Option<GameInstall<P>> {
     let steamapps_dir = library.join("steamapps");
     let manifest = std::fs::read_to_string(
         steamapps_dir.join(format!("appmanifest_{}.acf", profile.steam_app_id())),
@@ -143,7 +163,7 @@ fn install_in_library(profile: &'static dyn GameProfile, library: &Path) -> Opti
     })
 }
 
-fn existing_prefix(profile: &dyn GameProfile, steamapps_dir: &Path) -> Option<PathBuf> {
+fn existing_prefix<P: GameProfile>(profile: &P, steamapps_dir: &Path) -> Option<PathBuf> {
     let prefix = steamapps_dir
         .join("compatdata")
         .join(profile.steam_app_id())

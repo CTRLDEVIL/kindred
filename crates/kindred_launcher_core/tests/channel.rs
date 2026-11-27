@@ -1,8 +1,7 @@
-use kindred_launcher_core::update::{
-    BuildInputs, Channel, channel_label, resolve_build_config,
-    verify_manifest_signature,
-};
 use kindred_launcher_core::log_upload::log_upload_offered;
+use kindred_launcher_core::update::{
+    BuildInputs, Channel, channel_label, resolve_build_config, verify_manifest_signature,
+};
 
 const DEV_KEY: &str = "dev-key";
 const DEV_URL: &str = "https://dev.invalid/manifest.json";

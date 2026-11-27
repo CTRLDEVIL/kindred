@@ -3,11 +3,9 @@ use std::process::Command;
 
 use thiserror::Error;
 
-use crate::proton::{
-    DLL_OVERRIDE_VALUE, find_proton_files_dir, prefix_is_busy,
-};
-use crate::steam::GameInstall;
 use crate::profile::GameProfile;
+use crate::proton::{DLL_OVERRIDE_VALUE, find_proton_files_dir, prefix_is_busy};
+use crate::steam::GameInstall;
 
 #[derive(Debug, Error)]
 pub enum OverrideError {
@@ -89,7 +87,10 @@ pub fn override_is_set(reg_query_output: &str) -> bool {
     reg_query_output.contains(DLL_OVERRIDE_VALUE)
 }
 
-pub fn add_override(game: &GameInstall, user_reg_backup_suffix: &str) -> Result<bool, OverrideError> {
+pub fn add_override<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
+    user_reg_backup_suffix: &str,
+) -> Result<bool, OverrideError> {
     let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
         return Ok(false);
     };
@@ -123,8 +124,8 @@ pub fn add_override(game: &GameInstall, user_reg_backup_suffix: &str) -> Result<
     Ok(true)
 }
 
-pub fn remove_override(
-    game: &GameInstall,
+pub fn remove_override<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
     user_reg_backup_suffix: &str,
 ) -> Result<bool, OverrideError> {
     let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
@@ -147,8 +148,8 @@ pub fn remove_override(
 
 /// Deletes the override keys of this game, and their parents, where they hold nothing; returns
 /// the keys deleted. Keys with any value or subkey are left as they are.
-pub fn remove_empty_override_keys(
-    game: &GameInstall,
+pub fn remove_empty_override_keys<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
     user_reg_backup_suffix: &str,
 ) -> Result<Vec<String>, OverrideError> {
     let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
@@ -171,8 +172,8 @@ pub fn remove_empty_override_keys(
     Ok(deleted)
 }
 
-fn tools_for(
-    game: &GameInstall,
+fn tools_for<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
     user_reg_backup_suffix: &str,
 ) -> Result<Option<ProtonTools>, OverrideError> {
     if cfg!(windows) {

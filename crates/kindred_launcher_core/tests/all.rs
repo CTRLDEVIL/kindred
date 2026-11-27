@@ -1,5 +1,7 @@
 #[path = "channel.rs"]
 mod channel;
+#[path = "log_upload.rs"]
+mod log_upload;
 #[path = "made_up_game.rs"]
 mod made_up_game;
 #[path = "proton.rs"]

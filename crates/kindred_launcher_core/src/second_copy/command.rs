@@ -5,6 +5,7 @@ use crate::proton::find_proton_files_dir;
 use kindred_hook::net::{LINK_ENV_SUFFIX, NAME_ENV_SUFFIX};
 use kindred_wire::EnvPrefixes;
 
+use crate::profile::GameProfile;
 use crate::second_copy::{
     BLOCK_SAVES_ENV_SUFFIX, BOOT_SLOT_ENV_SUFFIX, NEW_GAME_NAME_ENV_SUFFIX,
     NEW_GAME_SLOT_ENV_SUFFIX, PROTON_SCRIPT_NAME,
@@ -68,8 +69,14 @@ pub fn copy_environment(
         envs.push((prefixes.env_name(BOOT_SLOT_ENV_SUFFIX), slot.to_string()));
     }
     if let Some((slot, game_name)) = new_game {
-        envs.push((prefixes.env_name(NEW_GAME_SLOT_ENV_SUFFIX), slot.to_string()));
-        envs.push((prefixes.env_name(NEW_GAME_NAME_ENV_SUFFIX), game_name.to_owned()));
+        envs.push((
+            prefixes.env_name(NEW_GAME_SLOT_ENV_SUFFIX),
+            slot.to_string(),
+        ));
+        envs.push((
+            prefixes.env_name(NEW_GAME_NAME_ENV_SUFFIX),
+            game_name.to_owned(),
+        ));
     }
     envs
 }
@@ -79,8 +86,8 @@ pub fn proton_script_from_config_info(config_info: &str) -> Option<PathBuf> {
     Some(files_dir.parent()?.join(PROTON_SCRIPT_NAME))
 }
 
-pub fn copy_command(
-    game: &GameInstall,
+pub fn copy_command<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
     copy_envs: Vec<(String, String)>,
     proton: Option<&ProtonSetup>,
 ) -> CopyCommand {

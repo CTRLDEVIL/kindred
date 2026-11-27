@@ -15,7 +15,6 @@ pub struct AppIdentity {
     pub build_inputs: BuildInputs<'static>,
     pub build_commit: &'static str,
     pub build_commit_time_text: &'static str,
-    pub user_reg_backup_suffix: &'static str,
     pub games: &'static [&'static dyn GameProfile],
 }
 
