@@ -115,11 +115,11 @@ impl Transport for IrohTransport {
                 },
             });
         }
-        encode_invite(self.endpoint.id())
+        encode_invite(&self.config.invite_prefixes, self.endpoint.id())
     }
 
     fn join(&mut self, invite: &Invite) -> Result<(), NetError> {
-        let hints = decode_invite(invite)?.hints;
+        let hints = decode_invite(&self.config.invite_prefixes, invite)?.hints;
         self.tell(ticket_read(&hints));
         let endpoint = self.endpoint.clone();
         let peers = Arc::clone(&self.peers);

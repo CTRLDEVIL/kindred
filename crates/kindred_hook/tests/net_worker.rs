@@ -9,7 +9,7 @@ use kindred_net::{
     SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, Envelope, EnvPrefixes, GameMessage, Hello, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
+    BuildGate, Envelope, EnvPrefixes, GameMessage, Hello, InvitePrefixes, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
     Ping, Pong, Reject, SessionRules, Welcome, WireError, decode_enveloped,
     encode_enveloped,
 };
@@ -83,6 +83,10 @@ impl GameMessage for LanternMessage {
     const ENV_PREFIXES: EnvPrefixes = EnvPrefixes {
         current: "LANTERN_",
         legacy: "OLD_LANTERN_",
+    };
+    const INVITE_PREFIXES: InvitePrefixes = InvitePrefixes {
+        key: "lantern2",
+        address: "lantern1",
     };
 
     fn from_link(payload: LinkPayload) -> Self {

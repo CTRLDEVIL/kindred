@@ -4,6 +4,7 @@ mod env_names;
 mod envelope;
 mod error;
 mod game_message;
+mod invite_prefixes;
 mod game_readiness;
 mod link;
 mod lobby;
@@ -19,6 +20,7 @@ pub use envelope::{
 pub use error::WireError;
 pub use game_message::GameMessage;
 pub use game_readiness::GameReadiness;
+pub use invite_prefixes::InvitePrefixes;
 pub use link::{Hello, LinkPayload, Member, MemberPing, Ping, Pong, Reject, RejectReason, Welcome};
 pub use lobby::{
     LOBBY_MODE_CONTINUE, LOBBY_MODE_NEW_GAME, LobbyCharacter, LobbyMessage, LobbyPayload,

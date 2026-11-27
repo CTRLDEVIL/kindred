@@ -1,7 +1,8 @@
 use data_encoding::BASE32_NOPAD;
 use iroh::{EndpointAddr, EndpointId};
 
-use crate::iroh_adapter::{ADDRESS_INVITE_PREFIX, INVITE_PREFIX};
+use kindred_wire::InvitePrefixes;
+
 use crate::transport::{Invite, NetError};
 
 /// What a ticket names: the host's key, and for a ticket of the older form the addresses it carried, which
@@ -12,14 +13,17 @@ pub(super) struct ReadInvite {
     pub(super) older_form: bool,
 }
 
-pub(super) fn encode_invite(id: EndpointId) -> Result<Invite, NetError> {
+pub(super) fn encode_invite(prefixes: &InvitePrefixes, id: EndpointId) -> Result<Invite, NetError> {
     let key = BASE32_NOPAD.encode(id.as_bytes()).to_ascii_lowercase();
-    Invite::new(format!("{INVITE_PREFIX}{key}"))
+    Invite::new(format!("{}{key}", prefixes.key))
 }
 
-pub(super) fn decode_invite(invite: &Invite) -> Result<ReadInvite, NetError> {
+pub(super) fn decode_invite(
+    prefixes: &InvitePrefixes,
+    invite: &Invite,
+) -> Result<ReadInvite, NetError> {
     let text = invite.as_str();
-    if let Some(body) = text.strip_prefix(INVITE_PREFIX) {
+    if let Some(body) = text.strip_prefix(prefixes.key) {
         let key: [u8; 32] = base32(body)?
             .try_into()
             .map_err(|_| NetError::InvalidInvite)?;
@@ -30,7 +34,7 @@ pub(super) fn decode_invite(invite: &Invite) -> Result<ReadInvite, NetError> {
         });
     }
     let body = text
-        .strip_prefix(ADDRESS_INVITE_PREFIX)
+        .strip_prefix(prefixes.address)
         .ok_or(NetError::InvalidInvite)?;
     let hints = postcard::from_bytes::<EndpointAddr>(&base32(body)?)
         .map_err(|_| NetError::InvalidInvite)?;
@@ -41,8 +45,8 @@ pub(super) fn decode_invite(invite: &Invite) -> Result<ReadInvite, NetError> {
 }
 
 /// Whether a ticket's text reads as a host this transport can look up, checked without connecting.
-pub fn invite_reads(text: &str) -> bool {
-    Invite::new(text.to_owned()).is_ok_and(|invite| decode_invite(&invite).is_ok())
+pub fn invite_reads(prefixes: &InvitePrefixes, text: &str) -> bool {
+    Invite::new(text.to_owned()).is_ok_and(|invite| decode_invite(prefixes, &invite).is_ok())
 }
 
 fn base32(body: &str) -> Result<Vec<u8>, NetError> {

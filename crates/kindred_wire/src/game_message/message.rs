@@ -3,13 +3,14 @@ use std::fmt::Debug;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::{EnvPrefixes, LinkPayload, WireError};
+use crate::{EnvPrefixes, InvitePrefixes, LinkPayload, WireError};
 
 pub trait GameMessage: Clone + Debug + PartialEq + Serialize + DeserializeOwned {
     const PROTOCOL_VERSION: u16;
     const MAX_PLAYERS: u8;
     const ALPN: &'static [u8];
     const ENV_PREFIXES: EnvPrefixes;
+    const INVITE_PREFIXES: InvitePrefixes;
 
     fn from_link(payload: LinkPayload) -> Self;
 

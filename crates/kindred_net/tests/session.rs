@@ -5,7 +5,7 @@ use kindred_net::{
     Role, Session, SessionConfig, SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
     Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError, decode,
     decode_enveloped, encode, encode_enveloped,
 };
@@ -47,6 +47,10 @@ impl<const VERSION: u16, const PLAYERS: u8> GameMessage for Msg<VERSION, PLAYERS
     const ENV_PREFIXES: EnvPrefixes = EnvPrefixes {
         current: "TEST_",
         legacy: "OLD_TEST_",
+    };
+    const INVITE_PREFIXES: InvitePrefixes = InvitePrefixes {
+        key: "test2",
+        address: "test1",
     };
 
     fn from_link(payload: LinkPayload) -> Self {

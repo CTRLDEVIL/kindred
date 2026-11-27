@@ -16,8 +16,6 @@ pub use config::IrohConfig;
 pub use invite_codec::invite_reads;
 pub use transport::IrohTransport;
 
-const INVITE_PREFIX: &str = "rcn2";
-const ADDRESS_INVITE_PREFIX: &str = "rcn1";
 const RELAY_CHOICE_WAIT_SECONDS: u64 = 15;
 const CLOSE_WAIT_SECONDS: u64 = 3;
 const WORKER_THREADS: usize = 2;

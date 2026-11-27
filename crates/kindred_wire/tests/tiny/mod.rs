@@ -1,4 +1,4 @@
-use kindred_wire::{EnvPrefixes, GameMessage, LinkPayload, Reject, WireError};
+use kindred_wire::{EnvPrefixes, GameMessage, InvitePrefixes, LinkPayload, Reject, WireError};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -15,6 +15,10 @@ impl GameMessage for Tiny {
     const ENV_PREFIXES: EnvPrefixes = EnvPrefixes {
         current: "TINY_",
         legacy: "OLD_TINY_",
+    };
+    const INVITE_PREFIXES: InvitePrefixes = InvitePrefixes {
+        key: "tiny2",
+        address: "tiny1",
     };
 
     fn from_link(payload: LinkPayload) -> Self {
