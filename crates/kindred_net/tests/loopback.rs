@@ -3,7 +3,10 @@ use kindred_net::{
     TransportEvent,
 };
 
-fn connected_pair() -> (kindred_net::LoopbackTransport, kindred_net::LoopbackTransport) {
+fn connected_pair() -> (
+    kindred_net::LoopbackTransport,
+    kindred_net::LoopbackTransport,
+) {
     let network = LoopbackNetwork::new();
     let mut host = network.endpoint();
     let mut guest = network.endpoint();

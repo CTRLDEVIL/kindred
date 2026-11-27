@@ -5,9 +5,9 @@ use kindred_net::{
     Role, Session, SessionConfig, SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
-    Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError, decode,
-    decode_enveloped, encode, encode_enveloped,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload,
+    MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome,
+    WireError, decode, decode_enveloped, encode, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 

@@ -34,8 +34,15 @@ fn an_older_link_file_name_is_read_when_the_new_one_is_missing() {
 fn the_new_link_file_name_wins_over_an_older_one() {
     let folder = scratch_folder("link_config_new_name_wins");
     fs::write(folder.join(LINK_FILES.config_file_name), "link = 1\n").expect("writable");
-    fs::write(folder.join(LINK_FILES.old_config_file_names[0]), "link = 2\n").expect("writable");
-    assert_eq!(LINK_FILES.read_config_text(&folder), Ok(Some("link = 1\n".to_owned())));
+    fs::write(
+        folder.join(LINK_FILES.old_config_file_names[0]),
+        "link = 2\n",
+    )
+    .expect("writable");
+    assert_eq!(
+        LINK_FILES.read_config_text(&folder),
+        Ok(Some("link = 1\n".to_owned()))
+    );
 }
 
 #[test]

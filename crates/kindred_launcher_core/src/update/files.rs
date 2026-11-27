@@ -39,10 +39,12 @@ pub fn download_verified(
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_nanos());
             let retry_url = with_query(url, RETRY_QUERY_KEY, &unique.to_string());
-            download_once(&retry_url, expected, destination, user_agent).map_err(|error| match error {
-                UpdateError::FileMismatch(name) => UpdateError::StaleCopy(name),
-                other => other,
-            })
+            download_once(&retry_url, expected, destination, user_agent).map_err(
+                |error| match error {
+                    UpdateError::FileMismatch(name) => UpdateError::StaleCopy(name),
+                    other => other,
+                },
+            )
         }
         other => other,
     }

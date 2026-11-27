@@ -14,7 +14,7 @@ mod proton;
 mod scratch;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
-#[path = "vdf.rs"]
-mod vdf;
 #[path = "user_agent.rs"]
 mod user_agent;
+#[path = "vdf.rs"]
+mod vdf;

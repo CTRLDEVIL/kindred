@@ -1,5 +1,7 @@
 use imgui::Ui;
-use kindred_ui_style::{HARD_SHADOW, HATCH_LINE, INK, INK_MUTED, INK_ON_SAND, INK_UNAVAILABLE, SAND};
+use kindred_ui_style::{
+    HARD_SHADOW, HATCH_LINE, INK, INK_MUTED, INK_ON_SAND, INK_UNAVAILABLE, SAND,
+};
 
 use crate::menu_view::ink;
 use crate::menu_view::menu_sizes::{

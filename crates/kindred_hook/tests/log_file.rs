@@ -6,7 +6,8 @@ const LINE_PADDING_CHARS: usize = 120;
 
 #[test]
 fn lines_written_by_many_threads_at_once_stay_whole() {
-    let path = std::env::temp_dir().join(format!("kindred_hook_log_file_{}.log", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("kindred_hook_log_file_{}.log", std::process::id()));
     let path_text = path.to_str().expect("temp path is text").to_owned();
     let _ = std::fs::remove_file(&path);
 

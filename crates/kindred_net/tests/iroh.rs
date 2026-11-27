@@ -3,11 +3,11 @@ use std::time::{Duration, Instant};
 
 use data_encoding::BASE32_NOPAD;
 use iroh::{EndpointAddr, EndpointId};
-use kindred_wire::InvitePrefixes;
 use kindred_net::{
     Channel, Invite, IrohConfig, IrohTransport, LinkProgress, LookupMeans, PathRoute,
     ProgressBoard, Transport, TransportEvent,
 };
+use kindred_wire::InvitePrefixes;
 
 const TEST_ALPN: &[u8] = b"test/1";
 const WAIT_LIMIT: Duration = Duration::from_secs(20);
@@ -123,19 +123,32 @@ fn two_local_endpoints_connect_and_exchange_both_channels() {
 fn an_invite_that_is_not_ours_is_refused() {
     let mut guest = local_transport(REFUSED_LOOKUP_PORT);
     let invite = kindred_net::Invite::new("tst1notbase32!".to_owned()).expect("valid text");
-    assert_eq!(guest.join(&invite), Err(kindred_net::NetError::InvalidInvite));
+    assert_eq!(
+        guest.join(&invite),
+        Err(kindred_net::NetError::InvalidInvite)
+    );
 }
 
 #[test]
 fn only_an_invite_this_transport_wrote_reads_without_connecting() {
     let mut host = local_transport(READS_LOOKUP_PORT);
     let invite = host.host().expect("invite");
-    assert!(kindred_net::invite_reads(&TEST_INVITE_PREFIXES, invite.as_str()));
-    assert!(kindred_net::invite_reads(&TEST_INVITE_PREFIXES, 
+    assert!(kindred_net::invite_reads(
+        &TEST_INVITE_PREFIXES,
+        invite.as_str()
+    ));
+    assert!(kindred_net::invite_reads(
+        &TEST_INVITE_PREFIXES,
         older_form_ticket(&EndpointAddr::new(key_of(&host))).as_str()
     ));
-    assert!(!kindred_net::invite_reads(&TEST_INVITE_PREFIXES, "tst1notbase32!"));
-    assert!(!kindred_net::invite_reads(&TEST_INVITE_PREFIXES, "loopback-1"));
+    assert!(!kindred_net::invite_reads(
+        &TEST_INVITE_PREFIXES,
+        "tst1notbase32!"
+    ));
+    assert!(!kindred_net::invite_reads(
+        &TEST_INVITE_PREFIXES,
+        "loopback-1"
+    ));
     assert!(!kindred_net::invite_reads(&TEST_INVITE_PREFIXES, ""));
 }
 

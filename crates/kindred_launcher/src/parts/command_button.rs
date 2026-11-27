@@ -2,9 +2,7 @@ use eframe::egui::{FontId, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::motion::sweep_toward;
 use crate::palette::{hatch_line, ink, ink_muted, ink_on_sand, ink_unavailable};
-use crate::parts::{
-    paint_hatching, paint_in_two_inks, paint_square, paint_sweep_fill, spaced_job,
-};
+use crate::parts::{paint_hatching, paint_in_two_inks, paint_square, paint_sweep_fill, spaced_job};
 use crate::style::medium_family;
 
 const COMMAND_LABEL_SIZE_PX: f32 = 15.0;

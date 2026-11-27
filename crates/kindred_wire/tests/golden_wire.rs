@@ -1,6 +1,5 @@
 use kindred_wire::{
-    BuildGate, Hello, Member, MemberPing, Ping, Pong, Reject, RejectReason,
-    SessionRules, Welcome,
+    BuildGate, Hello, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome,
 };
 use serde::Serialize;
 

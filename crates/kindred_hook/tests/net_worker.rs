@@ -2,16 +2,17 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use kindred_hook::net::{
-    LinkAccess, LinkFiles, LinkPeer, NetGame, NetState, NetThread, PlayerOf, RemotePlayer, first_state_tick,
+    LinkAccess, LinkFiles, LinkPeer, NetGame, NetState, NetThread, PlayerOf, RemotePlayer,
+    first_state_tick,
 };
 use kindred_net::{
     Channel, LoopbackNetwork, LoopbackTransport, PeerId, Role, Session, SessionConfig,
     SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, Envelope, EnvPrefixes, GameMessage, Hello, InvitePrefixes, LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing,
-    Ping, Pong, Reject, SessionRules, Welcome, WireError, decode_enveloped,
-    encode_enveloped,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload,
+    MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, SessionRules, Welcome, WireError,
+    decode_enveloped, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 

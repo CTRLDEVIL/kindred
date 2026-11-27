@@ -1,4 +1,7 @@
 mod look;
 
 pub use kindred_ui_style::CAPS_LETTER_SPACING_EM;
-pub use look::{apply_launcher_look, body_font, caps_font, heading_text, launcher_visuals, light_family, medium_family, serif_family, small_font};
+pub use look::{
+    apply_launcher_look, body_font, caps_font, heading_text, launcher_visuals, light_family,
+    medium_family, serif_family, small_font,
+};
