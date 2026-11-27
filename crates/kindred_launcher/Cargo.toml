@@ -1,0 +1,14 @@
+[package]
+name = "kindred_launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+eframe = { workspace = true }
+kindred_launcher_core = { workspace = true }
+kindred_ui_style = { workspace = true }
+
+[lints]
+workspace = true

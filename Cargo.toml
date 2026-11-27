@@ -28,6 +28,7 @@ windows-sys = { version = "0.61.2", features = [
 minhook = "0.9"
 hudhook = { version = "=0.9.3", default-features = false, features = ["dx11"] }
 imgui = "=0.12.0"
+eframe = { version = "0.37", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
 serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 thiserror = "2"
@@ -49,6 +50,7 @@ kindred_net = { path = "crates/kindred_net", default-features = false }
 kindred_ui_style = { path = "crates/kindred_ui_style" }
 kindred_hook = { path = "crates/kindred_hook" }
 kindred_launcher_core = { path = "crates/kindred_launcher_core" }
+kindred_launcher = { path = "crates/kindred_launcher" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
