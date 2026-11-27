@@ -1,4 +1,5 @@
 use crate::palette::{INK, INK_MUTED, INK_UNAVAILABLE};
+use crate::theme::Palette;
 
 /// How a control is drawn and whether it reacts: editable in sand ink, read-only in muted ink (a guest seeing
 /// the host's choice), or unavailable in grey.
@@ -38,6 +39,30 @@ impl ControlLook {
             INK_UNAVAILABLE
         } else {
             INK
+        }
+    }
+
+    pub fn switch_ink_in(self, palette: &Palette, on: bool) -> [u8; 4] {
+        match (self, on) {
+            (Self::Unavailable, _) => palette.ink_unavailable,
+            (Self::ReadOnly, _) | (Self::Editable, false) => palette.ink_muted,
+            (Self::Editable, true) => palette.ink,
+        }
+    }
+
+    pub fn amount_ink_in(self, palette: &Palette) -> [u8; 4] {
+        match self {
+            Self::Editable => palette.ink,
+            Self::ReadOnly => palette.ink_muted,
+            Self::Unavailable => palette.ink_unavailable,
+        }
+    }
+
+    pub fn label_ink_in(self, palette: &Palette) -> [u8; 4] {
+        if self == Self::Unavailable {
+            palette.ink_unavailable
+        } else {
+            palette.ink
         }
     }
 }

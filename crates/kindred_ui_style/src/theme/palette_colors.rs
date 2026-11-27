@@ -1,0 +1,23 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Palette {
+    pub ground: [u8; 4],
+    pub band: [u8; 4],
+    pub ink: [u8; 4],
+    pub ink_muted: [u8; 4],
+    pub ink_unavailable: [u8; 4],
+    pub ink_on_sand: [u8; 4],
+    pub ink_muted_on_sand: [u8; 4],
+    pub sand: [u8; 4],
+    pub hard_shadow: [u8; 4],
+    pub hairline: [u8; 4],
+    pub hairline_strong: [u8; 4],
+    pub grid_line: [u8; 4],
+    pub hatch_line: [u8; 4],
+    pub hatch_line_dense: [u8; 4],
+    pub hover_wash: [u8; 4],
+    pub ready: [u8; 4],
+    pub not_ready: [u8; 4],
+    pub ready_on_sand: [u8; 4],
+    pub not_ready_on_sand: [u8; 4],
+    pub scan_line: [u8; 4],
+}
