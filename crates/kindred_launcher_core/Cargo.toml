@@ -1,0 +1,27 @@
+[package]
+name = "kindred_launcher_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[dependencies]
+dirs = { workspace = true }
+ed25519-dalek = { workspace = true }
+flate2 = { workspace = true }
+kindred_hook = { workspace = true }
+kindred_wire = { workspace = true }
+self-replace = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+ureq = { workspace = true }
+
+[lints]
+workspace = true

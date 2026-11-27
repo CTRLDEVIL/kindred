@@ -1,0 +1,24 @@
+use crate::profile::GameProfile;
+
+use crate::update::UpdatePlan;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReinstallDecision {
+    InstallFromThisUpdate,
+    ManifestHasNoHookForThisGame,
+}
+
+pub fn reinstall_decision(plan: &UpdatePlan, profile: &dyn GameProfile) -> ReinstallDecision {
+    if plan.hook_for(profile.game_id()).is_some() {
+        ReinstallDecision::InstallFromThisUpdate
+    } else {
+        ReinstallDecision::ManifestHasNoHookForThisGame
+    }
+}
+
+pub fn untouched_install_line(profile: &dyn GameProfile) -> String {
+    format!(
+        "this build has no hook for {}; its installed mod was left as it is",
+        profile.display_name()
+    )
+}

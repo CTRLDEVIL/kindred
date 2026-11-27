@@ -1,0 +1,12 @@
+#[path = "channel.rs"]
+mod channel;
+#[path = "made_up_game.rs"]
+mod made_up_game;
+#[path = "proton.rs"]
+mod proton;
+#[path = "scratch/mod.rs"]
+mod scratch;
+#[path = "steam_discovery.rs"]
+mod steam_discovery;
+#[path = "vdf.rs"]
+mod vdf;

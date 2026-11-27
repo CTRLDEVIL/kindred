@@ -1,0 +1,37 @@
+use std::fmt::Debug;
+
+use kindred_hook::build_gate::PeIdentity;
+use kindred_hook::net::LinkFiles;
+use kindred_wire::EnvPrefixes;
+
+const DLL_SUFFIX: &str = ".dll";
+
+pub trait GameProfile: Debug + Sync {
+    fn game_id(&self) -> &'static str;
+    fn display_name(&self) -> &'static str;
+    fn steam_app_id(&self) -> &'static str;
+    fn install_folder_name(&self) -> &'static str;
+    fn exe_names(&self) -> &'static [&'static str];
+    fn supported_exe_builds(&self) -> &'static [PeIdentity];
+    fn loader_dll_name(&self) -> &'static str;
+    fn hook_dll_name(&self) -> &'static str;
+    fn env_prefixes(&self) -> EnvPrefixes;
+    fn link_files(&self) -> LinkFiles;
+
+    fn loader_dll_stem(&self) -> &'static str {
+        let name = self.loader_dll_name();
+        name.strip_suffix(DLL_SUFFIX).unwrap_or(name)
+    }
+
+    fn supports_exe_header(&self, header: &[u8]) -> bool {
+        PeIdentity::check_supported(header, self.supported_exe_builds()).is_ok()
+    }
+
+    fn is_game_exe(&self, file_name: &str) -> bool {
+        self.exe_names().contains(&file_name)
+    }
+
+    fn second_copy_env_name(&self, suffix: &str) -> String {
+        self.env_prefixes().env_name(suffix)
+    }
+}

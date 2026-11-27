@@ -34,12 +34,21 @@ thiserror = "2"
 iroh = "1.4"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
 data-encoding = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "6"
+sha2 = "0.10"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+self-replace = "1"
+ed25519-dalek = { version = "3", default-features = false }
+serde_json = "1"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 futures-lite = "2"
 
 kindred_wire = { path = "crates/kindred_wire" }
 kindred_net = { path = "crates/kindred_net", default-features = false }
 kindred_ui_style = { path = "crates/kindred_ui_style" }
 kindred_hook = { path = "crates/kindred_hook" }
+kindred_launcher_core = { path = "crates/kindred_launcher_core" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
