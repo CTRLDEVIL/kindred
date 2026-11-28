@@ -2,6 +2,7 @@ use imgui::DrawListMut;
 use kindred_ui_style::HATCH_PERIOD_PX;
 
 use crate::menu_view::ink;
+use crate::menu_view::menu_theme::menu_controls;
 
 /// Diagonal 1 px lines clipped to the box from `min` to `max`. Hatching always means "empty or not available".
 pub fn paint_hatching(draw: &DrawListMut<'_>, min: [f32; 2], max: [f32; 2], color: [u8; 4]) {
@@ -21,4 +22,15 @@ pub fn paint_hatching(draw: &DrawListMut<'_>, min: [f32; 2], max: [f32; 2], colo
             offset += step;
         }
     });
+}
+
+pub fn paint_unavailable_ground(
+    draw: &DrawListMut<'_>,
+    min: [f32; 2],
+    max: [f32; 2],
+    color: [u8; 4],
+) {
+    if menu_controls().shows_hatching() {
+        paint_hatching(draw, min, max, color);
+    }
 }

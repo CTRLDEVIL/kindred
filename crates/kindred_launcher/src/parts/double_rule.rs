@@ -2,6 +2,9 @@ use eframe::egui::{Painter, Rangef, Sense, Stroke, Ui, vec2};
 
 use crate::motion::reveal_share;
 use crate::palette::ink_muted;
+use crate::theme::controls;
+
+use kindred_ui_style::TitleRule;
 
 pub use kindred_ui_style::DOUBLE_RULE_HEIGHT_PX;
 
@@ -9,8 +12,16 @@ pub use kindred_ui_style::DOUBLE_RULE_HEIGHT_PX;
 pub fn paint_double_rule(painter: &Painter, x_range: impl Into<Rangef>, top: f32) {
     let x_range = x_range.into();
     let stroke = Stroke::new(1.0, ink_muted());
-    painter.hline(x_range, top + 0.5, stroke);
-    painter.hline(x_range, top + DOUBLE_RULE_HEIGHT_PX - 0.5, stroke);
+    match controls().title_rule {
+        TitleRule::Double => {
+            painter.hline(x_range, top + 0.5, stroke);
+            painter.hline(x_range, top + DOUBLE_RULE_HEIGHT_PX - 0.5, stroke);
+        }
+        TitleRule::Single => {
+            painter.hline(x_range, top + 0.5, stroke);
+        }
+        TitleRule::None => {}
+    }
 }
 
 pub fn double_rule(ui: &mut Ui) {

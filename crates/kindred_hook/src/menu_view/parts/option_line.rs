@@ -8,7 +8,7 @@ use crate::menu_view::menu_sizes::{
 };
 use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{
-    caps_size, paint_caps, paint_hatching, paint_open_square, paint_square,
+    caps_size, paint_caps, paint_open_square, paint_square, paint_unavailable_ground,
 };
 use crate::menu_view::{MenuFont, ink};
 
@@ -46,7 +46,7 @@ pub fn option_line(
     {
         let draw = ui.get_window_draw_list();
         if look == ControlLook::Unavailable {
-            paint_hatching(&draw, at, max, menu_palette().hatch_line);
+            paint_unavailable_ground(&draw, at, max, menu_palette().hatch_line);
         }
         paint_tree_lines(&draw, at, height, nesting);
         paint_on_off(ui, &draw, [max[0], first_line_middle], *on, look);

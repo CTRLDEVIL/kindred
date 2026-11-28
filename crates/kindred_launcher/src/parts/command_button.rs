@@ -1,9 +1,13 @@
-use eframe::egui::{FontId, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use eframe::egui::{FontId, Response, Sense, Ui, pos2, vec2};
 
 use crate::motion::sweep_toward;
-use crate::palette::{hatch_line, ink, ink_muted, ink_on_sand, ink_unavailable};
-use crate::parts::{paint_hatching, paint_in_two_inks, paint_square, paint_sweep_fill, spaced_job};
+use crate::palette::{ink, ink_muted, ink_on_sand, ink_unavailable};
+use crate::parts::{
+    label_job, paint_button_border, paint_button_ground, paint_in_two_inks, paint_label_mark,
+    paint_sweep_fill, paint_unavailable_ground,
+};
 use crate::style::medium_family;
+use crate::theme::controls;
 
 const COMMAND_LABEL_SIZE_PX: f32 = 15.0;
 const COMMAND_LETTER_SPACING_EM: f32 = 0.32;
@@ -34,19 +38,26 @@ pub fn command_button(
     let painter = ui.painter();
     if !sweep.is_full() {
         if !enabled {
-            paint_hatching(painter, rect, hatch_line());
+            paint_unavailable_ground(painter, rect);
+        } else {
+            paint_button_ground(painter, rect, response.hovered());
         }
         let border = if enabled {
             ink_muted()
         } else {
             ink_unavailable()
         };
-        painter.rect_stroke(rect, 0.0, Stroke::new(1.0, border), StrokeKind::Inside);
+        paint_button_border(painter, rect, border);
     }
     let covered = paint_sweep_fill(painter, rect, sweep, COMMAND_SHADOW_OFFSET_PX);
-    let square_x = rect.left() + COMMAND_LEFT_PADDING_PX + COMMAND_SQUARE_SIDE_PX / 2.0;
-    let text_left =
-        rect.left() + COMMAND_LEFT_PADDING_PX + COMMAND_SQUARE_SIDE_PX + COMMAND_SQUARE_TO_TEXT_PX;
+    let style = controls();
+    let left_padding = COMMAND_LEFT_PADDING_PX * style.padding_scale;
+    let square_x = rect.left() + left_padding + COMMAND_SQUARE_SIDE_PX / 2.0;
+    let text_left = if style.has_mark() {
+        rect.left() + left_padding + COMMAND_SQUARE_SIDE_PX + COMMAND_SQUARE_TO_TEXT_PX
+    } else {
+        rect.left() + left_padding
+    };
     paint_in_two_inks(painter, rect, covered, |painter, on_sand| {
         let ink = if on_sand {
             ink_on_sand()
@@ -55,14 +66,14 @@ pub fn command_button(
         } else {
             ink_unavailable()
         };
-        paint_square(
+        paint_label_mark(
             painter,
             pos2(square_x, rect.center().y),
             COMMAND_SQUARE_SIDE_PX,
             ink,
         );
-        let galley = painter.layout_job(spaced_job(
-            &label.to_uppercase(),
+        let galley = painter.layout_job(label_job(
+            label,
             FontId::new(COMMAND_LABEL_SIZE_PX, medium_family()),
             ink,
             COMMAND_LETTER_SPACING_EM,

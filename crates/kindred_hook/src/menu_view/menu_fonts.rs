@@ -7,6 +7,7 @@ use kindred_ui_style::{
 };
 
 use crate::menu_view::menu_sizes::{MENU_BODY_FONT_SIZE_PX, MENU_CAPS_FONT_SIZE_PX};
+use crate::menu_view::menu_theme::menu_controls;
 
 const SANS_LINE_HEIGHT_PER_EM: f32 = 1.448;
 const DEFAULT_FACE_LINE_HEIGHT_PER_EM: f32 = 1.121;
@@ -38,7 +39,8 @@ impl MenuFont {
 pub fn add_menu_fonts(context: &mut Context) {
     let atlas = context.fonts();
     FIRST_MENU_FONT_INDEX.store(atlas.fonts().len(), Ordering::Relaxed);
-    let caps_spacing = MENU_CAPS_FONT_SIZE_PX * CAPS_LETTER_SPACING_EM;
+    let caps_spacing =
+        MENU_CAPS_FONT_SIZE_PX * menu_controls().label_spacing_em(CAPS_LETTER_SPACING_EM);
     let faces = [
         (SANS_REGULAR_FONT_BYTES, MENU_BODY_FONT_SIZE_PX, 0.0),
         (

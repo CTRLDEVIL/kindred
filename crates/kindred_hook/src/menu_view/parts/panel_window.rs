@@ -5,9 +5,9 @@ use crate::menu_view::menu_sizes::{
     MENU_DOUBLE_RULE_HEIGHT_PX, MENU_HEADING_ROW_HEIGHT_PX, MENU_HEADING_SQUARE_SIDE_PX,
     MENU_HEADING_SQUARE_TO_TEXT_PX, MENU_HEADING_TO_BODY_GAP_PX, MENU_HEADING_TO_RULE_GAP_PX,
 };
-use crate::menu_view::menu_theme::menu_palette;
+use crate::menu_view::menu_theme::{menu_controls, menu_palette};
 use crate::menu_view::parts::{
-    caps_size, paint_caps, paint_double_rule, paint_square, paint_window_shadow,
+    caps_size, paint_caps, paint_double_rule, paint_label_mark, paint_window_shadow,
 };
 
 const CLOSE_WORD: &str = "Close";
@@ -57,20 +57,22 @@ fn panel_heading(ui: &Ui, title: &str) -> bool {
     ui.set_cursor_pos(after);
     let middle = at[1] + MENU_HEADING_ROW_HEIGHT_PX / 2.0;
     let draw = ui.get_window_draw_list();
-    paint_square(
+    paint_label_mark(
         &draw,
         [at[0] + MENU_HEADING_SQUARE_SIDE_PX / 2.0, middle],
         MENU_HEADING_SQUARE_SIDE_PX,
         menu_palette().ink,
     );
     let title_size = caps_size(ui, title, MenuFont::Heading);
+    let title_left = if menu_controls().has_mark() {
+        at[0] + MENU_HEADING_SQUARE_SIDE_PX + MENU_HEADING_SQUARE_TO_TEXT_PX
+    } else {
+        at[0]
+    };
     paint_caps(
         ui,
         &draw,
-        [
-            at[0] + MENU_HEADING_SQUARE_SIDE_PX + MENU_HEADING_SQUARE_TO_TEXT_PX,
-            (middle - title_size[1] / 2.0).round(),
-        ],
+        [title_left, (middle - title_size[1] / 2.0).round()],
         title,
         MenuFont::Heading,
         menu_palette().ink,

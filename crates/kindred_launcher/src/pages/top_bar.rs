@@ -5,7 +5,7 @@ use crate::motion::sweep_toward;
 use crate::pages::game_title::game_title_job;
 use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
 use crate::parts::{
-    caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
+    caps_galley, label_job, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, text_control,
 };
 use crate::setup::{identity, window_title};
 use crate::style::light_family;
@@ -54,8 +54,8 @@ pub(super) fn draw_home_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
         middle - LOGS_DIVIDER_HEIGHT_PX / 2.0..=middle + LOGS_DIVIDER_HEIGHT_PX / 2.0,
         Stroke::new(1.0, hairline_strong()),
     );
-    let title = painter.layout_job(spaced_job(
-        &window_title().to_uppercase(),
+    let title = painter.layout_job(label_job(
+        window_title(),
         FontId::new(HOME_TITLE_SIZE_PX, light_family()),
         ink(),
         HOME_TITLE_LETTER_SPACING_EM,
@@ -86,8 +86,8 @@ pub(super) fn draw_logs_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
     if back.clicked() {
         launcher.go_home();
     }
-    let title = ui.painter().layout_job(spaced_job(
-        &LOGS_LABEL.to_uppercase(),
+    let title = ui.painter().layout_job(label_job(
+        LOGS_LABEL,
         FontId::new(HOME_TITLE_SIZE_PX, light_family()),
         ink(),
         HOME_TITLE_LETTER_SPACING_EM,

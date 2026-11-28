@@ -1,6 +1,7 @@
 use kindred_ui_style::{
-    ConsoleStrings, ControlLook, GameLook, GameMark, OPTION_BRANCH_LABEL_LEFT_PX,
-    OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace, Theme, TitleFace,
+    ConsoleStrings, ControlLook, GameLook, GameMark, KINDRED_THEME, LabelMark,
+    OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace,
+    Theme, TitleFace, TitleRule,
 };
 
 #[test]
@@ -77,6 +78,7 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
         },
         art_tint: [255; 4],
         game_looks: &LOOKS,
+        control_style: KINDRED_THEME.control_style,
         console_strings: ConsoleStrings {
             failed_word: "FAILED",
             lobby_label: "LOBBY",
@@ -86,4 +88,15 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
     assert_eq!(theme.look_of("listed").mark, GameMark::Diamond);
     assert_eq!(theme.look_of("other").mark, GameMark::Circle);
     assert_eq!(theme.look_of("other").title_face, TitleFace::SpacedCapitals);
+}
+
+#[test]
+fn the_kindred_theme_draws_flat_unmarked_sentence_case_controls() {
+    let style = KINDRED_THEME.control_style;
+    assert_eq!(style.label_mark, LabelMark::None);
+    assert_eq!(style.title_rule, TitleRule::Single);
+    assert!(!style.shows_shadow());
+    assert!(!style.shows_hatching());
+    assert_eq!(style.label_text("Play now"), "Play now");
+    assert_eq!(style.label_spacing_em(0.32), 0.0);
 }

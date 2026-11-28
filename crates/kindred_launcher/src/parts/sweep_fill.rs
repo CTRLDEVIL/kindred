@@ -2,6 +2,7 @@ use eframe::egui::{Painter, Rect, vec2};
 use kindred_launcher_core::motion::Sweep;
 
 use crate::palette::{hard_shadow, sand};
+use crate::theme::controls;
 
 /// The sand fill of a selected control, `sweep` of the way across `rect`, over its hard offset shadow.
 /// Returns the part of `rect` it covers.
@@ -16,12 +17,14 @@ pub fn paint_sweep_fill(
     if sweep.is_empty() {
         return covered;
     }
-    painter.rect_filled(
-        covered.translate(vec2(shadow_offset_px, shadow_offset_px)),
-        0.0,
-        hard_shadow(),
-    );
-    painter.rect_filled(covered, 0.0, sand());
+    if controls().shows_shadow() {
+        painter.rect_filled(
+            covered.translate(vec2(shadow_offset_px, shadow_offset_px)),
+            0.0,
+            hard_shadow(),
+        );
+    }
+    painter.rect_filled(covered, controls().corner_radius_px, sand());
     covered
 }
 

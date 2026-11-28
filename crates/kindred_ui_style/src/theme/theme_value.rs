@@ -1,4 +1,4 @@
-use super::{ConsoleStrings, GameLook, GameMark, Palette, SerifFace, TitleFace};
+use super::{ConsoleStrings, ControlStyle, GameLook, GameMark, Palette, SerifFace, TitleFace};
 
 const NEUTRAL_GAME_ID: &str = "";
 
@@ -9,6 +9,7 @@ pub struct Theme {
     pub art_tint: [u8; 4],
     pub game_looks: &'static [GameLook],
     pub console_strings: ConsoleStrings,
+    pub control_style: ControlStyle,
 }
 
 impl Theme {

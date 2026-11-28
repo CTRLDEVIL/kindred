@@ -5,10 +5,11 @@ use kindred_ui_style::{
 };
 
 use crate::palette::{ink, ink_muted};
-use crate::parts::{double_rule, paint_square};
+use crate::parts::{double_rule, paint_label_mark};
 use crate::style::{CAPS_LETTER_SPACING_EM, caps_font, medium_family};
+use crate::theme::controls;
 
-use super::spaced_caps::{caps_galley, spaced_job};
+use super::spaced_caps::{caps_galley, label_job};
 
 /// A section's heading: a small solid square, the title in spaced medium capitals, an optional muted note at the
 /// right, then the doubled rule.
@@ -26,7 +27,7 @@ fn draw_heading(ui: &mut Ui, title: &str, right_note: Option<&str>) {
     );
     let painter = ui.painter();
     let middle = rect.center().y;
-    paint_square(
+    paint_label_mark(
         painter,
         pos2(rect.left() + HEADING_SQUARE_SIDE_PX / 2.0, middle),
         HEADING_SQUARE_SIDE_PX,
@@ -34,13 +35,12 @@ fn draw_heading(ui: &mut Ui, title: &str, right_note: Option<&str>) {
     );
     let font = caps_font();
     let title_font = FontId::new(font.size, medium_family());
-    let title = painter.layout_job(spaced_job(
-        &title.to_uppercase(),
-        title_font,
-        ink(),
-        CAPS_LETTER_SPACING_EM,
-    ));
-    let text_left = rect.left() + HEADING_SQUARE_SIDE_PX + HEADING_SQUARE_TO_TEXT_PX;
+    let title = painter.layout_job(label_job(title, title_font, ink(), CAPS_LETTER_SPACING_EM));
+    let text_left = if controls().has_mark() {
+        rect.left() + HEADING_SQUARE_SIDE_PX + HEADING_SQUARE_TO_TEXT_PX
+    } else {
+        rect.left()
+    };
     painter.galley(pos2(text_left, middle - title.size().y / 2.0), title, ink());
     if let Some(note) = right_note {
         let galley = caps_galley(painter, note, ink_muted());

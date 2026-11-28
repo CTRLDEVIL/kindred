@@ -3,8 +3,8 @@ use eframe::egui::{
 };
 use kindred_ui_style::{OPTION_LINE_HEIGHT_PX, OPTION_TREE_ARM_END_X_PX, OPTION_TREE_X_PX};
 
-use crate::palette::{hairline_strong, hatch_line, ink, ink_unavailable};
-use crate::parts::{ControlLook, on_off_square, paint_hatching};
+use crate::palette::{hairline_strong, ink, ink_unavailable};
+use crate::parts::{ControlLook, on_off_square, paint_unavailable_ground};
 use crate::style::body_font;
 
 pub use kindred_ui_style::OptionNesting;
@@ -32,7 +32,7 @@ pub fn option_line(
     let unavailable = look == ControlLook::Unavailable;
     let painter = ui.painter();
     if unavailable {
-        paint_hatching(painter, rect, hatch_line());
+        paint_unavailable_ground(painter, rect);
     }
     paint_tree_lines(ui, rect, nesting);
     let label_left = nesting.label_left_px();

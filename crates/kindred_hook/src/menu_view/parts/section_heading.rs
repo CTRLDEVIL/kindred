@@ -4,9 +4,9 @@ use crate::menu_view::menu_sizes::{
     MENU_DOUBLE_RULE_HEIGHT_PX, MENU_HEADING_ROW_HEIGHT_PX, MENU_HEADING_SQUARE_SIDE_PX,
     MENU_HEADING_SQUARE_TO_TEXT_PX, MENU_HEADING_TO_RULE_GAP_PX,
 };
-use crate::menu_view::menu_theme::menu_palette;
+use crate::menu_view::menu_theme::{menu_controls, menu_palette};
 use crate::menu_view::parts::{
-    caps_size, paint_caps, paint_double_rule, paint_open_square, paint_square,
+    caps_size, paint_caps, paint_double_rule, paint_label_mark, paint_open_square,
 };
 use crate::menu_view::{MenuFont, ink};
 
@@ -58,13 +58,13 @@ fn paint_heading(
     }
     let square_centre = [at[0] + MENU_HEADING_SQUARE_SIDE_PX / 2.0, middle];
     if solid {
-        paint_square(
+        paint_label_mark(
             &draw,
             square_centre,
             MENU_HEADING_SQUARE_SIDE_PX,
             menu_palette().ink,
         );
-    } else {
+    } else if menu_controls().has_mark() {
         paint_open_square(
             &draw,
             square_centre,
@@ -73,14 +73,23 @@ fn paint_heading(
         );
     }
     let title_size = caps_size(ui, title, MenuFont::Heading);
-    let text_left = at[0] + MENU_HEADING_SQUARE_SIDE_PX + MENU_HEADING_SQUARE_TO_TEXT_PX;
+    let title_ink = if solid || menu_controls().has_mark() {
+        menu_palette().ink
+    } else {
+        menu_palette().ink_muted
+    };
+    let text_left = if menu_controls().has_mark() {
+        at[0] + MENU_HEADING_SQUARE_SIDE_PX + MENU_HEADING_SQUARE_TO_TEXT_PX
+    } else {
+        at[0]
+    };
     paint_caps(
         ui,
         &draw,
         [text_left, (middle - title_size[1] / 2.0).round()],
         title,
         MenuFont::Heading,
-        menu_palette().ink,
+        title_ink,
     );
     if let Some(note) = right_note {
         let size = caps_size(ui, note, MenuFont::Caps);

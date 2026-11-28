@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use kindred_ui_style::{Palette, Theme};
+use kindred_ui_style::{ControlStyle, Palette, Theme};
 
 static MENU_THEME: OnceLock<&'static Theme> = OnceLock::new();
 
@@ -17,4 +17,8 @@ pub fn menu_theme() -> &'static Theme {
 
 pub fn menu_palette() -> &'static Palette {
     &menu_theme().palette
+}
+
+pub fn menu_controls() -> &'static ControlStyle {
+    &menu_theme().control_style
 }

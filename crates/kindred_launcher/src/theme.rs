@@ -1,3 +1,3 @@
 mod current;
 
-pub use current::{set_theme, theme};
+pub use current::{controls, set_theme, theme};

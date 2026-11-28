@@ -5,11 +5,14 @@ use kindred_ui_style::{
 };
 
 use crate::motion::sweep_toward;
-use crate::palette::{hatch_line, hover_wash, ink, ink_on_sand, ink_unavailable};
+use crate::palette::{hover_wash, ink, ink_on_sand, ink_unavailable};
 use crate::parts::{
-    caps_galley, paint_hatching, paint_in_two_inks, paint_square, paint_sweep_fill,
+    caps_galley, paint_in_two_inks, paint_label_mark, paint_sweep_fill, paint_unavailable_ground,
 };
 use crate::style::body_font;
+use crate::theme::controls;
+
+const UNMARKED_LEFT_PADDING_PX: f32 = 12.0;
 
 const SELECTION_SWEEP_SALT: &str = "menu-row-sweep";
 
@@ -36,8 +39,19 @@ pub fn menu_row(
     } else {
         Sense::hover()
     };
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), MENU_ROW_HEIGHT_PX), sense);
+    let style = controls();
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(
+            ui.available_width(),
+            MENU_ROW_HEIGHT_PX * style.row_height_scale,
+        ),
+        sense,
+    );
+    let left_padding = if style.has_mark() {
+        MENU_ROW_LEFT_PADDING_PX
+    } else {
+        UNMARKED_LEFT_PADDING_PX
+    };
     let sweep = sweep_toward(
         ui,
         response.id.with(SELECTION_SWEEP_SALT),
@@ -50,7 +64,7 @@ pub fn menu_row(
         }
         paint_sweep_fill(painter, rect, sweep, MENU_ROW_SHADOW_OFFSET_PX)
     } else {
-        paint_hatching(painter, rect, hatch_line());
+        paint_unavailable_ground(painter, rect);
         Rect::from_x_y_ranges(rect.left()..=rect.left(), rect.y_range())
     };
     paint_in_two_inks(painter, rect, covered, |painter, on_sand| {
@@ -60,7 +74,7 @@ pub fn menu_row(
             (true, false) => ink(),
         };
         if on_sand {
-            paint_square(
+            paint_label_mark(
                 painter,
                 pos2(rect.left() + MENU_ROW_SQUARE_CENTRE_X_PX, rect.center().y),
                 MENU_ROW_SQUARE_SIDE_PX,
@@ -68,7 +82,7 @@ pub fn menu_row(
             );
         }
         painter.text(
-            pos2(rect.left() + MENU_ROW_LEFT_PADDING_PX, rect.center().y),
+            pos2(rect.left() + left_padding, rect.center().y),
             Align2::LEFT_CENTER,
             label,
             body_font(),

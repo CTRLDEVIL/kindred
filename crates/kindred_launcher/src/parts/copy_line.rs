@@ -7,7 +7,7 @@ use kindred_launcher_core::copy_feedback::{COPIED_HOLD_SECONDS, copied_shown};
 
 use crate::motion::{sweep_toward, with_clock};
 use crate::palette::{ground, hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
-use crate::parts::{caps_galley, paint_in_two_inks, paint_square, paint_sweep_fill};
+use crate::parts::{caps_galley, paint_in_two_inks, paint_label_mark, paint_sweep_fill};
 
 const COPY_LINE_SIDE_PADDING_PX: f32 = 12.0;
 const COPY_LINE_TOP_PADDING_PX: f32 = 6.0;
@@ -168,7 +168,7 @@ fn paint_copied_label(painter: &Painter, right_middle: Pos2) {
         galley,
         ink_on_sand(),
     );
-    paint_square(
+    paint_label_mark(
         painter,
         pos2(
             text_left - COPIED_SQUARE_TO_TEXT_PX - COPIED_SQUARE_SIDE_PX / 2.0,

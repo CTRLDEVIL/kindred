@@ -31,5 +31,6 @@ pub use sizes::{
     OPTION_TREE_ARM_END_X_PX, OPTION_TREE_X_PX, ROUNDING_PX,
 };
 pub use theme::{
-    ConsoleStrings, GameLook, GameMark, KINDRED_THEME, Palette, SerifFace, Theme, TitleFace,
+    ConsoleStrings, ControlStyle, DisabledLook, GameLook, GameMark, KINDRED_THEME, LabelCase,
+    LabelMark, Palette, SerifFace, ShadowStyle, Theme, TitleFace, TitleRule,
 };

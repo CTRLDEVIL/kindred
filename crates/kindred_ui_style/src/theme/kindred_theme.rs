@@ -1,4 +1,7 @@
-use super::{ConsoleStrings, Palette, SerifFace, Theme};
+use super::{
+    ConsoleStrings, ControlStyle, DisabledLook, LabelCase, LabelMark, Palette, SerifFace,
+    ShadowStyle, Theme, TitleRule,
+};
 use crate::font::SANS_REGULAR_FONT_BYTES;
 
 const AMBER: [u8; 4] = [0xf2, 0xa5, 0x41, 255];
@@ -7,14 +10,6 @@ const LIGHT_GREY: [u8; 4] = [0xd2, 0xd2, 0xd2, 255];
 const WHITE_WASH: [u8; 3] = [0xd2, 0xd2, 0xd2];
 const UNTINTED_ART: [u8; 4] = [255, 255, 255, 255];
 const SANS_AS_TITLE_FACE_NAME: &str = "Kindred Sans";
-
-const fn grey(level: u8) -> [u8; 4] {
-    [level, level, level, 255]
-}
-
-const fn wash(alpha: u8) -> [u8; 4] {
-    [WHITE_WASH[0], WHITE_WASH[1], WHITE_WASH[2], alpha]
-}
 
 const KINDRED_PALETTE: Palette = Palette {
     ground: BLACK,
@@ -39,6 +34,19 @@ const KINDRED_PALETTE: Palette = Palette {
     scan_line: [0, 0, 0, 0],
 };
 
+const KINDRED_CONTROL_STYLE: ControlStyle = ControlStyle {
+    label_mark: LabelMark::None,
+    shadow: ShadowStyle::None,
+    label_case: LabelCase::Sentence,
+    disabled_look: DisabledLook::Dimmed,
+    title_rule: TitleRule::Single,
+    filled_buttons: true,
+    corner_radius_px: 0.0,
+    border_width_px: 1.0,
+    padding_scale: 0.7,
+    row_height_scale: 0.85,
+};
+
 pub static KINDRED_THEME: Theme = Theme {
     palette: KINDRED_PALETTE,
     serif_face: SerifFace {
@@ -47,9 +55,18 @@ pub static KINDRED_THEME: Theme = Theme {
     },
     art_tint: UNTINTED_ART,
     game_looks: &[],
+    control_style: KINDRED_CONTROL_STYLE,
     console_strings: ConsoleStrings {
         failed_word: "FAILED",
         lobby_label: "LOBBY",
         lobby_word: "READY",
     },
 };
+
+const fn grey(level: u8) -> [u8; 4] {
+    [level, level, level, 255]
+}
+
+const fn wash(alpha: u8) -> [u8; 4] {
+    [WHITE_WASH[0], WHITE_WASH[1], WHITE_WASH[2], alpha]
+}
