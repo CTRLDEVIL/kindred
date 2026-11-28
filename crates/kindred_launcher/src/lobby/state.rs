@@ -9,13 +9,12 @@ pub struct LobbyState {
     pub save: Option<u32>,
     pub own_seat: Option<u8>,
     pub partner_seat: Option<u8>,
-    pub own_ready: bool,
-    pub partner_ready: bool,
     pub started: bool,
+    pub start_waits_for_own_game: Option<u8>,
+    pub own_game_was_up: bool,
     pub partner_present: bool,
     pub note: Option<String>,
     pub send_seat: bool,
-    pub send_ready: bool,
     pub send_save: bool,
 }
 
@@ -57,23 +56,10 @@ impl LobbyState {
         self.save = id;
         self.started = false;
         self.send_save = true;
-        self.own_ready = false;
-        self.send_ready = true;
     }
 
     pub fn mirror_host_save(&mut self, id: Option<u32>) {
         self.save = id;
-    }
-
-    pub fn set_own_ready(&mut self, ready: bool) {
-        if self.own_ready != ready {
-            self.own_ready = ready;
-            self.send_ready = true;
-        }
-    }
-
-    pub fn set_partner_ready(&mut self, ready: bool) {
-        self.partner_ready = ready;
     }
 
     pub fn partner_picked(
@@ -123,40 +109,30 @@ impl LobbyState {
         }
     }
 
-    pub fn ready_allowed(&self, role: CopyRole, can_start: bool) -> bool {
+    pub fn seat_and_save_valid(&self, role: CopyRole, can_start: bool) -> bool {
         let save_ok = role == CopyRole::Guest || self.save.is_some() || self.saves.is_empty();
         can_start && self.own_seat.is_some() && save_ok && self.seats_distinct()
-    }
-
-    pub fn auto_ready_wanted(&self, role: CopyRole, can_start: bool) -> bool {
-        self.partner_present
-            && self.partner_seat.is_some()
-            && !self.own_ready
-            && !self.started
-            && self.ready_allowed(role, can_start)
     }
 
     pub fn start_allowed(&self, role: CopyRole, can_start: bool) -> bool {
         role == CopyRole::Host
             && self.partner_present
+            && self.partner_seat.is_some()
             && !self.started
-            && self.partner_ready
-            && self.ready_allowed(role, can_start)
+            && self.seat_and_save_valid(role, can_start)
     }
 
     pub fn partner_arrived(&mut self) {
         self.partner_present = true;
         self.send_seat = true;
-        self.send_ready = true;
         self.send_save = true;
     }
 
     pub fn partner_gone(&mut self) {
         self.partner_present = false;
         self.partner_seat = None;
-        self.partner_ready = false;
-        self.own_ready = false;
         self.started = false;
+        self.start_waits_for_own_game = None;
     }
 
     fn seats_distinct(&self) -> bool {
@@ -172,9 +148,5 @@ impl LobbyState {
 
     fn own_changed(&mut self) {
         self.started = false;
-        if self.own_ready {
-            self.own_ready = false;
-            self.send_ready = true;
-        }
     }
 }

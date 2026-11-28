@@ -1,9 +1,14 @@
-use kindred_wire::{LobbyCharacter, LobbyPayload, LobbyReady, LobbySave, LobbyStart};
+use kindred_wire::{LobbyCharacter, LobbyPayload, LobbySave, LobbyStart};
 
 use crate::launcher::Launcher;
-use crate::lobby::auto::{auto_pick_save, auto_ready, auto_start};
+use crate::lobby::auto::{auto_pick_save, auto_start};
 use crate::lobby::{LaunchRequest, LobbyGame, LobbyLinkView};
 use crate::two_copies::CopyRole;
+
+const OWN_GAME_DIED_NOTE: &str =
+    "Your game ended before the mod loaded, so your partner was not told to start.";
+const PARTNER_STARTS_NOTE: &str = "Your game is up; your partner's game starts now.";
+const NO_SEAT_NOTE: &str = "You have no character yet.";
 
 pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
     let saves = S::scan_saves(launcher);
@@ -38,15 +43,14 @@ pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
             receive(launcher, &view, payload);
         }
     }
+    if S::own_game_state(launcher).linked {
+        launcher.lobby.own_game_was_up = true;
+    }
     auto_pick_save(launcher, view.role);
     settle_defaults(launcher, view.role);
-    auto_ready(launcher, view.role);
     send_changes(launcher, view.role);
     auto_start(launcher, view.role);
-}
-
-pub fn press_ready<S: LobbyGame>(launcher: &mut Launcher<S>, ready: bool) {
-    launcher.lobby.set_own_ready(ready);
+    send_start_once_own_game_is_up(launcher);
 }
 
 pub fn press_start<S: LobbyGame>(launcher: &mut Launcher<S>) {
@@ -58,11 +62,30 @@ pub fn press_start<S: LobbyGame>(launcher: &mut Launcher<S>) {
         return;
     }
     let request = request_for(launcher, CopyRole::Host);
-    S::send_lobby(
-        launcher,
-        LobbyPayload::Start(LobbyStart { mode: request.mode }),
-    );
-    start_game(launcher, &request);
+    if start_game(launcher, &request) {
+        launcher.lobby.start_waits_for_own_game = Some(request.mode);
+    }
+}
+
+fn send_start_once_own_game_is_up<S: LobbyGame>(launcher: &mut Launcher<S>) {
+    let Some(mode) = launcher.lobby.start_waits_for_own_game else {
+        return;
+    };
+    if launcher.own_copy_ended().is_some() {
+        launcher.lobby.start_waits_for_own_game = None;
+        launcher.lobby.started = false;
+        launcher.lobby.note = Some(OWN_GAME_DIED_NOTE.to_owned());
+        return;
+    }
+    if !S::own_game_state(launcher).linked {
+        return;
+    }
+    launcher.lobby.start_waits_for_own_game = None;
+    S::send_lobby(launcher, LobbyPayload::Start(LobbyStart { mode }));
+    launcher.lobby.note = Some(PARTNER_STARTS_NOTE.to_owned());
+    launcher
+        .log
+        .push("lobby: the host's game has linked; the guest was told to start".to_owned());
 }
 
 fn receive<S: LobbyGame>(launcher: &mut Launcher<S>, view: &LobbyLinkView, payload: LobbyPayload) {
@@ -75,14 +98,21 @@ fn receive<S: LobbyGame>(launcher: &mut Launcher<S>, view: &LobbyLinkView, paylo
                 S::seat_allowed(seat, save.as_ref(), role)
             });
         }
-        LobbyPayload::Ready(LobbyReady { ready, .. }) => launcher.lobby.set_partner_ready(ready),
         LobbyPayload::Save(LobbySave { save }) if view.role == CopyRole::Guest => {
             launcher.lobby.mirror_host_save(save);
         }
         LobbyPayload::Start(start) if view.role == CopyRole::Guest => {
             let can_start = S::can_start(launcher).is_ok();
-            if !launcher.lobby.ready_allowed(CopyRole::Guest, can_start) {
-                launcher.lobby.note = Some("The host started, but you are not ready.".to_owned());
+            if !launcher
+                .lobby
+                .seat_and_save_valid(CopyRole::Guest, can_start)
+            {
+                let reason = S::can_start(launcher)
+                    .err()
+                    .unwrap_or_else(|| NO_SEAT_NOTE.to_owned());
+                launcher.lobby.note = Some(format!(
+                    "The host started, but your game cannot start. {reason}"
+                ));
                 return;
             }
             let mut request = request_for(launcher, CopyRole::Guest);
@@ -93,7 +123,10 @@ fn receive<S: LobbyGame>(launcher: &mut Launcher<S>, view: &LobbyLinkView, paylo
             }
             start_game(launcher, &request);
         }
-        LobbyPayload::Save(_) | LobbyPayload::Start(_) | LobbyPayload::GameReadiness(_) => {}
+        LobbyPayload::Ready(_)
+        | LobbyPayload::Save(_)
+        | LobbyPayload::Start(_)
+        | LobbyPayload::GameReadiness(_) => {}
     }
 }
 
@@ -122,14 +155,6 @@ fn send_changes<S: LobbyGame>(launcher: &mut Launcher<S>, role: CopyRole) {
         let save = launcher.lobby.save;
         S::send_lobby(launcher, LobbyPayload::Save(LobbySave { save }));
     }
-    if std::mem::take(&mut launcher.lobby.send_ready) {
-        let ready = LobbyReady {
-            ready: launcher.lobby.own_ready,
-            mode: launcher.lobby.mode(),
-            slot: None,
-        };
-        S::send_lobby(launcher, LobbyPayload::Ready(ready));
-    }
 }
 
 fn request_for<S: LobbyGame>(launcher: &Launcher<S>, role: CopyRole) -> LaunchRequest {
@@ -141,12 +166,17 @@ fn request_for<S: LobbyGame>(launcher: &Launcher<S>, role: CopyRole) -> LaunchRe
     }
 }
 
-fn start_game<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest) {
+fn start_game<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest) -> bool {
     match S::launch(launcher, request) {
         Ok(()) => {
             launcher.lobby.started = true;
+            launcher.lobby.own_game_was_up = false;
             launcher.lobby.note = Some(S::started_note(launcher, request));
+            true
         }
-        Err(error) => launcher.lobby.note = Some(error),
+        Err(error) => {
+            launcher.lobby.note = Some(error);
+            false
+        }
     }
 }

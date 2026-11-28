@@ -1,17 +1,15 @@
 use kindred_launcher::launcher::DevArgs;
-use kindred_launcher::lobby::{LobbyState, SaveEntry};
-use kindred_launcher::two_copies::CopyRole;
 
 fn arguments(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_owned).collect()
 }
 
 #[test]
-fn the_second_launchers_arguments_parse_back_to_a_guest_that_joins_and_readies() {
+fn the_second_launchers_arguments_parse_back_to_a_guest_that_joins_and_takes_a_seat() {
     let given = DevArgs::second_launcher_arguments("ticket123");
     let parsed = DevArgs::from_arguments(&given);
-    assert!(parsed.guest && parsed.auto_seat && parsed.auto_ready);
-    assert!(!parsed.auto_start);
+    assert!(parsed.guest && parsed.auto_seat);
+    assert!(!parsed.auto_start && !parsed.two_copies);
     assert_eq!(parsed.join.as_deref(), Some("ticket123"));
     assert!(parsed.pair_active());
 }
@@ -36,23 +34,7 @@ fn a_dangling_join_argument_has_no_ticket() {
 }
 
 #[test]
-fn a_guest_readies_only_once_the_partners_seat_is_known() {
-    let mut lobby = LobbyState {
-        own_seat: Some(1),
-        saves: vec![SaveEntry {
-            id: 1,
-            label: String::new(),
-            detail: String::new(),
-            seat: Some(0),
-        }],
-        ..LobbyState::default()
-    };
-    assert!(!lobby.auto_ready_wanted(CopyRole::Guest, true));
-    lobby.partner_arrived();
-    assert!(!lobby.auto_ready_wanted(CopyRole::Guest, true));
-    lobby.partner_picked(CopyRole::Guest, 0, &[], |_| true);
-    assert!(lobby.auto_ready_wanted(CopyRole::Guest, true));
-    assert!(!lobby.auto_ready_wanted(CopyRole::Guest, false));
-    lobby.set_own_ready(true);
-    assert!(!lobby.auto_ready_wanted(CopyRole::Guest, true));
+fn the_dev_two_copies_argument_asks_for_the_one_click_pair() {
+    let parsed = DevArgs::from_arguments(&arguments("--dev-two-copies"));
+    assert!(parsed.two_copies && !parsed.guest && !parsed.pair_active());
 }

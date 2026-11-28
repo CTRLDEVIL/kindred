@@ -10,6 +10,7 @@ use crate::saved::logs_dir;
 use crate::setup::identity;
 use crate::two_copies::guest_plan::GuestPlan;
 use crate::two_copies::spec::{CopyRole, TwoCopiesSpec, TwoCopyPorts};
+use crate::two_copies::watched_copy::{CopyEnded, WatchedCopy};
 
 const DLL_OVERRIDES_ENV: &str = "WINEDLLOVERRIDES";
 const DLL_OVERRIDES_MODE: &str = "n,b";
@@ -53,7 +54,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&host, identity(), &log_name) {
             Ok(copy) => {
                 self.note(&format!("host copy started: {}", copy.command_line));
-                self.two_copies.copies.push(copy);
+                self.two_copies.copies.push(WatchedCopy::new(copy));
             }
             Err(error) => {
                 self.note(&format!("could not start the host copy: {error}"));
@@ -70,9 +71,9 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn step_two_copies(&mut self, now_seconds: f64) {
-        for copy in &self.two_copies.copies {
-            let output = copy.take_output();
-            self.log.extend(output.lines);
+        for copy in &mut self.two_copies.copies {
+            let lines = copy.take_new_lines();
+            self.log.extend(lines);
         }
         let host_linked = S::own_game_state(self).linked;
         let Some(plan) = self.two_copies.guest.as_mut() else {
@@ -87,7 +88,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&plan.command, identity(), &plan.log_file_name) {
             Ok(copy) => {
                 self.note(&format!("guest copy started: {}", copy.command_line));
-                self.two_copies.copies.push(copy);
+                self.two_copies.copies.push(WatchedCopy::new(copy));
             }
             Err(error) => self.note(&format!("could not start the guest copy: {error}")),
         }
@@ -99,6 +100,7 @@ impl<S: Session> Launcher<S> {
         port: u16,
         name: &str,
         dynamic_args: &[String],
+        dynamic_envs: &[(String, String)],
     ) -> Result<(), String> {
         let spec =
             S::two_copies_spec().ok_or_else(|| "this game has no copy settings".to_owned())?;
@@ -121,11 +123,33 @@ impl<S: Session> Launcher<S> {
                 spec.guest_envs,
             ),
         };
-        let command = copy_command_for(&game, port, name, label, args, envs, dynamic_args)?;
+        let mut command = copy_command_for(&game, port, name, label, args, envs, dynamic_args)?;
+        command.envs.extend(dynamic_envs.iter().cloned());
         let copy = start_second_copy_logged(&command, identity(), &launcher_log_name(suffix))?;
         self.note(&format!("{label} game started: {}", copy.command_line));
-        self.two_copies.copies.push(copy);
+        self.two_copies.copies.push(WatchedCopy::new(copy));
         Ok(())
+    }
+
+    pub fn own_copy_ended(&self) -> Option<CopyEnded> {
+        self.two_copies.copies.last().and_then(WatchedCopy::ended)
+    }
+
+    pub fn own_copy_seconds_running(&self) -> Option<f64> {
+        self.two_copies
+            .copies
+            .last()
+            .filter(|copy| copy.exit.is_none())
+            .map(WatchedCopy::seconds_running)
+    }
+
+    pub fn stop_two_copies_on_exit(&mut self) {
+        self.two_copies.guest = None;
+        // The second launcher sees its parent go and closes its own game, so it is left running here.
+        drop(self.two_copies.second_launcher.take());
+        for watched in self.two_copies.copies.drain(..) {
+            watched.copy.kill_tree();
+        }
     }
 
     pub fn stop_two_copies(&mut self) {
@@ -134,8 +158,8 @@ impl<S: Session> Launcher<S> {
             let _ = child.kill();
             let _ = child.wait();
         }
-        for copy in self.two_copies.copies.drain(..) {
-            copy.kill_tree();
+        for watched in self.two_copies.copies.drain(..) {
+            watched.copy.kill_tree();
         }
     }
 

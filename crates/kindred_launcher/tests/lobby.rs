@@ -49,10 +49,8 @@ fn a_guest_holding_the_seat_the_host_takes_moves_to_the_other() {
     let mut lobby = LobbyState::default();
     lobby.partner_arrived();
     assert!(lobby.pick_seat(CopyRole::Guest, 0, anything));
-    lobby.set_own_ready(true);
     lobby.partner_picked(CopyRole::Guest, 0, &SEATS, anything);
     assert_eq!(lobby.own_seat, Some(1));
-    assert!(!lobby.own_ready);
 }
 
 #[test]
@@ -72,7 +70,7 @@ fn the_hosts_seat_follows_the_chosen_saves_character() {
 }
 
 #[test]
-fn the_host_cannot_start_until_the_partner_is_ready() {
+fn the_host_starts_alone_once_a_guest_with_a_seat_is_present() {
     let mut lobby = LobbyState {
         saves: vec![save(1, 0)],
         ..LobbyState::default()
@@ -83,7 +81,6 @@ fn the_host_cannot_start_until_the_partner_is_ready() {
     lobby.partner_arrived();
     assert!(!lobby.start_allowed(CopyRole::Host, true));
     lobby.partner_picked(CopyRole::Host, 1, &SEATS, anything);
-    lobby.set_partner_ready(true);
     assert!(lobby.start_allowed(CopyRole::Host, true));
     assert!(!lobby.start_allowed(CopyRole::Host, false));
     assert!(!lobby.start_allowed(CopyRole::Guest, true));
@@ -96,12 +93,12 @@ fn the_host_needs_a_save_when_there_are_saves_to_choose_from() {
         own_seat: Some(0),
         ..LobbyState::default()
     };
-    assert!(!lobby.ready_allowed(CopyRole::Host, true));
+    assert!(!lobby.seat_and_save_valid(CopyRole::Host, true));
     lobby.choose_save(Some(1));
-    assert!(lobby.ready_allowed(CopyRole::Host, true));
+    assert!(lobby.seat_and_save_valid(CopyRole::Host, true));
     lobby.saves.clear();
     lobby.choose_save(None);
-    assert!(lobby.ready_allowed(CopyRole::Host, true));
+    assert!(lobby.seat_and_save_valid(CopyRole::Host, true));
 }
 
 #[test]
@@ -112,27 +109,30 @@ fn two_players_on_one_seat_block_the_start() {
     };
     lobby.partner_arrived();
     lobby.partner_picked(CopyRole::Host, 0, &SEATS, anything);
-    lobby.set_partner_ready(true);
     assert!(!lobby.start_allowed(CopyRole::Host, true));
 }
 
 #[test]
-fn a_partner_leaving_clears_their_ready_state_and_the_start() {
+fn a_partner_leaving_clears_their_seat_and_the_start() {
     let mut lobby = LobbyState::default();
     lobby.partner_arrived();
-    lobby.set_partner_ready(true);
+    lobby.partner_picked(CopyRole::Host, 1, &SEATS, anything);
     lobby.started = true;
+    lobby.start_waits_for_own_game = Some(1);
     lobby.partner_gone();
-    assert!(!lobby.partner_ready && !lobby.started && !lobby.partner_present);
+    assert!(!lobby.started && !lobby.partner_present);
+    assert_eq!(lobby.partner_seat, None);
+    assert_eq!(lobby.start_waits_for_own_game, None);
 }
 
 #[test]
-fn changing_the_save_or_the_seat_clears_own_ready() {
+fn the_guest_never_has_a_start_of_its_own() {
     let mut lobby = LobbyState {
         own_seat: Some(0),
         ..LobbyState::default()
     };
-    lobby.set_own_ready(true);
-    assert!(lobby.pick_seat(CopyRole::Guest, 1, anything));
-    assert!(!lobby.own_ready);
+    lobby.partner_arrived();
+    lobby.partner_picked(CopyRole::Guest, 1, &SEATS, anything);
+    assert!(lobby.seat_and_save_valid(CopyRole::Guest, true));
+    assert!(!lobby.start_allowed(CopyRole::Guest, true));
 }

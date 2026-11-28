@@ -4,6 +4,8 @@ use kindred_launcher_core::LauncherScale;
 use crate::launcher::{DevArgs, Launcher, RestartRequest, Session, UpdateState};
 use crate::pages::draw;
 use crate::setup::{LauncherConfig, dev_build};
+use crate::two_copies::start_dev_pair;
+use crate::window::parent_watch::parent_process_id;
 use crate::window::{WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH};
 
 const EVENT_REPAINT_MILLIS: u64 = 250;
@@ -13,6 +15,7 @@ pub struct LauncherApp<S: Session> {
     forms: S::Forms,
     applied_scale: LauncherScale,
     window_resize_pending: bool,
+    pair_parent: Option<u32>,
 }
 
 impl<S: Session> LauncherApp<S> {
@@ -27,14 +30,38 @@ impl<S: Session> LauncherApp<S> {
         if dev_build() {
             launcher.dev = DevArgs::from_arguments(&arguments);
             join_from_arguments(&mut launcher, &mut forms);
+            if launcher.dev.two_copies {
+                launcher
+                    .log
+                    .push("dev: starting two copies from the command line".to_owned());
+                start_dev_pair(&mut launcher, &mut forms);
+            }
         }
+        let pair_parent = parent_process_id().filter(|_| launcher.dev.guest);
         let applied_scale = launcher.config.scale;
         Self {
             launcher,
             forms,
             applied_scale,
             window_resize_pending: false,
+            pair_parent,
         }
+    }
+
+    fn close_when_the_pair_host_is_gone(&mut self, ctx: &egui::Context) {
+        let Some(parent) = self.pair_parent else {
+            return;
+        };
+        if parent_process_id() == Some(parent) {
+            return;
+        }
+        self.pair_parent = None;
+        self.launcher.log.push(
+            "dev: the host launcher has closed, so this guest launcher closes its game and itself"
+                .to_owned(),
+        );
+        self.launcher.stop_two_copies();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
     fn follow_the_scale(&mut self, ctx: &egui::Context) {
@@ -74,6 +101,7 @@ impl<S: Session> LauncherApp<S> {
 impl<S: Session> eframe::App for LauncherApp<S> {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.follow_the_scale(ui.ctx());
+        self.close_when_the_pair_host_is_gone(ui.ctx());
         let now = ui.input(|input| input.time);
         self.launcher.tick(now, ui.ctx());
         ui.ctx()
@@ -83,7 +111,7 @@ impl<S: Session> eframe::App for LauncherApp<S> {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.launcher.stop_two_copies();
+        self.launcher.stop_two_copies_on_exit();
         S::on_exit(&mut self.launcher, &mut self.forms);
     }
 }

@@ -1,7 +1,7 @@
 use eframe::egui::{Color32, RichText, ScrollArea, Ui, vec2};
 
 use crate::launcher::Launcher;
-use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, press_ready, press_start};
+use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, press_start};
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{MenuValue, command_button, copy_line, fact_line, menu_row, section_heading};
 use crate::style::{body_font, small_font};
@@ -15,7 +15,6 @@ const BUTTONS_TOP_GAP_PX: f32 = 24.0;
 const ROW_GAP_PX: f32 = 4.0;
 const TICKET_LINE_WIDTH_PX: f32 = 640.0;
 const SAVE_LIST_SALT: &str = "lobby-save-list";
-const READY_LABEL: &str = "Ready";
 const START_LABEL: &str = "Start";
 const LEAVE_LABEL: &str = "Leave";
 const OWN_SEAT_TEXT: &str = "you";
@@ -23,6 +22,7 @@ const PARTNER_SEAT_TEXT: &str = "partner";
 const NO_SAVES_TEXT: &str = "No saves were found; the game will open at its main menu.";
 const PAIR_NOTE: &str = "Both copies were started by the dev action.";
 const HOST_SAVE_NOTE: &str = "The host chooses the save.";
+const GUEST_WAIT_NOTE: &str = "The host starts the game; yours follows by itself.";
 
 pub fn draw_lobby_page<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let Some(view) = S::link_view(launcher) else {
@@ -188,33 +188,25 @@ fn draw_host_save<S: LobbyGame>(ui: &mut Ui, launcher: &Launcher<S>) {
 
 fn draw_buttons<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>, role: CopyRole) {
     let can_start = S::can_start(launcher).is_ok();
-    let ready_ok = launcher.lobby.ready_allowed(role, can_start);
     let start_ok = launcher.lobby.start_allowed(role, can_start);
-    let own_ready = launcher.lobby.own_ready;
     let mut leave = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing = vec2(COMMAND_GAP_PX, 0.0);
-        match role {
-            CopyRole::Guest => {
-                let button = command_button(
-                    ui,
-                    READY_LABEL,
-                    COMMAND_SIZE_PX,
-                    own_ready,
-                    ready_ok || own_ready,
-                );
-                if button.clicked() {
-                    press_ready(launcher, !own_ready);
-                }
-            }
-            CopyRole::Host => {
-                if command_button(ui, START_LABEL, COMMAND_SIZE_PX, true, start_ok).clicked() {
-                    press_start(launcher);
-                }
-            }
+        if role == CopyRole::Host
+            && command_button(ui, START_LABEL, COMMAND_SIZE_PX, true, start_ok).clicked()
+        {
+            press_start(launcher);
         }
         leave = command_button(ui, LEAVE_LABEL, COMMAND_SIZE_PX, false, true).clicked();
     });
+    if role == CopyRole::Guest && !launcher.lobby.started {
+        ui.add_space(HEADING_GAP_PX);
+        ui.label(
+            RichText::new(GUEST_WAIT_NOTE)
+                .font(body_font())
+                .color(ink_muted()),
+        );
+    }
     if leave {
         S::leave_lobby(launcher);
     }

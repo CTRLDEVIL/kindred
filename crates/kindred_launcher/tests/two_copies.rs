@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
-use kindred_launcher::two_copies::{CopyLink, GuestPlan, TwoCopiesSpec, open_linked_pair};
+use std::collections::VecDeque;
+
+use kindred_launcher::two_copies::{
+    CopyEnded, CopyLink, GuestPlan, TwoCopiesSpec, open_linked_pair, remember_output_line,
+};
 use kindred_launcher_core::second_copy::CopyCommand;
 use kindred_net::LoopbackNetwork;
 
@@ -81,4 +85,34 @@ fn the_pair_joins_the_guest_to_the_host_and_reports_both_ports() {
     assert_eq!(pair.guest.joined_with.as_deref(), Some("ticket-of-Host"));
     assert_eq!(pair.ports.host, 1000);
     assert_eq!(pair.ports.guest, 2000);
+}
+
+#[test]
+fn a_copys_tail_keeps_only_its_last_output_lines() {
+    let mut tail = VecDeque::new();
+    for line in [
+        "command: proton run game.exe",
+        "err: first",
+        "out: second",
+        "err:   ",
+        "err: third",
+        "err: fourth",
+        "second copy exited with code 1 after 2.0 s",
+    ] {
+        remember_output_line(&mut tail, line);
+    }
+    assert_eq!(tail, ["second", "third", "fourth"]);
+}
+
+#[test]
+fn an_ended_copy_says_how_long_it_ran_and_its_last_words() {
+    let ended = CopyEnded {
+        code: None,
+        seconds: 2.4,
+        tail: vec!["X Error of failed request: BadValue".to_owned()],
+    };
+    assert_eq!(
+        ended.describe(),
+        "exited after 2 s (killed): X Error of failed request: BadValue"
+    );
 }

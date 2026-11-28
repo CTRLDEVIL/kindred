@@ -1,4 +1,5 @@
 mod app;
+mod parent_watch;
 mod run;
 
 pub use run::run;
