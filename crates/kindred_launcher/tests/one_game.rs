@@ -5,6 +5,7 @@ use kindred_launcher::home::{GameCard, card_view};
 use kindred_launcher::launcher::{
     Launcher, OwnGameState, RestartRequest, Screen, Session, SettingsSlot,
 };
+use kindred_launcher::parts::{MenuValue, command_button, menu_row};
 use kindred_launcher::saved::SavedConfig;
 use kindred_launcher::setup::LauncherConfig;
 use kindred_launcher::style::{body_font, small_font};
@@ -13,10 +14,6 @@ use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
 use kindred_launcher_core::install::ModStatus;
 use kindred_launcher_core::update::BuildInputs;
-use kindred_ui_style::{
-    ConsoleStrings, GameLook, GameMark, Palette, SANS_REGULAR_FONT_BYTES, SerifFace, Theme,
-    TitleFace,
-};
 use kindred_wire::EnvPrefixes;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +22,8 @@ pub const SOLO_APP_NAME: &str = "Solo Together";
 const SOLO_GAME_ID: &str = "solo";
 const SOLO_BANNER_TAGS: [&str; 2] = ["Action", "Co-op"];
 const SOLO_ART_FOCUS: ArtFocus = ArtFocus { x: 0.5, y: 0.4 };
+const SOLO_PAGE_TOP_PX: f32 = 16.0;
+const SOLO_PLAY_BUTTON_SIZE_PX: (f32, f32) = (260.0, 52.0);
 const SOLO_ROW_TEXT_LEFT_PX: f32 = 24.0;
 const SOLO_ROW_TEXT_TOP_PX: f32 = 40.0;
 const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 80.0;
@@ -32,50 +31,6 @@ const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 80.0;
 pub static SOLO_GAME: SoloGame = SoloGame;
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
-
-const SOLO_LOOKS: [GameLook; 1] = [GameLook {
-    game_id: SOLO_GAME_ID,
-    mark: GameMark::Diamond,
-    title_face: TitleFace::SpacedCapitals,
-}];
-
-const SOLO_PALETTE: Palette = Palette {
-    ground: [0x14, 0x18, 0x1c, 255],
-    band: [0x1a, 0x20, 0x26, 255],
-    ink: [0xd6, 0xde, 0xe6, 255],
-    ink_muted: [0x9a, 0xa6, 0xb2, 255],
-    ink_unavailable: [0x62, 0x6c, 0x76, 255],
-    ink_on_sand: [0x14, 0x18, 0x1c, 255],
-    ink_muted_on_sand: [0x4a, 0x54, 0x5e, 255],
-    sand: [0xd6, 0xde, 0xe6, 255],
-    hard_shadow: [0x3a, 0x44, 0x4e, 255],
-    hairline: [0xd6, 0xde, 0xe6, 38],
-    hairline_strong: [0xd6, 0xde, 0xe6, 87],
-    grid_line: [0xd6, 0xde, 0xe6, 9],
-    hatch_line: [0xd6, 0xde, 0xe6, 26],
-    hatch_line_dense: [0xd6, 0xde, 0xe6, 51],
-    hover_wash: [0xd6, 0xde, 0xe6, 15],
-    ready: [0x8c, 0xc2, 0x8c, 255],
-    not_ready: [0xdf, 0x8e, 0x73, 255],
-    ready_on_sand: [0x2a, 0x55, 0x2a, 255],
-    not_ready_on_sand: [0x8e, 0x34, 0x20, 255],
-    scan_line: [0, 0, 0, 46],
-};
-
-pub static SOLO_THEME: Theme = Theme {
-    palette: SOLO_PALETTE,
-    serif_face: SerifFace {
-        family_name: "Solo Serif",
-        bytes: SANS_REGULAR_FONT_BYTES,
-    },
-    art_tint: [255, 255, 255, 255],
-    game_looks: &SOLO_LOOKS,
-    console_strings: ConsoleStrings {
-        failed_word: "FAILED",
-        lobby_label: "LOBBY",
-        lobby_word: "READY",
-    },
-};
 
 pub static SOLO_APP: AppIdentity = AppIdentity {
     display_name: SOLO_APP_NAME,
@@ -235,7 +190,17 @@ impl Session for SoloSession {
 
     fn draw_game_bar(_ui: &mut Ui, _launcher: &mut Launcher<Self>, _forms: &mut ()) {}
 
-    fn draw_game_page(_ui: &mut Ui, _launcher: &mut Launcher<Self>, _forms: &mut ()) {}
+    fn draw_game_page(ui: &mut Ui, _launcher: &mut Launcher<Self>, _forms: &mut ()) {
+        ui.add_space(SOLO_PAGE_TOP_PX);
+        command_button(ui, "Play", SOLO_PLAY_BUTTON_SIZE_PX, true, true);
+        ui.add_space(SOLO_PAGE_TOP_PX);
+        command_button(ui, "Update", SOLO_PLAY_BUTTON_SIZE_PX, false, true);
+        command_button(ui, "Repair", SOLO_PLAY_BUTTON_SIZE_PX, false, false);
+        ui.add_space(SOLO_PAGE_TOP_PX);
+        menu_row(ui, "Mode", MenuValue::Plain("Co-op"), true, true);
+        menu_row(ui, "Saves", MenuValue::Plain("Slot 1"), false, true);
+        menu_row(ui, "Region", MenuValue::Plain("Auto"), false, false);
+    }
 
     fn home_switch_locked(_launcher: &Launcher<Self>, _forms: &()) -> bool {
         false
@@ -269,7 +234,7 @@ impl Session for SoloSession {
 pub fn solo_config() -> LauncherConfig<SoloSession> {
     LauncherConfig {
         identity: &SOLO_APP,
-        theme: &SOLO_THEME,
+        theme: None,
         window_icon_png: &[],
         dev_build: true,
         new_session: |_| SoloSession,

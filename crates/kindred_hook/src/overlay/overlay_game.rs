@@ -1,11 +1,13 @@
 use hudhook::RenderContext;
 use hudhook::imgui::{Context, Io, Ui};
-use kindred_ui_style::Theme;
+use kindred_ui_style::{KINDRED_THEME, Theme};
 
 use crate::menu::GameMenu;
 
 pub trait OverlayGame: GameMenu + Send + Sync + 'static {
-    fn theme(&self) -> &'static Theme;
+    fn theme(&self) -> &'static Theme {
+        &KINDRED_THEME
+    }
 
     fn initialize(&mut self, context: &mut Context, render: &mut dyn RenderContext);
 

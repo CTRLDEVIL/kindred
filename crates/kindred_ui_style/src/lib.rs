@@ -30,4 +30,6 @@ pub use sizes::{
     OPTION_BRANCH_LABEL_LEFT_PX, OPTION_LINE_HEIGHT_PX, OPTION_TOP_LABEL_LEFT_PX,
     OPTION_TREE_ARM_END_X_PX, OPTION_TREE_X_PX, ROUNDING_PX,
 };
-pub use theme::{ConsoleStrings, GameLook, GameMark, Palette, SerifFace, Theme, TitleFace};
+pub use theme::{
+    ConsoleStrings, GameLook, GameMark, KINDRED_THEME, Palette, SerifFace, Theme, TitleFace,
+};

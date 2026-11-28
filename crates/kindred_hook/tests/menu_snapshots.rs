@@ -18,8 +18,8 @@ use kindred_hook::menu_view::{
     draw_menu_window, menu_palette, set_menu_theme, with_menu_look,
 };
 use kindred_ui_style::{
-    ConsoleStrings, ControlLook, ENEMY_DAMAGE_METER_CELLS, ENEMY_HEALTH_METER_CELLS, FONT_SIZE_PX,
-    OptionNesting, Palette, SerifFace, Theme, font_bytes,
+    ControlLook, ENEMY_DAMAGE_METER_CELLS, ENEMY_HEALTH_METER_CELLS, FONT_SIZE_PX, KINDRED_THEME,
+    OptionNesting, font_bytes,
 };
 
 const CANVAS_SIZE_PX: [usize; 2] = [1280, 720];
@@ -39,42 +39,6 @@ const FIXTURE_PING_MS: u32 = 38;
 const MAX_FIXTURE_HEALTH_PERCENT: i32 = 300;
 const MAX_FIXTURE_DAMAGE_PERCENT: i32 = 50;
 const FIXTURE_PANEL_ID: u32 = 1;
-
-static FIXTURE_THEME: Theme = Theme {
-    palette: Palette {
-        ground: [0x1f, 0x1d, 0x18, 255],
-        band: [0x25, 0x22, 0x1c, 255],
-        ink: [0xd8, 0xd0, 0xb7, 255],
-        ink_muted: [0xa4, 0x9c, 0x85, 255],
-        ink_unavailable: [0x6d, 0x67, 0x56, 255],
-        ink_on_sand: [0x1f, 0x1d, 0x18, 255],
-        ink_muted_on_sand: [0x5f, 0x58, 0x48, 255],
-        sand: [0xd8, 0xd0, 0xb7, 255],
-        hard_shadow: [0x4d, 0x48, 0x39, 255],
-        hairline: [0xd8, 0xd0, 0xb7, 38],
-        hairline_strong: [0xd8, 0xd0, 0xb7, 87],
-        grid_line: [0xd8, 0xd0, 0xb7, 9],
-        hatch_line: [0xd8, 0xd0, 0xb7, 26],
-        hatch_line_dense: [0xd8, 0xd0, 0xb7, 51],
-        hover_wash: [0xd8, 0xd0, 0xb7, 15],
-        ready: [0x9e, 0xc2, 0x7f, 255],
-        not_ready: [0xdf, 0x8e, 0x73, 255],
-        ready_on_sand: [0x3a, 0x55, 0x27, 255],
-        not_ready_on_sand: [0x8e, 0x34, 0x20, 255],
-        scan_line: [0x00, 0x00, 0x00, 46],
-    },
-    serif_face: SerifFace {
-        family_name: "Fixture Serif",
-        bytes: &[],
-    },
-    art_tint: [255; 4],
-    game_looks: &[],
-    console_strings: ConsoleStrings {
-        failed_word: "FAILED",
-        lobby_label: "LOBBY",
-        lobby_word: "READY",
-    },
-};
 
 struct FixtureGame;
 
@@ -384,7 +348,7 @@ impl Canvas {
 
 #[test]
 fn the_menu_renders_in_the_launcher_look() {
-    set_menu_theme(&FIXTURE_THEME);
+    set_menu_theme(&KINDRED_THEME);
     let scenes = [
         Scene {
             name: "menu-as-opened",

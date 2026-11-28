@@ -1,0 +1,55 @@
+use super::{ConsoleStrings, Palette, SerifFace, Theme};
+use crate::font::SANS_REGULAR_FONT_BYTES;
+
+const AMBER: [u8; 4] = [0xf2, 0xa5, 0x41, 255];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+const LIGHT_GREY: [u8; 4] = [0xd2, 0xd2, 0xd2, 255];
+const WHITE_WASH: [u8; 3] = [0xd2, 0xd2, 0xd2];
+const UNTINTED_ART: [u8; 4] = [255, 255, 255, 255];
+const SANS_AS_TITLE_FACE_NAME: &str = "Kindred Sans";
+
+const fn grey(level: u8) -> [u8; 4] {
+    [level, level, level, 255]
+}
+
+const fn wash(alpha: u8) -> [u8; 4] {
+    [WHITE_WASH[0], WHITE_WASH[1], WHITE_WASH[2], alpha]
+}
+
+const KINDRED_PALETTE: Palette = Palette {
+    ground: BLACK,
+    band: grey(0x16),
+    ink: LIGHT_GREY,
+    ink_muted: grey(0x94),
+    ink_unavailable: grey(0x5c),
+    ink_on_sand: BLACK,
+    ink_muted_on_sand: [0x4a, 0x2f, 0x0a, 255],
+    sand: AMBER,
+    hard_shadow: grey(0x2e),
+    hairline: grey(0x3a),
+    hairline_strong: grey(0x5c),
+    grid_line: wash(0),
+    hatch_line: wash(22),
+    hatch_line_dense: wash(44),
+    hover_wash: wash(18),
+    ready: [0x8f, 0xcf, 0x8f, 255],
+    not_ready: [0xe5, 0x73, 0x6b, 255],
+    ready_on_sand: [0x1f, 0x4a, 0x1f, 255],
+    not_ready_on_sand: [0x7a, 0x1c, 0x14, 255],
+    scan_line: [0, 0, 0, 0],
+};
+
+pub static KINDRED_THEME: Theme = Theme {
+    palette: KINDRED_PALETTE,
+    serif_face: SerifFace {
+        family_name: SANS_AS_TITLE_FACE_NAME,
+        bytes: SANS_REGULAR_FONT_BYTES,
+    },
+    art_tint: UNTINTED_ART,
+    game_looks: &[],
+    console_strings: ConsoleStrings {
+        failed_word: "FAILED",
+        lobby_label: "LOBBY",
+        lobby_word: "READY",
+    },
+};

@@ -34,9 +34,9 @@ pub fn launcher_visuals() -> Visuals {
     visuals.override_text_color = Some(palette::ink());
     visuals.warn_fg_color = palette::not_ready();
     visuals.error_fg_color = palette::not_ready();
-    visuals.hyperlink_color = palette::ink();
+    visuals.hyperlink_color = palette::sand();
     visuals.selection.bg_fill = palette::hard_shadow();
-    visuals.selection.stroke = Stroke::new(BORDER_WIDTH_PX, palette::ink());
+    visuals.selection.stroke = Stroke::new(BORDER_WIDTH_PX, palette::sand());
     visuals.window_corner_radius = CornerRadius::ZERO;
     visuals.menu_corner_radius = CornerRadius::ZERO;
     visuals.window_shadow.offset = [5, 5];
