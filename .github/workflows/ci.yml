@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo fmt --check
       - run: cargo xtask check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace --no-fail-fast
-      - run: cargo clippy -p kindred_launcher --all-targets --features dev-channel -- -D warnings
-      - run: cargo test -p kindred_launcher_core -p kindred_launcher --features kindred_launcher/dev-channel --no-fail-fast
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --no-fail-fast
+      - run: cargo clippy --locked -p kindred_launcher --all-targets --features dev-channel -- -D warnings
+      - run: cargo test --locked -p kindred_launcher_core -p kindred_launcher --features kindred_launcher/dev-channel --no-fail-fast
