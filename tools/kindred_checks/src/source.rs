@@ -1,13 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub fn enter_workspace_root() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map(Path::to_path_buf);
-    if let Some(root) = root {
-        let _ = std::env::set_current_dir(root);
-    }
+pub fn enter_workspace_root(workspace_root: &Path) {
+    let _ = std::env::set_current_dir(workspace_root);
 }
 
 pub fn rust_files(paths: &[String]) -> Result<Vec<String>, String> {

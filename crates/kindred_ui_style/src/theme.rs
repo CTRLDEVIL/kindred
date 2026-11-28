@@ -8,7 +8,9 @@ mod theme_value;
 
 pub use console_strings::ConsoleStrings;
 pub use control_style::{
-    BarTitleFont, BarTitleStyle, ControlStyle, DisabledLook, LabelCase, LabelMark, ShadowStyle, TitleRule};
+    BarTitleFont, BarTitleStyle, ControlStyle, DisabledLook, LabelCase, LabelMark, ShadowStyle,
+    TitleRule,
+};
 pub use game_look::{GameLook, GameMark, TitleFace};
 pub use kindred_theme::KINDRED_THEME;
 pub use palette_colors::Palette;

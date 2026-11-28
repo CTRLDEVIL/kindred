@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-regex = "1"
+kindred_checks = { path = "../tools/kindred_checks" }
 
 [lints]
 workspace = true

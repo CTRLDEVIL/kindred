@@ -44,16 +44,6 @@ pub struct BarTitleStyle {
     pub size_px: f32,
 }
 
-impl BarTitleStyle {
-    pub fn title_text(&self, text: &str) -> String {
-        if self.case == LabelCase::SpacedCapitals {
-            text.to_uppercase()
-        } else {
-            text.to_owned()
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ControlStyle {
     pub bar_title: BarTitleStyle,
@@ -67,6 +57,16 @@ pub struct ControlStyle {
     pub border_width_px: f32,
     pub padding_scale: f32,
     pub row_height_scale: f32,
+}
+
+impl BarTitleStyle {
+    pub fn title_text(&self, text: &str) -> String {
+        if self.case == LabelCase::SpacedCapitals {
+            text.to_uppercase()
+        } else {
+            text.to_owned()
+        }
+    }
 }
 
 impl ControlStyle {
