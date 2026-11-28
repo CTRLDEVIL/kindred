@@ -7,7 +7,7 @@ use kindred_launcher_core::GameProfile;
 use crate::home::GameCard;
 use crate::launcher::{Launcher, RestartRequest};
 use crate::saved::GameSettings;
-use crate::two_copies::{TwoCopiesSpec, TwoCopyPorts};
+use crate::two_copies::{CopyRole, TwoCopiesSpec, TwoCopyPorts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSlot {
@@ -84,6 +84,10 @@ pub trait Session: Sized + 'static {
 
     fn two_copies_spec() -> Option<TwoCopiesSpec> {
         None
+    }
+
+    fn two_copy_args(_launcher: &Launcher<Self>, _role: CopyRole) -> Vec<String> {
+        Vec::new()
     }
 
     fn open_two_copy_links(_launcher: &mut Launcher<Self>) -> Result<TwoCopyPorts, String> {

@@ -1,5 +1,11 @@
 pub const DEFAULT_GUEST_START_DELAY_SECONDS: f64 = 25.0;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyRole {
+    Host,
+    Guest,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TwoCopiesSpec {
     pub host_name: &'static str,

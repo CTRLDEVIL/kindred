@@ -9,7 +9,7 @@ use crate::launcher::{Launcher, Session, ledger_path};
 use crate::saved::logs_dir;
 use crate::setup::identity;
 use crate::two_copies::guest_plan::GuestPlan;
-use crate::two_copies::spec::{TwoCopiesSpec, TwoCopyPorts};
+use crate::two_copies::spec::{CopyRole, TwoCopiesSpec, TwoCopyPorts};
 
 const DLL_OVERRIDES_ENV: &str = "WINEDLLOVERRIDES";
 const DLL_OVERRIDES_MODE: &str = "n,b";
@@ -140,6 +140,7 @@ impl<S: Session> Launcher<S> {
             "host",
             spec.host_args,
             spec.host_envs,
+            &S::two_copy_args(self, CopyRole::Host),
         )?;
         let guest = copy_command_for(
             game,
@@ -148,6 +149,7 @@ impl<S: Session> Launcher<S> {
             "guest",
             spec.guest_args,
             spec.guest_envs,
+            &S::two_copy_args(self, CopyRole::Guest),
         )?;
         Ok((host, guest))
     }
@@ -160,6 +162,7 @@ fn copy_command_for<G: GameProfile + 'static>(
     role_label: &str,
     extra_args: &[&str],
     extra_envs: &[(&str, &str)],
+    dynamic_args: &[String],
 ) -> Result<CopyCommand, String> {
     let log_name = format!("{}-{role_label}.log", identity().app_dir_name);
     let log_path = logs_dir().map(|dir| wine_log_path(&dir.join(log_name)));
@@ -182,6 +185,7 @@ fn copy_command_for<G: GameProfile + 'static>(
     command
         .args
         .extend(extra_args.iter().map(|arg| (*arg).into()));
+    command.args.extend(dynamic_args.iter().map(Into::into));
     Ok(command)
 }
 
