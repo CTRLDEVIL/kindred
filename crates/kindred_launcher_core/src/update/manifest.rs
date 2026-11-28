@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::update::UpdateError;
+use crate::update::{ChangeEntry, UpdateError, lenient_changes};
 
 const HOOK_PLATFORM: &str = "windows";
 
@@ -14,6 +14,10 @@ pub struct Manifest {
     pub built_at: u64,
     #[serde(default)]
     pub version: Option<String>,
+    #[serde(default)]
+    pub changes_schema: u32,
+    #[serde(default, deserialize_with = "lenient_changes")]
+    pub changes: Vec<ChangeEntry>,
     pub files: Vec<ManifestFile>,
 }
 

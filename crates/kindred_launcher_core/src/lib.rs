@@ -2,6 +2,7 @@ pub mod app_identity;
 pub mod banner_art;
 pub mod config;
 pub mod copy_feedback;
+pub mod game_search;
 pub mod install;
 pub mod log_upload;
 pub mod logs;

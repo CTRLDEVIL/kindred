@@ -11,6 +11,9 @@ pub enum Command {
         key_file: PathBuf,
         manifest: PathBuf,
     },
+    Notes {
+        manifest: PathBuf,
+    },
 }
 
 pub fn parse_command(arguments: &[String]) -> Result<Command, ReleaseError> {
@@ -22,6 +25,9 @@ pub fn parse_command(arguments: &[String]) -> Result<Command, ReleaseError> {
         }),
         "sign" => Ok(Command::Sign {
             key_file: flags.one("--key-file")?.into(),
+            manifest: flags.positional()?.into(),
+        }),
+        "notes" => Ok(Command::Notes {
             manifest: flags.positional()?.into(),
         }),
         _ => Err(usage()),
@@ -71,6 +77,6 @@ impl Flags {
 
 fn usage() -> ReleaseError {
     ReleaseError::Usage(
-        "usage: kindred_release keygen --out <file> | sign --key-file <file> <manifest>".to_owned(),
+        "usage: kindred_release keygen --out <file> | sign --key-file <file> <manifest> | notes <manifest>".to_owned(),
     )
 }

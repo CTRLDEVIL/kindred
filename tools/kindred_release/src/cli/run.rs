@@ -1,3 +1,7 @@
+use std::path::Path;
+
+use kindred_launcher_core::update::{parse_manifest, release_notes_text};
+
 use crate::cli::{Command, parse_command};
 use crate::error::ReleaseError;
 use crate::key::generate_key_file;
@@ -10,5 +14,20 @@ pub fn run(arguments: &[String]) -> Result<String, ReleaseError> {
             let signature = sign_manifest_file(&key_file, &manifest)?;
             Ok(format!("wrote {}", signature.display()))
         }
+        Command::Notes { manifest } => release_notes(&manifest),
     }
+}
+
+fn release_notes(manifest: &Path) -> Result<String, ReleaseError> {
+    let bytes = std::fs::read(manifest).map_err(|source| ReleaseError::Io {
+        path: manifest.to_owned(),
+        source,
+    })?;
+    let parsed =
+        parse_manifest(&bytes).map_err(|error| ReleaseError::BadManifest(error.to_string()))?;
+    Ok(
+        release_notes_text(parsed.version.as_deref(), parsed.whats_new())
+            .trim_end()
+            .to_owned(),
+    )
 }

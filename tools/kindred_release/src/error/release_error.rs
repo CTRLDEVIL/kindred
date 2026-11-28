@@ -15,6 +15,8 @@ pub enum ReleaseError {
     KeyFileExists(PathBuf),
     #[error("no system randomness available: {0}")]
     NoRandomness(String),
+    #[error("the manifest is not valid: {0}")]
+    BadManifest(String),
     #[error("{0}")]
     Usage(String),
 }

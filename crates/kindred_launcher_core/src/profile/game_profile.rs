@@ -77,6 +77,10 @@ pub trait GameProfile: Debug + Sync {
         PeIdentity::check_supported(header, self.supported_exe_builds()).is_ok()
     }
 
+    fn marker_files(&self) -> &'static [&'static str] {
+        self.exe_names()
+    }
+
     fn is_game_exe(&self, file_name: &str) -> bool {
         self.exe_names().contains(&file_name)
     }

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use eframe::egui::{Color32, FontId, Id, Label, Response, RichText, Ui};
 
+use crate::game_setup::draw_game_search;
 use crate::launcher::Session;
 use crate::palette::{ink, ink_muted, not_ready};
 use crate::parts::{
@@ -75,6 +76,7 @@ fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, editing: boo
             fact_line(ui, "Folder", not_ready(), |ui| {
                 fact_text(ui, "Not found: type the folder", body_font(), not_ready());
             });
+            draw_game_search(ui, launcher, BUTTONS_LEFT_PX);
         }
     }
     if !editing {

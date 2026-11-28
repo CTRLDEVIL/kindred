@@ -3,7 +3,7 @@ use kindred_launcher_core::GameProfile;
 
 use crate::game_setup::{
     CANCEL_LABEL, RESUME_LABEL, RETRY_LABEL, SET_UP_AND_PLAY_LABEL, SKIP_SETUP_LABEL, SetupPhase,
-    StepRow, StepState,
+    StepRow, StepState, draw_game_search,
 };
 use crate::launcher::{Launcher, Session};
 use crate::palette::{ink, ink_muted, not_ready, ready};
@@ -122,6 +122,7 @@ fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
 }
 
 fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    draw_game_search(ui, launcher, TEXT_LEFT_PX);
     let response = ui
         .horizontal(|ui| {
             ui.add_space(TEXT_LEFT_PX);

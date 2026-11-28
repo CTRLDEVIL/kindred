@@ -4,6 +4,8 @@ mod channel;
 mod copy_feedback;
 #[path = "custom_launch.rs"]
 mod custom_launch;
+#[path = "game_search.rs"]
+mod game_search;
 #[path = "launch_wrapper.rs"]
 mod launch_wrapper;
 #[path = "log_upload.rs"]
@@ -42,6 +44,8 @@ mod setup_support;
 mod setup_verify;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
+#[path = "update_changes.rs"]
+mod update_changes;
 #[path = "update_payload.rs"]
 mod update_payload;
 #[path = "update_source.rs"]
