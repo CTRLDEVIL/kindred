@@ -110,15 +110,16 @@ fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, editing: boo
         {
             launcher.apply_override();
         }
-        if line_button(
-            ui,
-            "Find",
-            LineTone::Plain,
-            LINE_BUTTON_HEIGHT_PX,
-            None,
-            true,
-        )
-        .clicked()
+        if launcher.profile.uses_steam()
+            && line_button(
+                ui,
+                "Find",
+                LineTone::Plain,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                true,
+            )
+            .clicked()
         {
             launcher.find_game();
         }

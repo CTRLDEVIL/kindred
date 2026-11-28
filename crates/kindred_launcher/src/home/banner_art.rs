@@ -54,6 +54,7 @@ impl BannerArtStore {
                 continue;
             }
             let app_id = card.profile.steam_app_id();
+            let uses_steam = card.profile.uses_steam();
             let library_root = card
                 .install
                 .as_ref()
@@ -61,7 +62,11 @@ impl BannerArtStore {
             let (sender, receiver) = channel();
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let roots: Vec<PathBuf> = library_root.into_iter().chain(steam_roots()).collect();
+                let roots: Vec<PathBuf> = if uses_steam {
+                    library_root.into_iter().chain(steam_roots()).collect()
+                } else {
+                    Vec::new()
+                };
                 let image = match find_banner_art(None, &roots, app_id) {
                     BannerArtSource::Bundled(bytes) => decode_banner_image(bytes),
                     BannerArtSource::File(path) => std::fs::read(path)

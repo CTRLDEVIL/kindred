@@ -18,6 +18,9 @@ pub fn detect_game<P: GameProfile + 'static>(
     if let Some(game_dir) = configured_game_dir.filter(|dir| dir.is_dir()) {
         return Some(install_from_game_dir(profile, game_dir));
     }
+    if !profile.uses_steam() {
+        return None;
+    }
     find_game(profile, &steam_roots())
 }
 

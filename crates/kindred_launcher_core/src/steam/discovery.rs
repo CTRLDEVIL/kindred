@@ -110,6 +110,9 @@ pub fn find_game<P: GameProfile + 'static>(
     profile: &'static P,
     steam_roots: &[PathBuf],
 ) -> Option<GameInstall<P>> {
+    if !profile.uses_steam() {
+        return None;
+    }
     let mut libraries: Vec<PathBuf> = Vec::new();
     for root in steam_roots {
         push_unique(&mut libraries, root.clone());
@@ -164,6 +167,9 @@ fn install_in_library<P: GameProfile + 'static>(
 }
 
 fn existing_prefix<P: GameProfile>(profile: &P, steamapps_dir: &Path) -> Option<PathBuf> {
+    if !profile.uses_steam() {
+        return None;
+    }
     let prefix = steamapps_dir
         .join("compatdata")
         .join(profile.steam_app_id())

@@ -34,6 +34,10 @@ impl AppIdentity {
         )
     }
 
+    pub fn has_release_updates(&self) -> bool {
+        !self.release_update_url.trim().is_empty()
+    }
+
     pub fn default_game(&self) -> &'static dyn GameProfile {
         self.games[0]
     }
