@@ -6,6 +6,8 @@ mod home;
 mod lobby;
 mod one_game;
 mod prerequisites;
+mod run_state;
 mod saved_config;
+mod self_check;
 mod settings;
 mod two_copies;

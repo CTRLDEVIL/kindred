@@ -18,8 +18,14 @@ mod platform_launch;
 mod prerequisites;
 #[path = "proton.rs"]
 mod proton;
+#[path = "run_state.rs"]
+mod run_state;
+#[path = "run_state_child.rs"]
+mod run_state_child;
 #[path = "scratch/mod.rs"]
 mod scratch;
+#[path = "self_check.rs"]
+mod self_check;
 #[path = "setup_command.rs"]
 mod setup_command;
 #[path = "setup_release.rs"]

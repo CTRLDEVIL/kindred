@@ -8,6 +8,7 @@ pub use command::{
 };
 pub use launch::{
     CopyExit, CopyOutput, SecondCopy, build_command, start_second_copy, start_second_copy_logged,
+    start_second_copy_to,
 };
 pub use runtime::{required_tool_app_id, runtime_entry_point, steam_client_root};
 

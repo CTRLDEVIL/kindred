@@ -3,13 +3,14 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crate::install::cmdline_runs_exe;
-use crate::proton::find_proton_files_dir;
+use crate::proton::{PROTON_PATH_ENV, find_proton_files_dir};
 
 const COMPAT_DATA_ENV: &str = "STEAM_COMPAT_DATA_PATH";
 const WINEPREFIX_ENV: &str = "WINEPREFIX";
 const PREFIX_FOLDER_NAME: &str = "pfx";
 const CONFIG_INFO_NAME: &str = "config_info";
 const WINESERVER_RELATIVE_PATH: &str = "bin/wineserver";
+const PROTON_FILES_FOLDER_NAME: &str = "files";
 const SECONDS_BEFORE_KILL: u64 = 5;
 const POLL_MILLIS: u64 = 100;
 
@@ -55,16 +56,43 @@ pub fn pids_to_stop(
         .collect()
 }
 
+pub fn proton_dir_from_environ(environ: &[u8]) -> Option<PathBuf> {
+    let prefix = format!("{PROTON_PATH_ENV}=");
+    environ
+        .split(|byte| *byte == 0)
+        .filter_map(|entry| std::str::from_utf8(entry).ok())
+        .find_map(|entry| entry.strip_prefix(prefix.as_str()))
+        .filter(|value| value.starts_with('/'))
+        .map(PathBuf::from)
+}
+
+pub fn wineserver_in_proton_dir(proton_dir: &Path) -> Option<PathBuf> {
+    [
+        proton_dir
+            .join(PROTON_FILES_FOLDER_NAME)
+            .join(WINESERVER_RELATIVE_PATH),
+        proton_dir.join(WINESERVER_RELATIVE_PATH),
+    ]
+    .into_iter()
+    .find(|wineserver| wineserver.is_file())
+}
+
+pub fn wineserver_of_processes(proc_root: &Path, pids: &[u32]) -> Option<PathBuf> {
+    pids.iter().find_map(|pid| {
+        let environ = std::fs::read(proc_root.join(pid.to_string()).join("environ")).ok()?;
+        wineserver_in_proton_dir(&proton_dir_from_environ(&environ)?)
+    })
+}
+
 pub fn stop_prefix_processes(compat_dir: &Path, exe_names: &[&str]) {
     if cfg!(windows) {
         return;
     }
     let proc_root = Path::new("/proc");
     let own_pid = std::process::id();
-    signal_processes(
-        "-TERM",
-        &pids_to_stop(proc_root, compat_dir, exe_names, own_pid),
-    );
+    let first_pids = pids_to_stop(proc_root, compat_dir, exe_names, own_pid);
+    let umu_wineserver = wineserver_of_processes(proc_root, &first_pids);
+    signal_processes("-TERM", &first_pids);
     let deadline = Instant::now() + Duration::from_secs(SECONDS_BEFORE_KILL);
     while Instant::now() < deadline
         && !pids_to_stop(proc_root, compat_dir, exe_names, own_pid).is_empty()
@@ -75,7 +103,7 @@ pub fn stop_prefix_processes(compat_dir: &Path, exe_names: &[&str]) {
         "-KILL",
         &pids_to_stop(proc_root, compat_dir, exe_names, own_pid),
     );
-    kill_wineserver(compat_dir);
+    kill_wineserver(compat_dir, umu_wineserver);
 }
 
 fn signal_processes(signal: &str, pids: &[u32]) {
@@ -95,9 +123,19 @@ fn wineserver_for(compat_dir: &Path) -> Option<PathBuf> {
     wineserver.is_file().then_some(wineserver)
 }
 
-fn kill_wineserver(compat_dir: &Path) {
-    let prefix = compat_dir.join(PREFIX_FOLDER_NAME);
-    let Some(wineserver) = wineserver_for(compat_dir).filter(|_| prefix.is_dir()) else {
+fn wine_prefix_in(compat_dir: &Path) -> Option<PathBuf> {
+    let steam_prefix = compat_dir.join(PREFIX_FOLDER_NAME);
+    if steam_prefix.is_dir() {
+        return Some(steam_prefix);
+    }
+    compat_dir.is_dir().then(|| compat_dir.to_path_buf())
+}
+
+fn kill_wineserver(compat_dir: &Path, umu_wineserver: Option<PathBuf>) {
+    let Some(wineserver) = wineserver_for(compat_dir).or(umu_wineserver) else {
+        return;
+    };
+    let Some(prefix) = wine_prefix_in(compat_dir) else {
         return;
     };
     let _ = Command::new(wineserver)

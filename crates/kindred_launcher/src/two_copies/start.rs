@@ -56,8 +56,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&host, identity(), &log_name) {
             Ok(copy) => {
                 self.note(&format!("host copy started: {}", copy.command_line));
-                self.two_copies.games_started = true;
-                self.two_copies.copies.push(WatchedCopy::new(copy));
+                self.track_copy(copy);
             }
             Err(error) => {
                 self.note(&format!("could not start the host copy: {error}"));
@@ -91,8 +90,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&plan.command, identity(), &plan.log_file_name) {
             Ok(copy) => {
                 self.note(&format!("guest copy started: {}", copy.command_line));
-                self.two_copies.games_started = true;
-                self.two_copies.copies.push(WatchedCopy::new(copy));
+                self.track_copy(copy);
             }
             Err(error) => self.note(&format!("could not start the guest copy: {error}")),
         }
@@ -140,8 +138,7 @@ impl<S: Session> Launcher<S> {
         command.envs.extend(dynamic_envs.iter().cloned());
         let copy = start_second_copy_logged(&command, identity(), &launcher_log_name(suffix))?;
         self.note(&format!("{label} game started: {}", copy.command_line));
-        self.two_copies.games_started = true;
-        self.two_copies.copies.push(WatchedCopy::new(copy));
+        self.track_copy(copy);
         Ok(())
     }
 

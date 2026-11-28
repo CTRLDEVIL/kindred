@@ -1,7 +1,8 @@
 use eframe::egui;
 use kindred_launcher_core::LauncherScale;
+use kindred_launcher_core::self_check::SELF_CHECK_ARGUMENT;
 
-use crate::launcher::Session;
+use crate::launcher::{Session, run_self_check};
 use crate::saved::{SavedConfig, config_path, migrate_app_folders};
 use crate::setup::LauncherConfig;
 use crate::style::apply_launcher_look;
@@ -9,6 +10,12 @@ use crate::window::app::LauncherApp;
 use crate::window::{WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH};
 
 pub fn run<S: Session>(config: LauncherConfig<S>) -> eframe::Result {
+    if std::env::args()
+        .skip(1)
+        .any(|argument| argument == SELF_CHECK_ARGUMENT)
+    {
+        std::process::exit(run_self_check(&config));
+    }
     config.install();
     migrate_app_folders();
     let scale = stored_scale::<S>();

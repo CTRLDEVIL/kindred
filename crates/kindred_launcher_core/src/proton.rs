@@ -10,7 +10,10 @@ pub use overrides::{
     override_keys, remove_empty_override_keys, remove_override,
 };
 pub use prefix::{environ_uses_prefix, find_proton_files_dir, prefix_is_busy};
-pub use stop::{environ_uses_compat_dir, pids_to_stop, stop_prefix_processes};
+pub use stop::{
+    environ_uses_compat_dir, pids_to_stop, proton_dir_from_environ, stop_prefix_processes,
+    wineserver_in_proton_dir, wineserver_of_processes,
+};
 pub use umu::{
     GAME_ID_ENV, MANGOHUD_ENV, PROTON_LOG_ENV, PROTON_PATH_ENV, UMU_LATEST_PROTON, UMU_PROGRAM,
     WINE_PREFIX_ENV, WrappedCommand, WrapperContext,
