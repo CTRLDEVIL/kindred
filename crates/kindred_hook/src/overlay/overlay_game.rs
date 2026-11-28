@@ -3,10 +3,15 @@ use hudhook::imgui::{Context, Io, Ui};
 use kindred_ui_style::{KINDRED_THEME, Theme};
 
 use crate::menu::GameMenu;
+use crate::overlay_input::InputOptions;
 
 pub trait OverlayGame: GameMenu + Send + Sync + 'static {
     fn theme(&self) -> &'static Theme {
         &KINDRED_THEME
+    }
+
+    fn input_options(&self) -> InputOptions {
+        InputOptions::default()
     }
 
     fn shows_game_menu(&self) -> bool {

@@ -57,9 +57,14 @@ pub extern "C" fn kindred_hook_start(config_ptr: *const u8, len: usize) -> i32 {
     let spawned = std::thread::Builder::new()
         .name("kindred-hosted-install".to_owned())
         .spawn(move || {
-            log_line(&format!("hosted start: renderer {:?}", settings.renderer));
+            log_line(&format!(
+                "hosted start: renderer {:?}, hotkey {}, mute_xinput {}",
+                settings.renderer,
+                settings.input.hotkey.name(),
+                settings.input.mute_xinput
+            ));
             let result = panic::catch_unwind(|| {
-                install_hosted(settings.renderer, None, DemoGame::new);
+                install_hosted(settings.renderer, None, settings.input, DemoGame::new);
             });
             if result.is_err() {
                 log_line("hosted start: install panicked");
