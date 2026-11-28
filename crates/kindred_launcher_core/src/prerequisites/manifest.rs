@@ -3,6 +3,7 @@ use std::path::{Component, Path};
 use crate::prerequisites::PrerequisiteError;
 
 const SHA256_HEX_LENGTH: usize = 64;
+const LOOPBACK_HTTP_PREFIXES: [&str; 2] = ["http://127.0.0.1:", "http://[::1]:"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Requirement {
@@ -55,7 +56,7 @@ impl Prerequisite {
         {
             return Err(bad("the pinned SHA-256 is not 64 hex digits"));
         }
-        if !self.artifact.url.starts_with("https://") {
+        if !is_https_or_loopback(&self.artifact.url) {
             return Err(bad("the url must be https"));
         }
         let destinations = self.artifact.destinations();
@@ -85,6 +86,13 @@ impl Artifact {
     pub fn pinned_sha256(&self) -> String {
         self.sha256.to_ascii_lowercase()
     }
+}
+
+fn is_https_or_loopback(url: &str) -> bool {
+    url.starts_with("https://")
+        || LOOPBACK_HTTP_PREFIXES
+            .iter()
+            .any(|prefix| url.starts_with(prefix))
 }
 
 fn is_safe_relative(path: &str) -> bool {

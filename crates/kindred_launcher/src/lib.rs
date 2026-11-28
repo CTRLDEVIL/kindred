@@ -6,6 +6,7 @@ pub mod pages;
 pub mod palette;
 pub mod parts;
 pub mod platform;
+pub mod prerequisites;
 pub mod saved;
 pub mod setup;
 pub mod style;

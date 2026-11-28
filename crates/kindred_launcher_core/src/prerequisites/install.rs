@@ -1,6 +1,7 @@
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
-use crate::prerequisites::fetch::{copy_verified, open_download};
+use crate::prerequisites::fetch::{copy_verified_unless_cancelled, open_download};
 use crate::prerequisites::state::{record_path, state_dir};
 use crate::prerequisites::{
     ArchiveMember, PARTIAL_DOWNLOAD_SUFFIX, Payload, Prerequisite, PrerequisiteError, Status,
@@ -19,6 +20,22 @@ pub fn install(
     user_agent: &str,
     on_progress: &mut dyn FnMut(u64),
 ) -> Result<InstallOutcome, PrerequisiteError> {
+    install_unless_cancelled(
+        prerequisite,
+        base_dir,
+        user_agent,
+        &AtomicBool::new(false),
+        on_progress,
+    )
+}
+
+pub fn install_unless_cancelled(
+    prerequisite: &Prerequisite,
+    base_dir: &Path,
+    user_agent: &str,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(u64),
+) -> Result<InstallOutcome, PrerequisiteError> {
     prerequisite.validate()?;
     if status(prerequisite, base_dir) == Status::Installed {
         return Ok(InstallOutcome::AlreadyInstalled);
@@ -30,12 +47,13 @@ pub fn install(
     let partial = state_dir(base_dir).join(format!("{}{PARTIAL_DOWNLOAD_SUFFIX}", prerequisite.id));
     let artifact = &prerequisite.artifact;
     let reader = open_download(&artifact.url, user_agent)?;
-    copy_verified(
+    copy_verified_unless_cancelled(
         reader,
         &partial,
         &prerequisite.id,
         &artifact.sha256,
         artifact.size,
+        cancel,
         on_progress,
     )?;
     let placed = place(prerequisite, base_dir, &partial);

@@ -6,7 +6,7 @@ mod state;
 
 pub use error::PrerequisiteError;
 pub use fetch::copy_verified;
-pub use install::{InstallOutcome, install, install_from_file};
+pub use install::{InstallOutcome, install, install_from_file, install_unless_cancelled};
 pub use manifest::{ArchiveMember, Artifact, Payload, Prerequisite, Requirement};
 pub use state::{Status, status};
 

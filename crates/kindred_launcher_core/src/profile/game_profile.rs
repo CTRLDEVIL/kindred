@@ -5,6 +5,7 @@ use kindred_hook::net::LinkFiles;
 use kindred_wire::EnvPrefixes;
 
 use crate::banner_art::{ArtFocus, BannerFacts};
+use crate::prerequisites::Prerequisite;
 use crate::profile::LaunchMethod;
 
 const DLL_SUFFIX: &str = ".dll";
@@ -43,6 +44,10 @@ pub trait GameProfile: Debug + Sync {
 
     fn launch_method(&self) -> LaunchMethod {
         LaunchMethod::SteamProton
+    }
+
+    fn prerequisites(&self) -> Vec<Prerequisite> {
+        Vec::new()
     }
 
     fn loader_dll_stem(&self) -> &'static str {
