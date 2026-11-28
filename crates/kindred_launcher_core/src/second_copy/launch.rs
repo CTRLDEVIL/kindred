@@ -10,11 +10,11 @@ use kindred_hook::net::LOG_ENV_SUFFIX;
 use crate::app_identity::AppIdentity;
 use crate::config::data_dir;
 use crate::install::end_process_group;
-use crate::profile::GameProfile;
+use crate::profile::{GameProfile, LaunchMethod};
 use crate::second_copy::{
     CopyCommand, LOGS_FOLDER_NAME, ProtonSetup, SECOND_COPY_LOG_NAME, TOOL_MANIFEST_NAME,
-    copy_command, copy_environment, proton_script_from_config_info, required_tool_app_id,
-    runtime_entry_point, steam_client_root,
+    copy_command, copy_environment, custom_command, proton_script_from_config_info,
+    required_tool_app_id, runtime_entry_point, steam_client_root,
 };
 use crate::steam::{GameInstall, candidate_steam_roots, hide_console_window};
 
@@ -113,7 +113,11 @@ pub fn build_command<P: GameProfile + 'static>(
     if !game.exe_path().is_file() {
         return Err(format!("game exe not found: {}", game.exe_path().display()));
     }
-    let proton = if cfg!(windows) {
+    let custom = match game.profile.launch_method() {
+        LaunchMethod::Custom(custom) => Some(custom),
+        LaunchMethod::SteamProton => None,
+    };
+    let proton = if cfg!(windows) || custom.is_some() {
         None
     } else {
         Some(proton_setup(game)?)
@@ -131,7 +135,10 @@ pub fn build_command<P: GameProfile + 'static>(
             log_path.to_owned(),
         ));
     }
-    Ok(copy_command(game, envs, proton.as_ref()))
+    Ok(match &custom {
+        Some(custom) => custom_command(game, custom, envs),
+        None => copy_command(game, envs, proton.as_ref()),
+    })
 }
 
 pub fn start_second_copy(command: &CopyCommand, app: &AppIdentity) -> Result<SecondCopy, String> {
@@ -180,7 +187,9 @@ pub fn start_second_copy_logged(
 }
 
 fn proton_setup<P: GameProfile + 'static>(game: &GameInstall<P>) -> Result<ProtonSetup, String> {
-    let compat = game.proton_compat_dir();
+    let compat = game
+        .proton_compat_dir()
+        .ok_or("this game has no Steam compat folder")?;
     let config_info = std::fs::read_to_string(compat.join("config_info")).map_err(|error| {
         format!(
             "could not read {}: {error}; start the game once from Steam",

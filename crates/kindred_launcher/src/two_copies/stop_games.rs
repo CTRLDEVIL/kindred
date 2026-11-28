@@ -45,7 +45,9 @@ impl<S: Session> Launcher<S> {
         let Some(game) = &self.game else {
             return;
         };
-        let compat_dir = game.proton_compat_dir();
+        let Some(compat_dir) = game.prefix_dir() else {
+            return;
+        };
         let exe_names = game.profile.exe_names();
         if wait_for_the_end {
             stop_prefix_processes(&compat_dir, exe_names);

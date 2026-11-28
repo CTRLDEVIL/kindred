@@ -5,6 +5,7 @@ use kindred_hook::net::LinkFiles;
 use kindred_wire::EnvPrefixes;
 
 use crate::banner_art::{ArtFocus, BannerFacts};
+use crate::profile::LaunchMethod;
 
 const DLL_SUFFIX: &str = ".dll";
 const NEUTRAL_ART_FOCUS: ArtFocus = ArtFocus { x: 0.5, y: 0.5 };
@@ -38,6 +39,10 @@ pub trait GameProfile: Debug + Sync {
 
     fn uses_steam(&self) -> bool {
         true
+    }
+
+    fn launch_method(&self) -> LaunchMethod {
+        LaunchMethod::SteamProton
     }
 
     fn loader_dll_stem(&self) -> &'static str {

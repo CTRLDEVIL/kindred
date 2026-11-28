@@ -2,6 +2,8 @@
 mod channel;
 #[path = "copy_feedback.rs"]
 mod copy_feedback;
+#[path = "custom_launch.rs"]
+mod custom_launch;
 #[path = "log_upload.rs"]
 mod log_upload;
 #[path = "made_up_game.rs"]
