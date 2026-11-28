@@ -1,9 +1,10 @@
 use std::path::PathBuf;
+use std::time::Instant;
 
 use eframe::egui::Context;
 
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::install::{ModStatus, game_running, open_url};
+use kindred_launcher_core::install::{ModStatus, open_url};
 use kindred_launcher_core::logs::{LAUNCHER_LOG_BEFORE_ROLE, LogWriter};
 use kindred_launcher_core::second_copy::LOGS_FOLDER_NAME;
 use kindred_launcher_core::settings::{SettingValue, Settings};
@@ -38,6 +39,8 @@ pub struct Launcher<S: Session> {
     pub dll_source: Option<PathBuf>,
     pub mod_status: ModStatus,
     pub any_game_running: bool,
+    pub game_seen_since: Option<Instant>,
+    pub game_polled_at: f64,
     pub log: Vec<String>,
     pub export_note: Option<String>,
     pub override_text: String,
@@ -94,6 +97,8 @@ impl<S: Session> Launcher<S> {
             dll_source: None,
             mod_status: ModStatus::NotInstalled,
             any_game_running: false,
+            game_seen_since: None,
+            game_polled_at: f64::NEG_INFINITY,
             log: Vec::new(),
             export_note: None,
             override_text,
@@ -126,7 +131,7 @@ impl<S: Session> Launcher<S> {
         self.refresh_settings();
         self.dll_source = active.as_ref().and_then(|card| card.dll_source.clone());
         self.mod_status = active.map_or(ModStatus::NotInstalled, |card| card.mod_status);
-        self.any_game_running = game_running(self.profile);
+        self.poll_game();
         self.refresh_prerequisites();
         self.refresh_setup();
         S::refresh(self);
@@ -153,6 +158,7 @@ impl<S: Session> Launcher<S> {
             self.refresh();
         }
         self.banner_art.load_new_cards(&self.cards, ctx);
+        self.poll_game_when_due(now_seconds);
         self.tick_updates(ctx);
         self.tick_prerequisites();
         self.tick_setup();

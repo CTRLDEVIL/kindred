@@ -43,6 +43,10 @@ struct Sink {
 }
 
 impl SecondCopy {
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
     pub fn end_tree(&self) {
         if cfg!(windows) {
             self.force_kill_tree();
@@ -152,10 +156,17 @@ pub fn start_second_copy_logged(
     app: &AppIdentity,
     log_file_name: &str,
 ) -> Result<SecondCopy, String> {
+    start_second_copy_to(command, open_log_file(app, log_file_name))
+}
+
+pub fn start_second_copy_to(
+    command: &CopyCommand,
+    log_file: Option<File>,
+) -> Result<SecondCopy, String> {
     let shared = Arc::new(Mutex::new(CopyOutput::default()));
     let sink = Arc::new(Sink {
         shared: shared.clone(),
-        file: Mutex::new(open_log_file(app, log_file_name)),
+        file: Mutex::new(log_file),
     });
     let command_line = command.shell_line();
     sink.record(format!("command: {command_line}"));

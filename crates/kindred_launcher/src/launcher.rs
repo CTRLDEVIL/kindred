@@ -4,7 +4,9 @@ mod fetching;
 mod game_setup;
 mod restart;
 mod role;
+mod run_state;
 mod screen;
+mod self_check;
 mod session;
 mod state;
 mod updates;
@@ -17,7 +19,9 @@ pub use restart::{
     RestartRequest,
 };
 pub use role::Role;
+pub use run_state::GameRunState;
 pub use screen::Screen;
+pub use self_check::run_self_check;
 pub use session::{OwnGameState, Session, SettingsSlot};
 pub use state::{GAME_POLL_SECONDS, Launcher};
 pub use updates::{UpdateState, Updater};
