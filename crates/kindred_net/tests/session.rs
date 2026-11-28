@@ -1347,3 +1347,33 @@ fn a_guest_session_reports_its_hello_and_the_welcome() {
         ]
     );
 }
+
+#[test]
+fn a_peer_that_goes_quiet_for_a_stalled_frame_stays_in_the_session() {
+    let network = LoopbackNetwork::new();
+    let mut duo = Duo::connected(&network);
+    let later = Instant::now() + Duration::from_secs(20);
+    duo.guest.poll(later, &mut duo.guest_events);
+    assert!(!duo.guest_events.iter().any(|event| matches!(
+        event,
+        SessionEvent::PlayerLeft {
+            reason: LeaveReason::TimedOut,
+            ..
+        }
+    )));
+}
+
+#[test]
+fn a_peer_silent_past_the_timeout_is_dropped() {
+    let network = LoopbackNetwork::new();
+    let mut duo = Duo::connected(&network);
+    let later = Instant::now() + Duration::from_secs(40);
+    duo.guest.poll(later, &mut duo.guest_events);
+    assert!(duo.guest_events.iter().any(|event| matches!(
+        event,
+        SessionEvent::PlayerLeft {
+            reason: LeaveReason::TimedOut,
+            ..
+        }
+    )));
+}
