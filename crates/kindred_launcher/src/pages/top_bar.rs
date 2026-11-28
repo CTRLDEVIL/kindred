@@ -113,6 +113,7 @@ pub fn draw_tab_bar<S: Session, T: Copy + PartialEq>(
         TOP_BAR_GARAMOND_TITLE_PX,
         TOP_BAR_CAPS_TITLE_PX,
         ink(),
+        theme().title_extra_letter_spacing_px,
     ));
     let room_for_title = rect.right() - tabs_width - title_left;
     let title_column = TITLE_COLUMN_WIDTH_PX

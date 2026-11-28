@@ -1,3 +1,4 @@
+mod blue_noise;
 mod command_button;
 mod control_look;
 mod control_shape;

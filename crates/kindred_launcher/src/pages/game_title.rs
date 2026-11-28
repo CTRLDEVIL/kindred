@@ -14,8 +14,9 @@ pub fn game_title_job(
     serif_size: f32,
     caps_size: f32,
     color: Color32,
+    extra_letter_spacing: f32,
 ) -> LayoutJob {
-    match face {
+    let mut job = match face {
         TitleFace::Serif => spaced_job(
             name,
             FontId::new(serif_size, title_family_or(serif_family())),
@@ -28,5 +29,9 @@ pub fn game_title_job(
             color,
             SPACED_TITLE_LETTER_SPACING_EM,
         ),
+    };
+    for section in &mut job.sections {
+        section.format.extra_letter_spacing += extra_letter_spacing;
     }
+    job
 }

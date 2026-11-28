@@ -1,16 +1,23 @@
 use std::path::Path;
 
-use eframe::egui::{Color32, ColorImage, vec2};
+use eframe::egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
+use fade_scan::{ScanRegion, boosted, region_image, scan_fade};
 use kindred_launcher::game_setup::draw_setup_page;
+use kindred_launcher::home::{RowArtLight, paint_row_art};
 use kindred_launcher::launcher::{Launcher, Screen};
 use kindred_launcher::pages::{draw, draw_settings};
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
 use kindred_launcher::style::apply_launcher_look;
+use kindred_launcher::theme::set_theme;
 use kindred_launcher::two_copies::draw_stop_games_button;
 use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::banner_art::ArtFocus;
+use kindred_ui_style::KINDRED_THEME;
 
+#[path = "fade_scan.rs"]
+mod fade_scan;
 #[path = "one_game.rs"]
 mod one_game;
 
@@ -36,6 +43,16 @@ const BRIGHT_BANNER: BannerLook = BannerLook {
     span: 120.0,
     tint: 20,
 };
+const FADE_BANNER_SIZE_PX: (usize, usize) = (1920, 800);
+const FADE_WINDOW_SIZE_PX: (u32, u32) = (640, 220);
+const FADE_ART_LEFT_PX: u32 = 20;
+const FADE_ART_TOP_PX: u32 = 10;
+const FADE_ART_SIZE_PX: (u32, u32) = (600, 200);
+const FADE_SOLID_MARGIN_PX: u32 = 104;
+const FADE_BANNER_FIRST_LEVEL: f32 = 14.0;
+const FADE_BANNER_LEVEL_SPAN: f32 = 10.0;
+const FADE_LARGEST_COLUMN_SPIKE: f32 = 0.5;
+const FADE_BOOST_FACTOR: f32 = 8.0;
 const SNAPSHOT_FOLDER: &str = "launcher-snapshots";
 
 #[derive(Clone, Copy)]
@@ -58,6 +75,76 @@ fn the_home_row_fades_a_dark_banner_smoothly() {
         .banner_art
         .insert_image(SOLO_GAME.game_id(), Some(test_banner(DARK_BANNER)));
     render_launcher(launcher, "solo-home-dark-banner");
+}
+
+#[test]
+fn the_row_fade_over_a_dark_row_gradient_banner_shows_no_column_steps() {
+    set_theme(&KINDRED_THEME);
+    let (width, height) = FADE_BANNER_SIZE_PX;
+    let pixels = (0..width * height)
+        .map(|index| {
+            let row = index / width;
+            let level = (FADE_BANNER_FIRST_LEVEL
+                + FADE_BANNER_LEVEL_SPAN * row as f32 / height as f32)
+                as u8;
+            Color32::from_rgb(level, level + 2, level)
+        })
+        .collect();
+    let banner = ColorImage::new([width, height], pixels);
+    let mut harness = Harness::builder()
+        .with_size(vec2(
+            FADE_WINDOW_SIZE_PX.0 as f32,
+            FADE_WINDOW_SIZE_PX.1 as f32,
+        ))
+        .with_accessibility_check(false)
+        .renderer(WgpuTestRenderer::new())
+        .with_context_setup(apply_launcher_look)
+        .build_ui_state(
+            |ui, art: &mut Option<TextureHandle>| {
+                let texture = art.get_or_insert_with(|| {
+                    ui.ctx()
+                        .load_texture("fade-banner", banner.clone(), TextureOptions::LINEAR)
+                });
+                let rect = Rect::from_min_size(
+                    pos2(FADE_ART_LEFT_PX as f32, FADE_ART_TOP_PX as f32),
+                    vec2(FADE_ART_SIZE_PX.0 as f32, FADE_ART_SIZE_PX.1 as f32),
+                );
+                let light = RowArtLight {
+                    shown: 1.0,
+                    brightened: 0.0,
+                };
+                paint_row_art(
+                    ui.painter(),
+                    rect,
+                    texture,
+                    ArtFocus { x: 0.5, y: 0.5 },
+                    light,
+                );
+            },
+            None,
+        );
+    harness.run();
+    let image = harness.render().expect("off-screen render");
+    let region = ScanRegion {
+        left: FADE_ART_LEFT_PX + FADE_SOLID_MARGIN_PX,
+        right: FADE_ART_LEFT_PX + FADE_ART_SIZE_PX.0,
+        top: FADE_ART_TOP_PX + 2,
+        bottom: FADE_ART_TOP_PX + FADE_ART_SIZE_PX.1 - 2,
+    };
+    let fade = region_image(&image, &region);
+    save_snapshot(&fade, "row-fade-region");
+    save_snapshot(&boosted(&fade, FADE_BOOST_FACTOR), "row-fade-region-x8");
+    let scan = scan_fade(&image, &region);
+    eprintln!(
+        "largest step {} largest column spike {}",
+        scan.largest_neighbour_step, scan.largest_column_spike
+    );
+    assert!(scan.largest_neighbour_step <= 1, "a step over one level");
+    assert!(
+        scan.largest_column_spike <= FADE_LARGEST_COLUMN_SPIKE,
+        "a column-aligned step stands out by {}",
+        scan.largest_column_spike
+    );
 }
 
 #[test]
