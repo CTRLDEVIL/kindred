@@ -8,8 +8,10 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
-[target.'cfg(windows)'.dependencies]
+[dependencies]
 kindred_hook = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
 kindred_ui_style = { workspace = true }
 hudhook = { workspace = true }
 

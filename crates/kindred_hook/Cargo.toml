@@ -15,8 +15,14 @@ name = "menu_snapshots"
 path = "tests/menu_snapshots.rs"
 required-features = ["snapshots"]
 
+[[test]]
+name = "panel_snapshots"
+path = "tests/panel_snapshots.rs"
+required-features = ["snapshots"]
+
 [dependencies]
 kindred_wire = { workspace = true }
+kindred_panel_wire = { workspace = true }
 kindred_net = { workspace = true }
 kindred_ui_style = { workspace = true }
 imgui = { workspace = true }

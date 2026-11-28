@@ -8,6 +8,10 @@ use crate::demo_game::DemoGame;
 const FRAMES_PER_LOG_LINE: u64 = 120;
 
 impl OverlayGame for DemoGame {
+    fn shows_game_menu(&self) -> bool {
+        false
+    }
+
     fn initialize(&mut self, _context: &mut Context, _render: &mut dyn RenderContext) {
         log_line("demo overlay: render initialize");
     }
@@ -22,6 +26,7 @@ impl OverlayGame for DemoGame {
 
     fn on_frame(&mut self, _ui: &Ui) {
         self.frames += 1;
+        self.pump_panels();
         if self.frames % FRAMES_PER_LOG_LINE == 1 {
             log_line(&format!(
                 "demo overlay: render callback frame {}",

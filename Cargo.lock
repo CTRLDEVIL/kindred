@@ -2392,6 +2392,7 @@ dependencies = [
  "image",
  "imgui",
  "kindred_net",
+ "kindred_panel_wire",
  "kindred_ui_style",
  "kindred_wire",
  "minhook",
