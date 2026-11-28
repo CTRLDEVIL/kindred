@@ -44,9 +44,16 @@ pub struct GameHook {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameFile {
+    pub game_id: String,
+    pub file: ManifestFile,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdatePlan {
     pub launcher: ManifestFile,
     pub hooks: Vec<GameHook>,
+    pub game_files: Vec<GameFile>,
 }
 
 impl UpdatePlan {
@@ -55,6 +62,19 @@ impl UpdatePlan {
             .iter()
             .find(|hook| hook.game_id == game_id)
             .map(|hook| &hook.file)
+    }
+
+    pub fn game_file(&self, game_id: &str, name: &str) -> Option<&ManifestFile> {
+        self.game_files
+            .iter()
+            .find(|game_file| game_file.game_id == game_id && game_file.file.name == name)
+            .map(|game_file| &game_file.file)
+    }
+
+    pub fn has_game_files_for(&self, game_id: &str) -> bool {
+        self.game_files
+            .iter()
+            .any(|game_file| game_file.game_id == game_id)
     }
 }
 
@@ -108,10 +128,25 @@ pub fn pick_files(
             });
         }
     }
-    if hooks.is_empty() {
-        return Err(UpdateError::MissingFile("hook dll".to_owned()));
+    let game_files: Vec<GameFile> = manifest
+        .files
+        .iter()
+        .filter(|file| file.kind == FileKind::Binary)
+        .map(|file| GameFile {
+            game_id: file.game_id(default_game_id).to_owned(),
+            file: file.clone(),
+        })
+        .collect();
+    if hooks.is_empty() && game_files.is_empty() {
+        return Err(UpdateError::MissingFile(
+            "hook dll or game files".to_owned(),
+        ));
     }
-    Ok(UpdatePlan { launcher, hooks })
+    Ok(UpdatePlan {
+        launcher,
+        hooks,
+        game_files,
+    })
 }
 
 fn is_plain_file_name(name: &str) -> bool {

@@ -16,6 +16,8 @@ pub enum UpdateError {
     FileMismatch(String),
     #[error("the server sent an old copy of {0} that does not match its manifest entry")]
     StaleCopy(String),
+    #[error("close {0} first: its files cannot be replaced while it runs")]
+    GameRunning(String),
     #[error("could not write the update: {0}")]
     Io(String),
 }

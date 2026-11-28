@@ -42,6 +42,12 @@ mod setup_support;
 mod setup_verify;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
+#[path = "update_payload.rs"]
+mod update_payload;
+#[path = "update_source.rs"]
+mod update_source;
+#[path = "update_support.rs"]
+mod update_support;
 #[path = "user_agent.rs"]
 mod user_agent;
 #[path = "vdf.rs"]

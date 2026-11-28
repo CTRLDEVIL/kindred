@@ -1,10 +1,10 @@
-use eframe::egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::Ui;
 
 use crate::launcher::Session;
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{
     ControlLook, LINE_BUTTON_HEIGHT_PX, LineTone, OptionNesting, UpdateLineState, ValueLettering,
-    field_line, line_button, option_line, section_heading, update_line, value_line,
+    line_button, option_line, section_heading, update_line, value_line,
 };
 use crate::style::body_font;
 use kindred_launcher_core::update::short_commit;
@@ -17,10 +17,6 @@ const HEADING_TO_OPTIONS_PX: f32 = 8.0;
 const BUTTONS_TOP_GAP_PX: f32 = 16.0;
 const BUTTON_GAP_PX: f32 = 14.0;
 const BUTTONS_LEFT_PX: f32 = 12.0;
-const SERVER_LINE_HEIGHT_PX: f32 = 30.0;
-const SERVER_LABEL_LEFT_PX: f32 = 12.0;
-const SERVER_FIELD_WIDTH_PX: f32 = 200.0;
-const SERVER_HINT: &str = "host:port";
 const STATE_TOP_GAP_PX: f32 = 10.0;
 const UPDATE_LINE_INSET_PX: f32 = 12.0;
 const UPDATE_LINE_WIDTH_PX: f32 = 384.0;
@@ -75,69 +71,11 @@ pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launc
     {
         S::apply_settings(launcher);
     }
-    draw_server_line(ui, launcher);
-    let logs_look = if has_server && launcher.log_upload_available() {
-        ControlLook::Editable
-    } else {
-        ControlLook::Unavailable
-    };
-    if option_line(
-        ui,
-        "Send logs after each game",
-        &mut launcher.config.send_logs,
-        logs_look,
-        OptionNesting::LastBranch,
-    )
-    .changed()
-    {
-        S::apply_settings(launcher);
-    }
+    #[cfg(feature = "dev-channel")]
+    super::settings_dev_channel::draw_dev_channel_options(ui, launcher, has_server);
     ui.add_space(BUTTONS_TOP_GAP_PX);
     draw_update_buttons(ui, launcher);
     draw_update_state(ui, launcher);
-}
-
-fn draw_server_line<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
-    let (rect, _) = ui.allocate_exact_size(
-        vec2(ui.available_width(), SERVER_LINE_HEIGHT_PX),
-        Sense::hover(),
-    );
-    ui.painter().text(
-        pos2(rect.left() + SERVER_LABEL_LEFT_PX, rect.center().y),
-        eframe::egui::Align2::LEFT_CENTER,
-        "Build server",
-        body_font(),
-        ink(),
-    );
-    let default_text = launcher.update_url().unwrap_or_default();
-    let mut server_text = launcher.updater.server_text.take().unwrap_or(default_text);
-    let field = Rect::from_min_max(
-        pos2(rect.right() - SERVER_FIELD_WIDTH_PX, rect.top()),
-        rect.max,
-    );
-    let changed = ui
-        .scope_builder(
-            UiBuilder::new()
-                .max_rect(field)
-                .layout(Layout::left_to_right(Align::Center)),
-            |ui| {
-                field_line(
-                    ui,
-                    &mut server_text,
-                    SERVER_FIELD_WIDTH_PX,
-                    SERVER_HINT,
-                    body_font(),
-                )
-                .changed()
-            },
-        )
-        .inner;
-    if changed {
-        let trimmed = server_text.trim().to_owned();
-        launcher.config.update_url = (!trimmed.is_empty()).then_some(trimmed);
-        S::apply_settings(launcher);
-    }
-    launcher.updater.server_text = Some(server_text);
 }
 
 fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {

@@ -29,5 +29,8 @@ thiserror = { workspace = true }
 ureq = { workspace = true }
 zip = { workspace = true }
 
+[features]
+dev-channel = []
+
 [lints]
 workspace = true

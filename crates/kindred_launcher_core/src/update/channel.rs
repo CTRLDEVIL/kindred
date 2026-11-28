@@ -31,7 +31,8 @@ pub fn resolve_build_config(
     dev_public_key_hex: &str,
 ) -> BuildConfig {
     let version = inputs.version.map(str::trim).unwrap_or_default().to_owned();
-    if inputs.channel.map(str::trim) == Some(RELEASE_CHANNEL_NAME) {
+    let asks_for_release = inputs.channel.map(str::trim) == Some(RELEASE_CHANNEL_NAME);
+    if asks_for_release || !cfg!(feature = "dev-channel") {
         return BuildConfig {
             channel: Channel::Release,
             version,
@@ -53,6 +54,10 @@ pub fn resolve_build_config(
         log_token: inputs.dev_log_token.map(str::to_owned),
         public_key_hex: dev_public_key_hex.to_owned(),
     }
+}
+
+pub const fn has_dev_channel() -> bool {
+    cfg!(feature = "dev-channel")
 }
 
 pub fn build_config(app: &AppIdentity) -> BuildConfig {
