@@ -50,6 +50,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 
 kindred_wire = { path = "crates/kindred_wire" }
 kindred_panel_wire = { path = "crates/kindred_panel_wire" }
+kindred_overlay_client = { path = "crates/kindred_overlay_client" }
 kindred_net = { path = "crates/kindred_net", default-features = false }
 kindred_ui_style = { path = "crates/kindred_ui_style" }
 kindred_hook = { path = "crates/kindred_hook" }

@@ -38,6 +38,7 @@ snapshots = ["dep:image"]
 
 [dev-dependencies]
 serde = { workspace = true }
+kindred_overlay_client = { workspace = true }
 
 [lints]
 workspace = true

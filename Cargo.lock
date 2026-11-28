@@ -2392,6 +2392,7 @@ dependencies = [
  "image",
  "imgui",
  "kindred_net",
+ "kindred_overlay_client",
  "kindred_panel_wire",
  "kindred_ui_style",
  "kindred_wire",
@@ -2458,6 +2459,14 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "kindred_overlay_client"
+version = "0.1.0"
+dependencies = [
+ "kindred_panel_wire",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
