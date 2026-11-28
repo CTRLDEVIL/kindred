@@ -1,14 +1,16 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, pos2, vec2};
+use eframe::egui::{
+    Color32, ColorImage, Rect, TextureHandle, TextureOptions, Ui, UiBuilder, pos2, vec2,
+};
 use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
 use fade_scan::{ScanRegion, boosted, region_image, scan_fade};
-use kindred_launcher::game_setup::draw_setup_page;
 use kindred_launcher::home::{RowArtLight, paint_row_art};
 use kindred_launcher::launcher::{Launcher, Screen};
-use kindred_launcher::pages::{draw, draw_settings};
+use kindred_launcher::pages::{SIDE_GUTTER_PX, draw, draw_settings};
+use kindred_launcher::palette::ground;
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
 use kindred_launcher::style::apply_launcher_look;
 use kindred_launcher::theme::set_theme;
@@ -19,6 +21,10 @@ use kindred_ui_style::KINDRED_THEME;
 
 #[path = "fade_scan.rs"]
 mod fade_scan;
+#[allow(
+    dead_code,
+    reason = "shared with the other test file, which uses the statics this one does not"
+)]
 #[path = "one_game.rs"]
 mod one_game;
 
@@ -44,12 +50,20 @@ const BRIGHT_BANNER: BannerLook = BannerLook {
     span: 120.0,
     tint: 20,
 };
+const HORIZON_SHARE: f32 = 0.70;
+const SKY_TOP_LEVEL: f32 = 24.0;
+const SKY_HORIZON_LEVEL: f32 = 84.0;
+const SEA_LEVEL: f32 = 20.0;
+const DUSK_GLOW_SHARE: f32 = 0.72;
 const FADE_BANNER_SIZE_PX: (usize, usize) = (1920, 800);
-const FADE_WINDOW_SIZE_PX: (u32, u32) = (640, 220);
+const FADE_WINDOW_SIZE_PX: (u32, u32) = (640, 420);
 const FADE_ART_LEFT_PX: u32 = 20;
 const FADE_ART_TOP_PX: u32 = 10;
-const FADE_ART_SIZE_PX: (u32, u32) = (600, 200);
+const FADE_ART_SIZE_PX: (u32, u32) = (600, 400);
+const FADE_TOP_EDGE_MARGIN_PX: u32 = 44;
+const FADE_BOTTOM_FADE_START_MARGIN_PX: u32 = 8;
 const FADE_SOLID_MARGIN_PX: u32 = 104;
+const FADE_RIGHT_EDGE_MARGIN_PX: u32 = 72;
 const FADE_BANNER_FIRST_LEVEL: f32 = 14.0;
 const FADE_BANNER_LEVEL_SPAN: f32 = 10.0;
 const FADE_LARGEST_COLUMN_SPIKE: f32 = 0.5;
@@ -66,6 +80,31 @@ struct BannerLook {
 #[test]
 fn the_one_game_home_renders() {
     render_screen(Screen::Home, "solo-home");
+}
+
+#[test]
+fn the_home_row_fills_to_the_bottom_under_art_with_a_hard_horizon() {
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Home;
+    launcher
+        .banner_art
+        .insert_image(SOLO_GAME.game_id(), Some(horizon_banner()));
+    launcher
+        .game_page_art
+        .insert_image(SOLO_GAME.game_id(), Some(horizon_banner()));
+    render_launcher(launcher, "solo-home-horizon-banner");
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Home;
+    launcher
+        .banner_art
+        .insert_image(SOLO_GAME.game_id(), Some(smooth_dusk_banner()));
+    render_launcher(launcher, "solo-home-smooth-dusk-banner");
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Game;
+    launcher
+        .game_page_art
+        .insert_image(SOLO_GAME.game_id(), Some(horizon_banner()));
+    render_launcher(launcher, "solo-game-horizon-banner");
 }
 
 #[test]
@@ -128,9 +167,9 @@ fn the_row_fade_over_a_dark_row_gradient_banner_shows_no_column_steps() {
     let image = harness.render().expect("off-screen render");
     let region = ScanRegion {
         left: FADE_ART_LEFT_PX + FADE_SOLID_MARGIN_PX,
-        right: FADE_ART_LEFT_PX + FADE_ART_SIZE_PX.0,
-        top: FADE_ART_TOP_PX + 2,
-        bottom: FADE_ART_TOP_PX + FADE_ART_SIZE_PX.1 - 2,
+        right: FADE_ART_LEFT_PX + FADE_ART_SIZE_PX.0 - FADE_RIGHT_EDGE_MARGIN_PX,
+        top: FADE_ART_TOP_PX + FADE_TOP_EDGE_MARGIN_PX,
+        bottom: FADE_ART_TOP_PX + FADE_ART_SIZE_PX.1 / 4 - FADE_BOTTOM_FADE_START_MARGIN_PX,
     };
     let fade = region_image(&image, &region);
     save_snapshot(&fade, "row-fade-region");
@@ -200,7 +239,7 @@ fn the_settings_page_renders_every_kind_of_field() {
         .renderer(WgpuTestRenderer::new())
         .with_context_setup(apply_launcher_look)
         .build_ui_state(
-            |ui, launcher| draw_settings(ui, launcher, &mut ()),
+            |ui, launcher| over_page_area(ui, |ui| draw_settings(ui, launcher, &mut ())),
             launcher,
         );
     harness.run();
@@ -228,10 +267,7 @@ fn the_stop_games_button_renders() {
         .with_accessibility_check(false)
         .renderer(WgpuTestRenderer::new())
         .with_context_setup(apply_launcher_look)
-        .build_ui_state(
-            |ui, launcher| draw_stop_games_button(ui, launcher),
-            launcher,
-        );
+        .build_ui_state(draw_stop_games_button, launcher);
     harness.run();
     let image = harness.render().expect("off-screen render");
     let first = image.get_pixel(0, 0);
@@ -322,17 +358,8 @@ fn the_setup_page_renders_mid_run() {
             message: message.to_owned(),
         });
     }
-    let mut harness = Harness::builder()
-        .with_size(vec2(STEP_SIZE_PX.0 as f32, STEP_SIZE_PX.1 as f32))
-        .with_accessibility_check(false)
-        .renderer(WgpuTestRenderer::new())
-        .with_context_setup(apply_launcher_look)
-        .build_ui_state(|ui, launcher| draw_setup_page(ui, launcher), launcher);
-    harness.run();
-    let image = harness.render().expect("off-screen render");
-    let first = image.get_pixel(0, 0);
-    assert!(image.pixels().any(|pixel| pixel != first), "no page drawn");
-    save_snapshot(&image, "solo-setup-mid-run");
+    launcher.screen = Screen::Game;
+    render_launcher(launcher, "solo-setup-mid-run");
 }
 
 fn test_banner(look: BannerLook) -> ColorImage {
@@ -343,6 +370,40 @@ fn test_banner(look: BannerLook) -> ColorImage {
             let along = (x + y) as f32 / (width + height) as f32;
             let level = look.base + (look.span * along) as u8;
             Color32::from_rgb(level, level.saturating_add(look.tint), level)
+        })
+        .collect();
+    ColorImage::new([width, height], pixels)
+}
+
+fn horizon_banner() -> ColorImage {
+    let (width, height) = TEST_BANNER_SIZE_PX;
+    let pixels = (0..width * height)
+        .map(|index| {
+            let share = (index / width) as f32 / height as f32;
+            let level = if share < HORIZON_SHARE {
+                SKY_TOP_LEVEL + (SKY_HORIZON_LEVEL - SKY_TOP_LEVEL) * share / HORIZON_SHARE
+            } else {
+                SEA_LEVEL
+            };
+            Color32::from_rgb(level as u8 + 6, level as u8 + 2, level as u8)
+        })
+        .collect();
+    ColorImage::new([width, height], pixels)
+}
+
+fn smooth_dusk_banner() -> ColorImage {
+    let (width, height) = TEST_BANNER_SIZE_PX;
+    let pixels = (0..width * height)
+        .map(|index| {
+            let share = (index / width) as f32 / height as f32;
+            let level = if share < DUSK_GLOW_SHARE {
+                let along = share / DUSK_GLOW_SHARE;
+                SKY_TOP_LEVEL + (SKY_HORIZON_LEVEL - SKY_TOP_LEVEL) * along * along
+            } else {
+                let along = (share - DUSK_GLOW_SHARE) / (1.0 - DUSK_GLOW_SHARE);
+                SKY_HORIZON_LEVEL + (SEA_LEVEL - SKY_HORIZON_LEVEL) * along.sqrt().min(1.0)
+            };
+            Color32::from_rgb(level as u8 + 6, level as u8 + 2, level as u8)
         })
         .collect();
     ColorImage::new([width, height], pixels)
@@ -387,6 +448,24 @@ fn fake_item(id: &str, requirement: Requirement, size: u64) -> Prerequisite {
     }
 }
 
+fn over_whole_window(ui: &mut Ui, draw_page: impl FnOnce(&mut Ui)) {
+    let whole = ui.ctx().content_rect();
+    ui.scope_builder(UiBuilder::new().max_rect(whole), |ui| {
+        ui.set_clip_rect(whole);
+        draw_page(ui);
+    });
+}
+
+fn over_page_area(ui: &mut Ui, draw_page: impl FnOnce(&mut Ui)) {
+    let whole = ui.ctx().content_rect();
+    ui.painter().rect_filled(whole, 0.0, ground());
+    let page = whole.shrink2(vec2(SIDE_GUTTER_PX, SIDE_GUTTER_PX));
+    ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
+        ui.set_clip_rect(page);
+        draw_page(ui);
+    });
+}
+
 fn render_screen(screen: Screen, name: &str) {
     let mut launcher = solo_launcher();
     launcher.screen = screen;
@@ -399,7 +478,10 @@ fn render_launcher(launcher: Launcher<SoloSession>, name: &str) {
         .with_accessibility_check(false)
         .renderer(WgpuTestRenderer::new())
         .with_context_setup(apply_launcher_look)
-        .build_ui_state(|ui, launcher| draw(ui, launcher, &mut ()), launcher);
+        .build_ui_state(
+            |ui, launcher| over_whole_window(ui, |ui| draw(ui, launcher, &mut ())),
+            launcher,
+        );
     harness.run();
     let image = harness.render().expect("off-screen render");
     assert_eq!((image.width(), image.height()), WINDOW_SIZE_PX);

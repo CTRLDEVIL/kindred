@@ -20,6 +20,7 @@ const COPY_LINE_INSET_PX: f32 = 12.0;
 const FOLDER_FIELD_WIDTH_PX: f32 = 360.0;
 const FACTS_TOP_GAP_PX: f32 = 8.0;
 const BUTTONS_TOP_GAP_PX: f32 = 16.0;
+const INSTALL_HEADING_TOP_GAP_PX: f32 = 26.0;
 const BUTTON_GAP_PX: f32 = 14.0;
 const BUTTONS_LEFT_PX: f32 = 12.0;
 const FOLDER_HINT: &str = "Game folder";
@@ -37,6 +38,9 @@ pub(super) fn draw_game_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher
         .is_some_and(|game| game.exe_present());
     let editing = !found || ui.data(|data| data.get_temp::<bool>(editor_id).unwrap_or(false));
     draw_folder(ui, launcher, editing);
+    ui.add_space(INSTALL_HEADING_TOP_GAP_PX);
+    section_heading(ui, "Install", None);
+    ui.add_space(FACTS_TOP_GAP_PX);
     draw_mod_facts(ui, launcher);
     ui.add_space(BUTTONS_TOP_GAP_PX);
     if draw_buttons(ui, launcher, found) {

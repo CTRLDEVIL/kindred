@@ -8,11 +8,13 @@ use crate::game_setup::{
     StepRow, StepState, draw_game_search, paint_state_mark,
 };
 use crate::launcher::{Launcher, Session};
+use crate::pages::game_title_job;
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{
     ControlLook, command_button, field_line, meter_line, section_heading, text_control,
 };
 use crate::style::{body_font, small_font};
+use crate::theme::theme;
 
 const SECTION_TITLE: &str = "Set up";
 const DONE_WORD: &str = "Done";
@@ -33,9 +35,17 @@ const REPAINT_MILLISECONDS: u64 = 100;
 const MARK_COLUMN_PX: f32 = 18.0;
 const MARK_ROW_HEIGHT_PX: f32 = 18.0;
 const DETAIL_GAP_PX: f32 = 2.0;
-const LOG_LINE_MAX_CHARS: usize = 110;
+const LOG_LINE_MAX_CHARS: usize = 56;
 const STEP_WORD: &str = "Step";
 const OF_WORD: &str = "of";
+const SETUP_TITLE_SIZE_PX: f32 = 34.0;
+const TITLE_TO_STATUS_PX: f32 = 6.0;
+const HEADER_TO_STEPS_PX: f32 = 22.0;
+const STEPS_COLUMN_SHARE: f32 = 0.56;
+const COLUMN_GAP_PX: f32 = 40.0;
+const ACTIVITY_TITLE: &str = "Activity";
+const SETUP_NEEDED_STATUS: &str = "Setup needed";
+const SETUP_RUNNING_STATUS: &str = "Setting up";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PageAction {
@@ -50,7 +60,68 @@ pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         .game_setup
         .step_position()
         .map(|(index, count)| format!("{STEP_WORD} {index} {OF_WORD} {count}"));
-    section_heading(ui, SECTION_TITLE, position.as_deref());
+    draw_header(ui, launcher, position.as_deref());
+    ui.add_space(HEADER_TO_STEPS_PX);
+    let shows_activity = launcher.game_setup.running()
+        || (launcher.game_setup.phase() == SetupPhase::Failed
+            && !launcher.game_setup.recent_log().is_empty());
+    let total = ui.available_width();
+    let steps_width = if shows_activity {
+        (total - COLUMN_GAP_PX) * STEPS_COLUMN_SHARE
+    } else {
+        total
+    };
+    let mut action = PageAction::None;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.allocate_ui_with_layout(
+            vec2(steps_width, ui.available_height()),
+            Layout::top_down(Align::Min),
+            |ui| action = draw_steps_column(ui, launcher),
+        );
+        if shows_activity {
+            ui.add_space(COLUMN_GAP_PX);
+            ui.allocate_ui_with_layout(
+                vec2(ui.available_width(), ui.available_height()),
+                Layout::top_down(Align::Min),
+                |ui| draw_activity_column(ui, launcher),
+            );
+        }
+    });
+    match action {
+        PageAction::Start => launcher.start_setup(),
+        PageAction::Skip => launcher.skip_setup(),
+        PageAction::Cancel => launcher.cancel_setup(),
+        PageAction::None => {}
+    }
+}
+
+fn draw_header<S: Session>(ui: &mut Ui, launcher: &Launcher<S>, position: Option<&str>) {
+    let face = theme().look_of(launcher.profile.game_id()).title_face;
+    let job = game_title_job(
+        launcher.profile.display_name(),
+        face,
+        SETUP_TITLE_SIZE_PX,
+        SETUP_TITLE_SIZE_PX,
+        ink(),
+        theme().title_extra_letter_spacing_px,
+    );
+    ui.label(job);
+    ui.add_space(TITLE_TO_STATUS_PX);
+    let status = if launcher.game_setup.running() {
+        SETUP_RUNNING_STATUS
+    } else {
+        SETUP_NEEDED_STATUS
+    };
+    let line = match position {
+        Some(position) => format!("{status}  /  {position}"),
+        None => status.to_owned(),
+    };
+    ui.label(RichText::new(line).font(body_font()).color(ink_muted()));
+}
+
+fn draw_steps_column<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) -> PageAction {
+    section_heading(ui, SECTION_TITLE, None);
     ui.add_space(HEADING_GAP_PX);
     let mut action = PageAction::None;
     let rows: Vec<StepRow> = launcher.game_setup.rows().to_vec();
@@ -72,10 +143,7 @@ pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             METER_CELLS,
             ControlLook::ReadOnly,
         );
-        draw_detail(ui, launcher);
-        ui.add_space(BLOCK_GAP_PX);
-    } else if launcher.game_setup.phase() == SetupPhase::Failed {
-        draw_log(ui, launcher);
+        draw_progress_detail(ui, launcher);
         ui.add_space(BLOCK_GAP_PX);
     }
     if launcher.setup_needs_folder() {
@@ -97,12 +165,12 @@ pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             action = PageAction::Skip;
         }
     }
-    match action {
-        PageAction::Start => launcher.start_setup(),
-        PageAction::Skip => launcher.skip_setup(),
-        PageAction::Cancel => launcher.cancel_setup(),
-        PageAction::None => {}
-    }
+    action
+}
+
+fn draw_activity_column<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
+    section_heading(ui, ACTIVITY_TITLE, None);
+    draw_log(ui, launcher);
 }
 
 fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
@@ -140,7 +208,7 @@ fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
     retry
 }
 
-fn draw_detail<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
+fn draw_progress_detail<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
     if let Some(detail) = launcher.game_setup.progress_detail() {
         ui.add_space(DETAIL_GAP_PX);
         ui.horizontal(|ui| {
@@ -148,7 +216,6 @@ fn draw_detail<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
             ui.label(RichText::new(detail).font(small_font()).color(ink()));
         });
     }
-    draw_log(ui, launcher);
 }
 
 fn draw_log<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {

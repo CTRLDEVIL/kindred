@@ -1,4 +1,4 @@
-use eframe::egui::{Context, Rect, RichText, Ui, UiBuilder, vec2};
+use eframe::egui::{Context, Rect, RichText, Ui, UiBuilder, pos2, vec2};
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
 use kindred_launcher::home::{BannerArtState, GameCard, RowArtLight, card_view, paint_row_art};
@@ -8,7 +8,7 @@ use kindred_launcher::launcher::{
 use kindred_launcher::parts::{MenuValue, command_button, menu_row};
 use kindred_launcher::saved::SavedConfig;
 use kindred_launcher::setup::LauncherConfig;
-use kindred_launcher::style::{body_font, small_font};
+use kindred_launcher::style::small_font;
 use kindred_launcher_core::AppIdentity;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
@@ -35,7 +35,10 @@ const SOLO_PAGE_TOP_PX: f32 = 16.0;
 const SOLO_PLAY_BUTTON_SIZE_PX: (f32, f32) = (260.0, 52.0);
 const SOLO_ROW_TEXT_LEFT_PX: f32 = 24.0;
 const SOLO_ROW_TEXT_TOP_PX: f32 = 40.0;
-const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 80.0;
+const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 120.0;
+const SOLO_ROW_TITLE_SIZE_PX: f32 = 36.0;
+const SOLO_ROW_PLAY_SIZE_PX: (f32, f32) = (220.0, 54.0);
+const SOLO_ROW_PLAY_BOTTOM_GAP_PX: f32 = 8.0;
 
 pub const CUSTOM_SOLO_GAME_DIR: &str = "/games/solo-custom";
 pub const CUSTOM_SOLO_PREFIX_TEMPLATE: &str = "{game_dir}/prefix";
@@ -347,8 +350,18 @@ impl Session for SoloSession {
             ),
         );
         ui.scope_builder(UiBuilder::new().max_rect(text_rect), |ui| {
-            ui.label(RichText::new(view.title).font(body_font()));
+            ui.label(RichText::new(view.title).size(SOLO_ROW_TITLE_SIZE_PX));
             ui.label(RichText::new(view.found_text).font(small_font()));
+        });
+        let play = Rect::from_min_size(
+            pos2(
+                rect.left() + SOLO_ROW_TEXT_LEFT_PX,
+                rect.bottom() - SOLO_ROW_PLAY_BOTTOM_GAP_PX - SOLO_ROW_PLAY_SIZE_PX.1,
+            ),
+            vec2(SOLO_ROW_PLAY_SIZE_PX.0, SOLO_ROW_PLAY_SIZE_PX.1),
+        );
+        ui.scope_builder(UiBuilder::new().max_rect(play), |ui| {
+            command_button(ui, "Play", SOLO_ROW_PLAY_SIZE_PX, true, view.play_enabled);
         });
     }
 
