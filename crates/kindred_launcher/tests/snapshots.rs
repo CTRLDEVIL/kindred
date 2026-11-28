@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
 use kindred_launcher::game_setup::draw_setup_page;
 use kindred_launcher::launcher::{Launcher, Screen};
-use kindred_launcher::pages::draw;
+use kindred_launcher::pages::{draw, draw_settings};
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
 use kindred_launcher::style::apply_launcher_look;
 use kindred_launcher::two_copies::draw_stop_games_button;
@@ -14,8 +14,9 @@ use kindred_launcher::two_copies::draw_stop_games_button;
 mod one_game;
 
 use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
+use kindred_launcher_core::settings::SettingValue;
 use kindred_launcher_core::setup::{CommandSpec, SetupEvent, SetupState, SetupStep, VerifySpec};
-use one_game::{SoloSession, custom_solo_launcher, solo_launcher};
+use one_game::{FIELDED_SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
 const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
@@ -38,6 +39,32 @@ fn the_custom_launch_home_renders() {
 #[test]
 fn the_one_game_page_renders() {
     render_screen(Screen::Game, "solo-game");
+}
+
+#[test]
+fn the_settings_page_renders_every_kind_of_field() {
+    let mut launcher = solo_launcher();
+    launcher.profile = &FIELDED_SOLO_GAME;
+    launcher.config.set_setting_for(
+        &FIELDED_SOLO_GAME,
+        "nickname",
+        SettingValue::Text("Mira".to_owned()),
+    );
+    launcher.refresh_settings();
+    let mut harness = Harness::builder()
+        .with_size(vec2(WINDOW_SIZE_PX.0 as f32, WINDOW_SIZE_PX.1 as f32))
+        .with_accessibility_check(false)
+        .renderer(WgpuTestRenderer::new())
+        .with_context_setup(apply_launcher_look)
+        .build_ui_state(
+            |ui, launcher| draw_settings(ui, launcher, &mut ()),
+            launcher,
+        );
+    harness.run();
+    let image = harness.render().expect("off-screen render");
+    let first = image.get_pixel(0, 0);
+    assert!(image.pixels().any(|pixel| pixel != first), "a blank page");
+    save_snapshot(&image, "solo-settings-fields");
 }
 
 #[test]

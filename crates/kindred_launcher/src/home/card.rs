@@ -55,7 +55,7 @@ pub fn build_card<G: GameProfile + 'static, S>(
     config: &SavedConfig<S>,
     ledger_file: Option<&Path>,
 ) -> GameCard<G> {
-    let install = detect_game(profile, config.game_dir_for(profile).map(PathBuf::as_path));
+    let install = detect_game(profile, config.game_dir_for(profile).as_deref());
     let dll_source = newer_dll(
         dll_next_to_executable(profile),
         cache_dir().and_then(|dir| newest_cached_ci_dll(profile, &dir)),

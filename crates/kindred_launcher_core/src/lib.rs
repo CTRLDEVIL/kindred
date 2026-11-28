@@ -11,6 +11,7 @@ pub mod profile;
 pub mod proton;
 pub mod scale;
 pub mod second_copy;
+pub mod settings;
 pub mod setup;
 pub mod steam;
 pub mod update;

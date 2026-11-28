@@ -3,6 +3,7 @@ use eframe::egui::{Rect, ScrollArea, Ui, UiBuilder, pos2};
 use crate::launcher::Launcher;
 use crate::launcher::{Session, SettingsSlot};
 use crate::motion::page_section;
+use crate::pages::settings_fields::{draw_fields_section, shown_fields};
 use crate::pages::settings_game::draw_game_section;
 use crate::pages::settings_prerequisites::draw_prerequisites_section;
 use crate::pages::settings_updates::draw_updates_section;
@@ -33,6 +34,11 @@ pub fn draw_settings<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms:
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 page_section(ui, 0, |ui| draw_game_section(ui, launcher));
+                let fields = shown_fields(launcher);
+                if !fields.is_empty() {
+                    ui.add_space(SETTINGS_SECTION_GAP_PX);
+                    page_section(ui, 3, |ui| draw_fields_section(ui, launcher, &fields));
+                }
                 if !launcher.prerequisites.is_empty() {
                     ui.add_space(SETTINGS_SECTION_GAP_PX);
                     page_section(ui, 2, |ui| draw_prerequisites_section(ui, launcher));

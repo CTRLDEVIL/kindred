@@ -6,6 +6,7 @@ use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{ModStatus, game_running, open_url};
 use kindred_launcher_core::logs::{LAUNCHER_LOG_BEFORE_ROLE, LogWriter};
 use kindred_launcher_core::second_copy::LOGS_FOLDER_NAME;
+use kindred_launcher_core::settings::{SettingValue, Settings};
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::game_setup::SetupFlow;
@@ -33,6 +34,7 @@ pub struct Launcher<S: Session> {
     pub cards: Vec<GameCard<S::Game>>,
     pub banner_art: BannerArtStore,
     pub game: Option<GameInstall<S::Game>>,
+    pub settings: Settings,
     pub dll_source: Option<PathBuf>,
     pub mod_status: ModStatus,
     pub any_game_running: bool,
@@ -79,6 +81,7 @@ impl<S: Session> Launcher<S> {
             .game_dir_for(profile)
             .map(|dir| dir.display().to_string())
             .unwrap_or_default();
+        let settings = config.settings_for(profile, None);
         let session = (app.new_session)(&config);
         Self {
             config,
@@ -87,6 +90,7 @@ impl<S: Session> Launcher<S> {
             cards: Vec::new(),
             banner_art: BannerArtStore::default(),
             game: None,
+            settings,
             dll_source: None,
             mod_status: ModStatus::NotInstalled,
             any_game_running: false,
@@ -119,12 +123,24 @@ impl<S: Session> Launcher<S> {
             .find(|card| card.profile.game_id() == self.profile.game_id())
             .cloned();
         self.game = active.as_ref().and_then(|card| card.install.clone());
+        self.refresh_settings();
         self.dll_source = active.as_ref().and_then(|card| card.dll_source.clone());
         self.mod_status = active.map_or(ModStatus::NotInstalled, |card| card.mod_status);
         self.any_game_running = game_running(self.profile);
         self.refresh_prerequisites();
         self.refresh_setup();
         S::refresh(self);
+    }
+
+    pub fn refresh_settings(&mut self) {
+        let game_dir = self.game.as_ref().map(|game| game.game_dir.as_path());
+        self.settings = self.config.settings_for(self.profile, game_dir);
+    }
+
+    pub fn set_setting(&mut self, id: &str, value: SettingValue) {
+        self.config.set_setting_for(self.profile, id, value);
+        self.save_config();
+        self.refresh_settings();
     }
 
     pub fn tick(&mut self, now_seconds: f64, ctx: &Context) {

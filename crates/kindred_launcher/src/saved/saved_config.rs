@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField, SettingValue, Settings};
 use kindred_launcher_core::{GameProfile, LauncherScale};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +20,8 @@ pub struct SavedConfig<G> {
     pub install_id: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub game_dirs: BTreeMap<String, PathBuf>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub game_settings: BTreeMap<String, BTreeMap<String, SettingValue>>,
     #[serde(default = "enabled", skip_serializing_if = "is_enabled")]
     pub motion: bool,
     #[serde(default, skip_serializing_if = "is_default_scale")]
@@ -40,6 +43,7 @@ impl<G: Default> Default for SavedConfig<G> {
             send_logs: true,
             install_id: None,
             game_dirs: BTreeMap::new(),
+            game_settings: BTreeMap::new(),
             motion: true,
             scale: LauncherScale::default(),
             game: G::default(),
@@ -48,22 +52,74 @@ impl<G: Default> Default for SavedConfig<G> {
 }
 
 impl<G> SavedConfig<G> {
-    pub fn game_dir_for<P: GameProfile + ?Sized>(&self, profile: &P) -> Option<&PathBuf> {
+    pub fn game_dir_for<P: GameProfile + ?Sized>(&self, profile: &P) -> Option<PathBuf> {
+        if declares_game_dir(&profile.settings()) {
+            return self.settings_for(profile, None).path(GAME_DIR_SETTING_ID);
+        }
         if profile.game_dir_in_legacy_config_field() {
-            self.game_dir.as_ref()
+            self.game_dir.clone()
         } else {
-            self.game_dirs.get(profile.game_id())
+            self.game_dirs.get(profile.game_id()).cloned()
         }
     }
 
     pub fn set_game_dir_for<P: GameProfile + ?Sized>(&mut self, profile: &P, dir: Option<PathBuf>) {
-        if profile.game_dir_in_legacy_config_field() {
+        if declares_game_dir(&profile.settings()) {
+            let text = dir.map(|dir| dir.display().to_string()).unwrap_or_default();
+            self.set_setting_for(profile, GAME_DIR_SETTING_ID, SettingValue::Text(text));
+        } else if profile.game_dir_in_legacy_config_field() {
             self.game_dir = dir;
         } else if let Some(dir) = dir {
             self.game_dirs.insert(profile.game_id().to_owned(), dir);
         } else {
             self.game_dirs.remove(profile.game_id());
         }
+    }
+
+    pub fn settings_for<P: GameProfile + ?Sized>(
+        &self,
+        profile: &P,
+        game_dir: Option<&Path>,
+    ) -> Settings {
+        let home = dirs::home_dir()
+            .map(|home| home.display().to_string())
+            .unwrap_or_default();
+        Settings::resolve(
+            &profile.settings(),
+            &self.stored_settings(profile),
+            &home,
+            game_dir,
+        )
+    }
+
+    pub fn setting_value_for<P: GameProfile + ?Sized>(
+        &self,
+        profile: &P,
+        field: &SettingField,
+    ) -> SettingValue {
+        field.value_or_default(self.stored_settings(profile).get(field.id))
+    }
+
+    pub fn set_setting_for<P: GameProfile + ?Sized>(
+        &mut self,
+        profile: &P,
+        id: &str,
+        value: SettingValue,
+    ) {
+        self.game_settings
+            .entry(profile.game_id().to_owned())
+            .or_default()
+            .insert(id.to_owned(), value);
+    }
+
+    fn stored_settings<P: GameProfile + ?Sized>(
+        &self,
+        profile: &P,
+    ) -> BTreeMap<String, SettingValue> {
+        self.game_settings
+            .get(profile.game_id())
+            .cloned()
+            .unwrap_or_default()
     }
 }
 
@@ -100,4 +156,8 @@ fn is_enabled(value: &bool) -> bool {
 
 fn is_default_scale(value: &LauncherScale) -> bool {
     *value == LauncherScale::default()
+}
+
+fn declares_game_dir(fields: &[SettingField]) -> bool {
+    fields.iter().any(|field| field.id == GAME_DIR_SETTING_ID)
 }
