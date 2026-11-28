@@ -1,3 +1,4 @@
+use eframe::egui::text::LayoutJob;
 use eframe::egui::{Align2, FontId, Id, Rect, Response, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 
 use crate::launcher::{Launcher, Screen, Session};
@@ -5,12 +6,13 @@ use crate::motion::sweep_toward;
 use crate::pages::game_title::game_title_job;
 use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
 use crate::parts::{
-    caps_galley, label_job, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, text_control,
+    caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
 };
 use crate::setup::{identity, window_title};
-use crate::style::light_family;
-use crate::theme::theme;
+use crate::style::{light_family, serif_family};
+use crate::theme::{controls, theme};
 use kindred_launcher_core::GameProfile;
+use kindred_ui_style::BarTitleFont;
 
 pub const TOP_BAR_HEIGHT_PX: f32 = 60.0;
 const BACK_TRIANGLE_WIDTH_PX: f32 = 7.0;
@@ -26,8 +28,6 @@ const TAB_HEIGHT_PX: f32 = 32.0;
 const TAB_GAP_PX: f32 = 6.0;
 const TAB_SIDE_PADDING_PX: f32 = 18.0;
 const TAB_SHADOW_OFFSET_PX: f32 = 3.0;
-const HOME_TITLE_SIZE_PX: f32 = 22.0;
-const HOME_TITLE_LETTER_SPACING_EM: f32 = 0.26;
 const LAUNCHER_VERSION_PREFIX: &str = "Launcher ";
 const TAB_SWEEP_SALT: &str = "tab-sweep";
 const LOGS_LABEL: &str = "Logs";
@@ -54,12 +54,7 @@ pub(super) fn draw_home_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
         middle - LOGS_DIVIDER_HEIGHT_PX / 2.0..=middle + LOGS_DIVIDER_HEIGHT_PX / 2.0,
         Stroke::new(1.0, hairline_strong()),
     );
-    let title = painter.layout_job(label_job(
-        window_title(),
-        FontId::new(HOME_TITLE_SIZE_PX, light_family()),
-        ink(),
-        HOME_TITLE_LETTER_SPACING_EM,
-    ));
+    let title = painter.layout_job(bar_title_job(window_title()));
     painter.galley(
         pos2(rect.left(), middle - title.size().y / 2.0),
         title,
@@ -86,12 +81,7 @@ pub(super) fn draw_logs_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
     if back.clicked() {
         launcher.go_home();
     }
-    let title = ui.painter().layout_job(label_job(
-        LOGS_LABEL,
-        FontId::new(HOME_TITLE_SIZE_PX, light_family()),
-        ink(),
-        HOME_TITLE_LETTER_SPACING_EM,
-    ));
+    let title = ui.painter().layout_job(bar_title_job(LOGS_LABEL));
     ui.painter().galley(
         pos2(
             back.rect.right() + TITLE_LEFT_GAP_PX,
@@ -213,4 +203,18 @@ fn tab_button(ui: &mut Ui, label: &str, selected: bool) -> Response {
         painter.galley_with_override_text_color(text_at, galley.clone(), ink);
     });
     response
+}
+
+fn bar_title_job(text: &str) -> LayoutJob {
+    let style = controls().bar_title;
+    let family = match style.font {
+        BarTitleFont::Light => light_family(),
+        BarTitleFont::Serif => serif_family(),
+    };
+    spaced_job(
+        &style.title_text(text),
+        FontId::new(style.size_px, family),
+        ink(),
+        style.spacing_em,
+    )
 }

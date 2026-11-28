@@ -1,5 +1,5 @@
 use kindred_ui_style::{
-    ConsoleStrings, ControlLook, GameLook, GameMark, KINDRED_THEME, LabelMark,
+    BarTitleFont, ConsoleStrings, ControlLook, GameLook, GameMark, KINDRED_THEME, LabelMark,
     OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace,
     Theme, TitleFace, TitleRule,
 };
@@ -99,4 +99,12 @@ fn the_kindred_theme_draws_flat_unmarked_sentence_case_controls() {
     assert!(!style.shows_hatching());
     assert_eq!(style.label_text("Play now"), "Play now");
     assert_eq!(style.label_spacing_em(0.32), 0.0);
+}
+
+#[test]
+fn the_kindred_theme_draws_its_bar_title_in_light_sentence_case() {
+    let title = KINDRED_THEME.control_style.bar_title;
+    assert_eq!(title.font, BarTitleFont::Light);
+    assert_eq!(title.title_text("Kindred"), "Kindred");
+    assert_eq!(title.spacing_em, 0.0);
 }

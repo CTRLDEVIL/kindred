@@ -1,6 +1,6 @@
 use super::{
-    ConsoleStrings, ControlStyle, DisabledLook, LabelCase, LabelMark, Palette, SerifFace,
-    ShadowStyle, Theme, TitleRule,
+    BarTitleFont, BarTitleStyle, ConsoleStrings, ControlStyle, DisabledLook, LabelCase, LabelMark,
+    Palette, SerifFace, ShadowStyle, Theme, TitleRule,
 };
 use crate::font::SANS_REGULAR_FONT_BYTES;
 
@@ -34,7 +34,15 @@ const KINDRED_PALETTE: Palette = Palette {
     scan_line: [0, 0, 0, 0],
 };
 
+const KINDRED_BAR_TITLE_SIZE_PX: f32 = 22.0;
+
 const KINDRED_CONTROL_STYLE: ControlStyle = ControlStyle {
+    bar_title: BarTitleStyle {
+        font: BarTitleFont::Light,
+        case: LabelCase::Sentence,
+        spacing_em: 0.0,
+        size_px: KINDRED_BAR_TITLE_SIZE_PX,
+    },
     label_mark: LabelMark::None,
     shadow: ShadowStyle::None,
     label_case: LabelCase::Sentence,

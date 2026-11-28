@@ -30,8 +30,33 @@ pub enum TitleRule {
     None,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarTitleFont {
+    Light,
+    Serif,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BarTitleStyle {
+    pub font: BarTitleFont,
+    pub case: LabelCase,
+    pub spacing_em: f32,
+    pub size_px: f32,
+}
+
+impl BarTitleStyle {
+    pub fn title_text(&self, text: &str) -> String {
+        if self.case == LabelCase::SpacedCapitals {
+            text.to_uppercase()
+        } else {
+            text.to_owned()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ControlStyle {
+    pub bar_title: BarTitleStyle,
     pub label_mark: LabelMark,
     pub shadow: ShadowStyle,
     pub label_case: LabelCase,
