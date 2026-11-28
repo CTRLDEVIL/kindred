@@ -6,4 +6,5 @@ mod lobby;
 mod one_game;
 mod prerequisites;
 mod saved_config;
+mod settings;
 mod two_copies;

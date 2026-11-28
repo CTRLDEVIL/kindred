@@ -14,6 +14,7 @@ use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
 use kindred_launcher_core::install::ModStatus;
 use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod, WorkingDir};
+use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField};
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::BuildInputs;
 use kindred_wire::EnvPrefixes;
@@ -22,6 +23,10 @@ use serde::{Deserialize, Serialize};
 pub const SOLO_GAME_NAME: &str = "Solo Game";
 pub const SOLO_APP_NAME: &str = "Solo Together";
 const SOLO_GAME_ID: &str = "solo";
+const FIELDED_GAME_ID: &str = "fielded";
+pub const FIELDED_GAME_DIR: &str = "{home}/Games/solo";
+pub const FIELDED_CONFIG_FILE: &str = "{game_dir}/solo.ini";
+pub const FIELDED_RENDERERS: &[&str] = &["dx11", "dx12", "vulkan"];
 const SOLO_BANNER_TAGS: [&str; 2] = ["Action", "Co-op"];
 const SOLO_ART_FOCUS: ArtFocus = ArtFocus { x: 0.5, y: 0.4 };
 const SOLO_PAGE_TOP_PX: f32 = 16.0;
@@ -34,8 +39,18 @@ pub const CUSTOM_SOLO_GAME_DIR: &str = "/games/solo-custom";
 pub const CUSTOM_SOLO_PREFIX_TEMPLATE: &str = "{game_dir}/prefix";
 const CUSTOM_SOLO_GAME_NAME: &str = "Solo Custom";
 
-pub static SOLO_GAME: SoloGame = SoloGame { custom: false };
-pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame { custom: true };
+pub static SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: false,
+};
+pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame {
+    custom: true,
+    fields: false,
+};
+pub static FIELDED_SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: true,
+};
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
 
@@ -69,6 +84,7 @@ pub static SOLO_APP: AppIdentity = AppIdentity {
 #[derive(Debug)]
 pub struct SoloGame {
     pub custom: bool,
+    pub fields: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,7 +97,24 @@ pub struct SoloSession;
 
 impl GameProfile for SoloGame {
     fn game_id(&self) -> &'static str {
-        SOLO_GAME_ID
+        if self.fields {
+            FIELDED_GAME_ID
+        } else {
+            SOLO_GAME_ID
+        }
+    }
+
+    fn settings(&self) -> Vec<SettingField> {
+        if !self.fields {
+            return Vec::new();
+        }
+        vec![
+            SettingField::path(GAME_DIR_SETTING_ID, "Game folder", true, FIELDED_GAME_DIR),
+            SettingField::path("config", "Config file", false, FIELDED_CONFIG_FILE),
+            SettingField::bool("windowed", "Windowed", true),
+            SettingField::choice("renderer", "Renderer", FIELDED_RENDERERS, "dx12"),
+            SettingField::text("nickname", "Nickname", ""),
+        ]
     }
 
     fn display_name(&self) -> &'static str {

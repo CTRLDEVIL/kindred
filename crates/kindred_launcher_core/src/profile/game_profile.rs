@@ -7,6 +7,7 @@ use kindred_wire::EnvPrefixes;
 use crate::banner_art::{ArtFocus, BannerFacts};
 use crate::prerequisites::Prerequisite;
 use crate::profile::LaunchMethod;
+use crate::settings::SettingField;
 use crate::setup::SetupStep;
 
 const DLL_SUFFIX: &str = ".dll";
@@ -48,6 +49,10 @@ pub trait GameProfile: Debug + Sync {
     }
 
     fn prerequisites(&self) -> Vec<Prerequisite> {
+        Vec::new()
+    }
+
+    fn settings(&self) -> Vec<SettingField> {
         Vec::new()
     }
 

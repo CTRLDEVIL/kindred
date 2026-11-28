@@ -2,6 +2,7 @@ mod game_title;
 mod home;
 mod logs;
 mod settings;
+mod settings_fields;
 mod settings_game;
 mod settings_prerequisites;
 mod settings_updates;
