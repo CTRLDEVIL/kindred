@@ -11,13 +11,13 @@ mod window {
     use hudhook::windows::Win32::Graphics::Direct3D12::*;
     use hudhook::windows::Win32::Graphics::Dxgi::Common::*;
     use hudhook::windows::Win32::Graphics::Dxgi::*;
-    use hudhook::windows::Win32::System::LibraryLoader::{
-        GetModuleHandleW, GetProcAddress, LoadLibraryW,
-    };
+    use hudhook::windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use hudhook::windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
     use hudhook::windows::Win32::UI::Input::KeyboardAndMouse::VK_F4;
     use hudhook::windows::Win32::UI::WindowsAndMessaging::*;
-    use hudhook::windows::core::{Interface, PCSTR, PCWSTR, w};
+    use hudhook::windows::core::{Interface, PCWSTR, w};
+    use kindred_overlay_client::{Hotkey, Overlay, OverlayConfig, Panel, Renderer, start};
+    use kindred_panel_wire::{Item, ItemKind, Page, Schema, ToOverlay};
 
     const WINDOW_WIDTH: i32 = 640;
     const WINDOW_HEIGHT: i32 = 480;
@@ -27,7 +27,9 @@ mod window {
     const SECOND_HOTKEY_AFTER: Duration = Duration::from_secs(14);
     const PLAIN_RUN_TIME: Duration = Duration::from_secs(10);
     const HOOKED_RUN_TIME: Duration = Duration::from_secs(25);
-    const HOOK_CONFIG: &str = "renderer=dx12\nlog=kindred_hosted.log\nhotkey=F4\nmute_xinput=1\n";
+    const SCHEMA_AFTER: Duration = Duration::from_secs(5);
+    const CLIENT_PAGE_TITLE: &str = "Client panel";
+    const CLIENT_SCHEMA_REVISION: u32 = 1;
 
     const REPORT_LOG_PATH: &str = "d3d12_window.log";
 
@@ -229,15 +231,52 @@ mod window {
         }
     }
 
-    fn start_hook(dll_path: &str) {
-        let wide: Vec<u16> = dll_path.encode_utf16().chain(Some(0)).collect();
-        unsafe {
-            let module = LoadLibraryW(PCWSTR(wide.as_ptr())).expect("LoadLibraryW failed");
-            let start = GetProcAddress(module, PCSTR(c"kindred_hook_start".as_ptr().cast()))
-                .expect("kindred_hook_start export missing");
-            let start: extern "C" fn(*const u8, usize) -> i32 = std::mem::transmute(start);
-            let result = start(HOOK_CONFIG.as_ptr(), HOOK_CONFIG.len());
-            report(&format!("kindred_hook_start returned {result}"));
+    fn start_hook(dll_path: &str) -> Option<Overlay> {
+        let config = OverlayConfig::new()
+            .renderer(Renderer::Dx12)
+            .log("kindred_hosted.log")
+            .hotkey(Hotkey::F4)
+            .mute_xinput(true);
+        match start(std::path::Path::new(dll_path), &config) {
+            Ok(overlay) => {
+                report("overlay client started");
+                Some(overlay)
+            }
+            Err(error) => {
+                report(&format!("overlay client failed: {error}"));
+                None
+            }
+        }
+    }
+
+    fn send_client_schema(panel: &Panel) {
+        let schema = Schema {
+            protocol: kindred_panel_wire::PROTOCOL_VERSION,
+            revision: CLIENT_SCHEMA_REVISION,
+            pages: vec![Page {
+                id: 1,
+                title: CLIENT_PAGE_TITLE,
+                items: vec![
+                    Item {
+                        id: 1,
+                        label: "Sent through Panel::send",
+                        kind: ItemKind::Heading,
+                    },
+                    Item {
+                        id: 2,
+                        label: "Client toggle",
+                        kind: ItemKind::Toggle(false),
+                    },
+                ],
+            }],
+        };
+        let result = panel.send(&ToOverlay::Schema(schema));
+        report(&format!("Panel::send(Schema) returned {result:?}"));
+    }
+
+    fn drain_game_messages(panel: &mut Panel) {
+        while let Some(message) = panel.recv() {
+            report(&format!("Panel::recv got {message:?}"));
         }
     }
 
@@ -254,9 +293,9 @@ mod window {
         let hook_dll = std::env::args().nth(1);
         let hwnd = create_window();
         let mut frame = create_frame(hwnd);
-        if let Some(path) = &hook_dll {
-            start_hook(path);
-        }
+        let overlay = hook_dll.as_deref().and_then(start_hook);
+        let mut panel = overlay.as_ref().map(Overlay::panel);
+        let mut schema_sent = false;
         let started = Instant::now();
         let mut frame_number = 0_u64;
         let mut hotkey_sent = false;
@@ -276,6 +315,13 @@ mod window {
             frame_number += 1;
             if frame_number.is_multiple_of(FRAMES_PER_REPORT) {
                 report(&format!("presented {frame_number} frames"));
+            }
+            if let Some(panel) = panel.as_mut() {
+                drain_game_messages(panel);
+                if !schema_sent && started.elapsed() > SCHEMA_AFTER {
+                    send_client_schema(panel);
+                    schema_sent = true;
+                }
             }
             if hook_dll.is_some() && !hotkey_sent && started.elapsed() > HOTKEY_AFTER {
                 send_hotkey(hwnd);
