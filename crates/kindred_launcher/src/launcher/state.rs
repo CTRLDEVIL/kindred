@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use eframe::egui::Context;
@@ -43,6 +44,7 @@ pub struct Launcher<S: Session> {
     pub any_game_running: bool,
     pub game_seen_since: Option<Instant>,
     pub game_polled_at: f64,
+    pub game_poll: Option<Receiver<bool>>,
     pub log: Vec<String>,
     pub export_note: Option<String>,
     pub override_text: String,
@@ -103,6 +105,7 @@ impl<S: Session> Launcher<S> {
             any_game_running: false,
             game_seen_since: None,
             game_polled_at: f64::NEG_INFINITY,
+            game_poll: None,
             log: Vec::new(),
             export_note: None,
             override_text,
