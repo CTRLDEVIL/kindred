@@ -5,6 +5,7 @@ mod game_setup;
 mod home;
 mod lobby;
 mod one_game;
+mod page_art;
 mod prerequisites;
 mod run_state;
 mod saved_config;

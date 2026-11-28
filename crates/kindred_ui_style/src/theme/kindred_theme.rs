@@ -57,6 +57,7 @@ const KINDRED_CONTROL_STYLE: ControlStyle = ControlStyle {
 
 pub static KINDRED_THEME: Theme = Theme {
     palette: KINDRED_PALETTE,
+    display_face: None,
     serif_face: SerifFace {
         family_name: SANS_AS_TITLE_FACE_NAME,
         bytes: SANS_REGULAR_FONT_BYTES,

@@ -1,5 +1,6 @@
 mod console_strings;
 mod control_style;
+mod display_face;
 mod game_look;
 mod kindred_theme;
 mod palette_colors;
@@ -11,6 +12,7 @@ pub use control_style::{
     BarTitleFont, BarTitleStyle, ControlStyle, DisabledLook, LabelCase, LabelMark, ShadowStyle,
     TitleRule,
 };
+pub use display_face::DisplayFace;
 pub use game_look::{GameLook, GameMark, TitleFace};
 pub use kindred_theme::KINDRED_THEME;
 pub use palette_colors::Palette;

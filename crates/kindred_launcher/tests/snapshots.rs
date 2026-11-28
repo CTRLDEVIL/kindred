@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use eframe::egui::vec2;
+use eframe::egui::{Color32, ColorImage, vec2};
 use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
 use kindred_launcher::game_setup::draw_setup_page;
@@ -9,6 +9,7 @@ use kindred_launcher::pages::{draw, draw_settings};
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
 use kindred_launcher::style::apply_launcher_look;
 use kindred_launcher::two_copies::draw_stop_games_button;
+use kindred_launcher_core::GameProfile;
 
 #[path = "one_game.rs"]
 mod one_game;
@@ -18,17 +19,69 @@ use kindred_launcher_core::settings::SettingValue;
 use kindred_launcher_core::setup::{
     CommandSpec, CommandWrapper, SetupEvent, SetupState, SetupStep, VerifySpec,
 };
-use one_game::{FIELDED_SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
+use one_game::{FIELDED_SOLO_GAME, SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
 const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
 const STEP_SIZE_PX: (u32, u32) = (560, 420);
 const FAKE_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const TEST_BANNER_SIZE_PX: (usize, usize) = (1600, 500);
+const DARK_BANNER: BannerLook = BannerLook {
+    base: 10,
+    span: 14.0,
+    tint: 4,
+};
+const BRIGHT_BANNER: BannerLook = BannerLook {
+    base: 70,
+    span: 120.0,
+    tint: 20,
+};
 const SNAPSHOT_FOLDER: &str = "launcher-snapshots";
+
+#[derive(Clone, Copy)]
+struct BannerLook {
+    base: u8,
+    span: f32,
+    tint: u8,
+}
 
 #[test]
 fn the_one_game_home_renders() {
     render_screen(Screen::Home, "solo-home");
+}
+
+#[test]
+fn the_home_row_fades_a_dark_banner_smoothly() {
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Home;
+    launcher
+        .banner_art
+        .insert_image(SOLO_GAME.game_id(), Some(test_banner(DARK_BANNER)));
+    render_launcher(launcher, "solo-home-dark-banner");
+}
+
+#[test]
+fn the_game_page_draws_its_banner() {
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Game;
+    launcher
+        .game_page_art
+        .insert_image(SOLO_GAME.game_id(), Some(test_banner(BRIGHT_BANNER)));
+    render_launcher(launcher, "solo-game-banner");
+}
+
+#[test]
+fn the_setup_page_draws_its_banner() {
+    let mut launcher = solo_launcher();
+    launcher.screen = Screen::Game;
+    launcher.game_setup.replace(
+        vec![setup_verify_step(), setup_command_step("warm", "Warm up")],
+        &SetupState::empty(Path::new("")),
+    );
+    launcher
+        .setup_page_art
+        .insert_image(SOLO_GAME.game_id(), Some(test_banner(BRIGHT_BANNER)));
+    render_launcher(launcher, "solo-setup-banner");
 }
 
 #[test]
@@ -175,6 +228,19 @@ fn the_setup_page_renders_mid_run() {
     let first = image.get_pixel(0, 0);
     assert!(image.pixels().any(|pixel| pixel != first), "no page drawn");
     save_snapshot(&image, "solo-setup-mid-run");
+}
+
+fn test_banner(look: BannerLook) -> ColorImage {
+    let (width, height) = TEST_BANNER_SIZE_PX;
+    let pixels = (0..width * height)
+        .map(|index| {
+            let (x, y) = (index % width, index / width);
+            let along = (x + y) as f32 / (width + height) as f32;
+            let level = look.base + (look.span * along) as u8;
+            Color32::from_rgb(level, level.saturating_add(look.tint), level)
+        })
+        .collect();
+    ColorImage::new([width, height], pixels)
 }
 
 fn setup_verify_step() -> SetupStep {

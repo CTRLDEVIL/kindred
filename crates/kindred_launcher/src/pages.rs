@@ -1,6 +1,7 @@
 mod game_title;
 mod home;
 mod logs;
+mod page_art;
 mod settings;
 mod settings_fields;
 mod settings_game;

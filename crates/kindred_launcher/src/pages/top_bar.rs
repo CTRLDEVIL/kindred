@@ -9,7 +9,7 @@ use crate::parts::{
     caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
 };
 use crate::setup::{identity, window_title};
-use crate::style::{light_family, serif_family};
+use crate::style::{light_family, serif_family, title_family_or};
 use crate::theme::{controls, theme};
 use kindred_launcher_core::GameProfile;
 use kindred_ui_style::BarTitleFont;
@@ -207,10 +207,10 @@ fn tab_button(ui: &mut Ui, label: &str, selected: bool) -> Response {
 
 fn bar_title_job(text: &str) -> LayoutJob {
     let style = controls().bar_title;
-    let family = match style.font {
+    let family = title_family_or(match style.font {
         BarTitleFont::Light => light_family(),
         BarTitleFont::Serif => serif_family(),
-    };
+    });
     spaced_job(
         &style.title_text(text),
         FontId::new(style.size_px, family),
