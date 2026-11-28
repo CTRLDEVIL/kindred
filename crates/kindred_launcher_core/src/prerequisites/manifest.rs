@@ -88,14 +88,14 @@ impl Artifact {
     }
 }
 
-fn is_https_or_loopback(url: &str) -> bool {
+pub(crate) fn is_https_or_loopback(url: &str) -> bool {
     url.starts_with("https://")
         || LOOPBACK_HTTP_PREFIXES
             .iter()
             .any(|prefix| url.starts_with(prefix))
 }
 
-fn is_safe_relative(path: &str) -> bool {
+pub(crate) fn is_safe_relative(path: &str) -> bool {
     !path.is_empty()
         && Path::new(path)
             .components()

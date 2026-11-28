@@ -1,0 +1,29 @@
+[package]
+name = "kindred_release"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "kindred_release"
+path = "src/main.rs"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[dependencies]
+ed25519-dalek = { workspace = true }
+getrandom = "0.4"
+thiserror = { workspace = true }
+
+[dev-dependencies]
+kindred_launcher_core = { workspace = true }
+
+[lints]
+workspace = true

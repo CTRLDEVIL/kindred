@@ -18,6 +18,16 @@ mod prerequisites;
 mod proton;
 #[path = "scratch/mod.rs"]
 mod scratch;
+#[path = "setup_command.rs"]
+mod setup_command;
+#[path = "setup_release.rs"]
+mod setup_release;
+#[path = "setup_runner.rs"]
+mod setup_runner;
+#[path = "setup_support/mod.rs"]
+mod setup_support;
+#[path = "setup_verify.rs"]
+mod setup_verify;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
 #[path = "user_agent.rs"]
