@@ -4,7 +4,7 @@ use std::net::TcpListener;
 use std::path::Path;
 
 use ed25519_dalek::{Signer, SigningKey};
-use kindred_launcher_core::setup::{CommandSpec, SetupContext};
+use kindred_launcher_core::setup::{CommandSpec, CommandWrapper, SetupContext};
 use sha2::{Digest, Sha256};
 
 pub const FAKE_CHILD: &str = env!("CARGO_BIN_EXE_kindred_fake_setup_child");
@@ -93,6 +93,7 @@ pub fn command_spec(id: &str, args: &[&str]) -> CommandSpec {
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
         env: Vec::new(),
         done_marker: None,
+        wrapper: CommandWrapper::None,
     }
 }
 

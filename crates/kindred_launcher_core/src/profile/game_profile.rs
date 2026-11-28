@@ -7,7 +7,7 @@ use kindred_wire::EnvPrefixes;
 use crate::banner_art::{ArtFocus, BannerFacts};
 use crate::prerequisites::Prerequisite;
 use crate::profile::LaunchMethod;
-use crate::settings::SettingField;
+use crate::settings::{SettingField, Settings};
 use crate::setup::SetupStep;
 
 const DLL_SUFFIX: &str = ".dll";
@@ -44,7 +44,7 @@ pub trait GameProfile: Debug + Sync {
         true
     }
 
-    fn launch_method(&self) -> LaunchMethod {
+    fn launch_method(&self, _settings: &Settings) -> LaunchMethod {
         LaunchMethod::SteamProton
     }
 
@@ -56,7 +56,7 @@ pub trait GameProfile: Debug + Sync {
         Vec::new()
     }
 
-    fn setup(&self) -> Vec<SetupStep> {
+    fn setup(&self, _settings: &Settings) -> Vec<SetupStep> {
         Vec::new()
     }
 

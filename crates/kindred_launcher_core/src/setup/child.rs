@@ -5,9 +5,10 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::profile::expand_placeholders;
+use crate::proton::WrappedCommand;
 use crate::setup::{
-    CHILD_POLL_MILLISECONDS, CommandSpec, LogLevel, PROGRESS_PROTOCOL_VERSION, ProtocolLine,
-    Reporter, SetupContext, SetupError, parse_protocol_line,
+    CHILD_POLL_MILLISECONDS, CommandSpec, CommandWrapper, LogLevel, PROGRESS_PROTOCOL_VERSION,
+    ProtocolLine, Reporter, SetupContext, SetupError, parse_protocol_line,
 };
 
 enum ChildLine {
@@ -35,10 +36,20 @@ pub fn run_command(
             &context.home,
         )
     };
-    let program = expand(&spec.program);
+    let args: Vec<String> = spec.args.iter().map(|arg| expand(arg)).collect();
+    let wrapped = match (&spec.wrapper, &context.wrapper) {
+        (CommandWrapper::Inherit, Some(wrapper)) => wrapper.wrap(expand(&spec.program), args),
+        _ => WrappedCommand {
+            program: expand(&spec.program),
+            args,
+            envs: Vec::new(),
+        },
+    };
+    let program = wrapped.program;
     let mut command = Command::new(&program);
     command
-        .args(spec.args.iter().map(|arg| expand(arg)))
+        .args(&wrapped.args)
+        .envs(wrapped.envs.iter().map(|(key, value)| (key, value)))
         .envs(spec.env.iter().map(|(key, value)| (key, expand(value))))
         .current_dir(&context.game_dir)
         .stdin(Stdio::piped())

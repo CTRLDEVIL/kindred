@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::setup::{
     ExpectedFile, PrerequisitesSpec, ReleaseSpec, SetupEvent, SetupOutcome, SetupRunner,
     SetupState, SetupStep, VerifySpec,
@@ -104,7 +105,7 @@ fn skipped_ids(events: &[SetupEvent]) -> Vec<String> {
 
 #[test]
 fn a_profile_declares_no_setup_by_default() {
-    assert!(MADE_UP_GAME.setup().is_empty());
+    assert!(MADE_UP_GAME.setup(&Settings::default()).is_empty());
 }
 
 #[test]

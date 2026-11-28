@@ -43,6 +43,14 @@ pub struct CommandSpec {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub done_marker: Option<String>,
+    pub wrapper: CommandWrapper,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CommandWrapper {
+    #[default]
+    None,
+    Inherit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

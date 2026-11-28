@@ -1,31 +1,31 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::profile::{
-    CustomLaunch, LaunchMethod, PlatformLaunch, WorkingDir, native_exe,
-};
+use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod, PlatformLaunch, native_exe};
 use kindred_launcher_core::second_copy::custom_command;
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_wire::EnvPrefixes;
 
 use crate::made_up_game::MADE_UP_GAME;
 use crate::scratch::fresh_dir;
 
-const LINUX_RUNNER: LaunchMethod = LaunchMethod::Custom(CustomLaunch {
-    program: "umu-run",
-    args: &["{exe}", "play", "--root", "{game_dir}"],
-    env: &[("WINEPREFIX", "{game_dir}/prefix")],
-    working_dir: WorkingDir::GameDir,
-    prefix_dir: Some("{game_dir}/prefix"),
+static PER_PLATFORM: LazyLock<PlatformLaunch> = LazyLock::new(|| {
+    let mut linux = CustomLaunch::new("umu-run");
+    linux.args = ["{exe}", "play", "--root", "{game_dir}"]
+        .map(str::to_owned)
+        .to_vec();
+    linux.env = vec![("WINEPREFIX".to_owned(), "{game_dir}/prefix".to_owned())];
+    linux.prefix_dir = Some("{game_dir}/prefix".to_owned());
+    PlatformLaunch {
+        windows: native_exe(&["play", "--root", "{game_dir}"], &[("HOME_FLAG", "1")]),
+        linux: LaunchMethod::Custom(linux),
+    }
 });
-
-const PER_PLATFORM: PlatformLaunch = PlatformLaunch {
-    windows: native_exe(&["play", "--root", "{game_dir}"], &[("HOME_FLAG", "1")]),
-    linux: LINUX_RUNNER,
-};
 
 #[derive(Debug)]
 struct PerPlatformGame;
@@ -73,7 +73,7 @@ impl GameProfile for PerPlatformGame {
         MADE_UP_GAME.link_files()
     }
 
-    fn launch_method(&self) -> LaunchMethod {
+    fn launch_method(&self, _settings: &Settings) -> LaunchMethod {
         PER_PLATFORM.current()
     }
 }
@@ -100,7 +100,7 @@ fn windows_runs_the_game_exe_itself_with_its_args() {
     let game = install();
     let dir = game.game_dir.to_string_lossy().into_owned();
     let custom = custom_of(PER_PLATFORM.method_for(true));
-    let command = custom_command(&game, &custom, Vec::new());
+    let command = custom_command(&game, &custom, &Settings::default(), Vec::new());
     assert_eq!(command.program, game.exe_path());
     assert_eq!(
         command.args,
@@ -123,7 +123,7 @@ fn linux_runs_the_game_through_umu_with_its_env() {
     let game = install();
     let dir = game.game_dir.to_string_lossy().into_owned();
     let custom = custom_of(PER_PLATFORM.method_for(false));
-    let command = custom_command(&game, &custom, Vec::new());
+    let command = custom_command(&game, &custom, &Settings::default(), Vec::new());
     assert_eq!(command.program, PathBuf::from("umu-run"));
     assert_eq!(command.args[0], OsString::from(format!("{dir}/game.exe")));
     assert!(
@@ -136,7 +136,7 @@ fn linux_runs_the_game_through_umu_with_its_env() {
 #[test]
 fn the_profile_picks_the_method_of_the_platform_it_runs_on() {
     assert_eq!(
-        PER_PLATFORM_GAME.launch_method(),
+        PER_PLATFORM_GAME.launch_method(&Settings::default()),
         PER_PLATFORM.method_for(cfg!(windows))
     );
 }

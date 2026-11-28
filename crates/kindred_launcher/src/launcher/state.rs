@@ -203,6 +203,17 @@ impl<S: Session> Launcher<S> {
         self.refresh();
     }
 
+    pub fn route_play_to_setup(&mut self, profile: &'static S::Game) -> bool {
+        let needs_setup = self
+            .cards
+            .iter()
+            .any(|card| card.profile.game_id() == profile.game_id() && card.needs_setup);
+        if needs_setup {
+            self.open_game(profile);
+        }
+        needs_setup
+    }
+
     /// Makes `profile` the launcher's game without leaving the page, when a switch is allowed now.
     pub fn choose_game(&mut self, profile: &'static S::Game) -> bool {
         if !self.select_game(profile) {
@@ -250,16 +261,24 @@ impl<S: Session> Launcher<S> {
             return;
         };
         let source = self.dll_source.clone();
+        let settings = self.settings.clone();
         self.log.push("installing...".to_owned());
-        self.work = Some(Task::spawn(move || run_install(game, source), ctx.clone()));
+        self.work = Some(Task::spawn(
+            move || run_install(game, &settings, source),
+            ctx.clone(),
+        ));
     }
 
     pub fn start_uninstall(&mut self, ctx: &Context) {
         let Some(game) = self.game.clone() else {
             return;
         };
+        let settings = self.settings.clone();
         self.log.push("uninstalling...".to_owned());
-        self.work = Some(Task::spawn(move || run_uninstall(game), ctx.clone()));
+        self.work = Some(Task::spawn(
+            move || run_uninstall(game, &settings),
+            ctx.clone(),
+        ));
     }
 
     pub fn export_logs(&mut self) {

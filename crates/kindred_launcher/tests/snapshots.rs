@@ -15,7 +15,9 @@ mod one_game;
 
 use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
 use kindred_launcher_core::settings::SettingValue;
-use kindred_launcher_core::setup::{CommandSpec, SetupEvent, SetupState, SetupStep, VerifySpec};
+use kindred_launcher_core::setup::{
+    CommandSpec, CommandWrapper, SetupEvent, SetupState, SetupStep, VerifySpec,
+};
 use one_game::{FIELDED_SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
@@ -192,6 +194,7 @@ fn setup_command_step(id: &str, title: &str) -> SetupStep {
         args: Vec::new(),
         env: Vec::new(),
         done_marker: None,
+        wrapper: CommandWrapper::None,
     })
 }
 

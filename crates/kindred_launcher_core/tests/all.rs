@@ -4,6 +4,8 @@ mod channel;
 mod copy_feedback;
 #[path = "custom_launch.rs"]
 mod custom_launch;
+#[path = "launch_wrapper.rs"]
+mod launch_wrapper;
 #[path = "log_upload.rs"]
 mod log_upload;
 #[path = "made_up_game.rs"]
@@ -34,3 +36,5 @@ mod steam_discovery;
 mod user_agent;
 #[path = "vdf.rs"]
 mod vdf;
+#[path = "wine_path.rs"]
+mod wine_path;

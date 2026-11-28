@@ -16,6 +16,7 @@ use crate::second_copy::{
     copy_command, copy_environment, custom_command, proton_script_from_config_info,
     required_tool_app_id, runtime_entry_point, steam_client_root,
 };
+use crate::settings::Settings;
 use crate::steam::{GameInstall, candidate_steam_roots, hide_console_window};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -104,6 +105,7 @@ impl Sink {
 
 pub fn build_command<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     link_port: u16,
     name: &str,
     boot_slot: Option<u8>,
@@ -113,14 +115,14 @@ pub fn build_command<P: GameProfile + 'static>(
     if !game.exe_path().is_file() {
         return Err(format!("game exe not found: {}", game.exe_path().display()));
     }
-    let custom = match game.profile.launch_method() {
+    let custom = match game.profile.launch_method(settings) {
         LaunchMethod::Custom(custom) => Some(custom),
         LaunchMethod::SteamProton => None,
     };
     let proton = if cfg!(windows) || custom.is_some() {
         None
     } else {
-        Some(proton_setup(game)?)
+        Some(proton_setup(game, settings)?)
     };
     let mut envs = copy_environment(
         game.profile.env_prefixes(),
@@ -136,8 +138,8 @@ pub fn build_command<P: GameProfile + 'static>(
         ));
     }
     Ok(match &custom {
-        Some(custom) => custom_command(game, custom, envs),
-        None => copy_command(game, envs, proton.as_ref()),
+        Some(custom) => custom_command(game, custom, settings, envs),
+        None => copy_command(game, settings, envs, proton.as_ref()),
     })
 }
 
@@ -186,9 +188,12 @@ pub fn start_second_copy_logged(
     })
 }
 
-fn proton_setup<P: GameProfile + 'static>(game: &GameInstall<P>) -> Result<ProtonSetup, String> {
+fn proton_setup<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
+    settings: &Settings,
+) -> Result<ProtonSetup, String> {
     let compat = game
-        .proton_compat_dir()
+        .proton_compat_dir(settings)
         .ok_or("this game has no Steam compat folder")?;
     let config_info = std::fs::read_to_string(compat.join("config_info")).map_err(|error| {
         format!(

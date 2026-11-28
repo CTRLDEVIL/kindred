@@ -5,9 +5,10 @@ use kindred_launcher_core::install::{
     Ledger, ModStatus, dll_next_to_executable, mod_status, newer_dll, newest_cached_ci_dll,
     sha256_file,
 };
+use kindred_launcher_core::setup::{SETUP_STATE_FILE_NAME, SetupState};
 use kindred_launcher_core::steam::{GameInstall, detect_game};
 
-use crate::saved::{SavedConfig, cache_dir};
+use crate::saved::{SavedConfig, cache_dir, setup_work_dir};
 
 const SHORT_BUILD_CHARS: usize = 8;
 
@@ -20,6 +21,7 @@ pub struct GameCard<G: GameProfile + 'static> {
     pub installed_build: Option<String>,
     pub ready_build: Option<String>,
     pub exe_supported: bool,
+    pub needs_setup: bool,
 }
 
 impl<G: GameProfile + 'static> Clone for GameCard<G> {
@@ -32,6 +34,7 @@ impl<G: GameProfile + 'static> Clone for GameCard<G> {
             installed_build: self.installed_build.clone(),
             ready_build: self.ready_build.clone(),
             exe_supported: self.exe_supported,
+            needs_setup: self.needs_setup,
         }
     }
 }
@@ -45,6 +48,7 @@ impl<G: GameProfile + 'static> PartialEq for GameCard<G> {
             && self.installed_build == other.installed_build
             && self.ready_build == other.ready_build
             && self.exe_supported == other.exe_supported
+            && self.needs_setup == other.needs_setup
     }
 }
 
@@ -82,6 +86,7 @@ pub fn build_card<G: GameProfile + 'static, S>(
     let exe_supported = install
         .as_ref()
         .is_some_and(GameInstall::exe_build_supported);
+    let needs_setup = needs_setup(profile, config, install.as_ref());
     GameCard {
         profile,
         install,
@@ -90,5 +95,22 @@ pub fn build_card<G: GameProfile + 'static, S>(
         installed_build,
         ready_build,
         exe_supported,
+        needs_setup,
     }
+}
+
+fn needs_setup<G: GameProfile + 'static, S>(
+    profile: &'static G,
+    config: &SavedConfig<S>,
+    install: Option<&GameInstall<G>>,
+) -> bool {
+    let game_dir = install.map(|game| game.game_dir.as_path());
+    let steps = profile.setup(&config.settings_for(profile, game_dir));
+    let saved = match (install, setup_work_dir(profile.game_id())) {
+        (Some(game), Some(work_dir)) => {
+            SetupState::load(&work_dir.join(SETUP_STATE_FILE_NAME), &game.game_dir)
+        }
+        _ => SetupState::empty(Path::new("")),
+    };
+    saved.leaves_work(&steps)
 }

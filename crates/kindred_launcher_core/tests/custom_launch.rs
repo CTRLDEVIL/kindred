@@ -1,11 +1,13 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod, WorkingDir};
 use kindred_launcher_core::second_copy::build_command;
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_wire::EnvPrefixes;
 
@@ -19,13 +21,13 @@ struct CustomGame {
     working_dir: WorkingDir,
 }
 
-static IN_GAME_DIR: CustomGame = CustomGame {
+static IN_GAME_DIR: LazyLock<CustomGame> = LazyLock::new(|| CustomGame {
     working_dir: WorkingDir::GameDir,
-};
+});
 
-static IN_FIXED_DIR: CustomGame = CustomGame {
-    working_dir: WorkingDir::Path("/opt/runner"),
-};
+static IN_FIXED_DIR: LazyLock<CustomGame> = LazyLock::new(|| CustomGame {
+    working_dir: WorkingDir::Path("/opt/runner".to_owned()),
+});
 
 impl GameProfile for CustomGame {
     fn game_id(&self) -> &'static str {
@@ -72,14 +74,18 @@ impl GameProfile for CustomGame {
         false
     }
 
-    fn launch_method(&self) -> LaunchMethod {
-        LaunchMethod::Custom(CustomLaunch {
-            program: "umu-run",
-            args: &["{exe}", "play", "--root", "{game_dir}"],
-            env: &[("WINEPREFIX", "{game_dir}/prefix"), ("SOLO_FLAG", "1")],
-            working_dir: self.working_dir,
-            prefix_dir: Some(PREFIX_TEMPLATE),
-        })
+    fn launch_method(&self, _settings: &Settings) -> LaunchMethod {
+        let mut custom = CustomLaunch::new("umu-run");
+        custom.args = ["{exe}", "play", "--root", "{game_dir}"]
+            .map(str::to_owned)
+            .to_vec();
+        custom.env = vec![
+            ("WINEPREFIX".to_owned(), "{game_dir}/prefix".to_owned()),
+            ("SOLO_FLAG".to_owned(), "1".to_owned()),
+        ];
+        custom.working_dir = self.working_dir.clone();
+        custom.prefix_dir = Some(PREFIX_TEMPLATE.to_owned());
+        LaunchMethod::Custom(custom)
     }
 }
 
@@ -97,7 +103,8 @@ fn install_of(profile: &'static CustomGame, name: &str) -> GameInstall<CustomGam
 #[test]
 fn a_custom_launch_builds_the_templated_command_without_steam() {
     let game = install_of(&IN_GAME_DIR, "custom_command");
-    let command = build_command(&game, 7000, "host", None, None, None).unwrap();
+    let command =
+        build_command(&game, &Settings::default(), 7000, "host", None, None, None).unwrap();
     let dir = game.game_dir.to_string_lossy().into_owned();
     assert_eq!(command.program, PathBuf::from("umu-run"));
     assert_eq!(
@@ -132,15 +139,19 @@ fn a_custom_launch_builds_the_templated_command_without_steam() {
 #[test]
 fn a_custom_launch_can_run_in_a_fixed_working_dir() {
     let game = install_of(&IN_FIXED_DIR, "custom_fixed_dir");
-    let command = build_command(&game, 7000, "host", None, None, None).unwrap();
+    let command =
+        build_command(&game, &Settings::default(), 7000, "host", None, None, None).unwrap();
     assert_eq!(command.current_dir, PathBuf::from("/opt/runner"));
 }
 
 #[test]
 fn a_custom_game_has_a_prefix_but_no_steam_compat_folder() {
     let game = install_of(&IN_GAME_DIR, "custom_prefix");
-    assert_eq!(game.proton_compat_dir(), None);
-    assert_eq!(game.prefix_dir(), Some(game.game_dir.join("prefix")));
+    assert_eq!(game.proton_compat_dir(&Settings::default()), None);
+    assert_eq!(
+        game.prefix_dir(&Settings::default()),
+        Some(game.game_dir.join("prefix"))
+    );
 }
 
 #[test]
@@ -152,6 +163,9 @@ fn a_steam_game_keeps_its_compat_folder_as_its_prefix() {
         proton_prefix: None,
     };
     let compat = PathBuf::from("/lib/steamapps/compatdata/515151");
-    assert_eq!(game.proton_compat_dir(), Some(compat.clone()));
-    assert_eq!(game.prefix_dir(), Some(compat));
+    assert_eq!(
+        game.proton_compat_dir(&Settings::default()),
+        Some(compat.clone())
+    );
+    assert_eq!(game.prefix_dir(&Settings::default()), Some(compat));
 }

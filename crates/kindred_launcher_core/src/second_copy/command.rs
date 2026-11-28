@@ -10,7 +10,9 @@ use crate::second_copy::{
     BLOCK_SAVES_ENV_SUFFIX, BOOT_SLOT_ENV_SUFFIX, NEW_GAME_NAME_ENV_SUFFIX,
     NEW_GAME_SLOT_ENV_SUFFIX, PROTON_SCRIPT_NAME,
 };
-use crate::steam::{GameInstall, home_text};
+use crate::settings::Settings;
+use crate::steam::GameInstall;
+use crate::wine_path::home_text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyCommand {
@@ -88,6 +90,7 @@ pub fn proton_script_from_config_info(config_info: &str) -> Option<PathBuf> {
 
 pub fn copy_command<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     copy_envs: Vec<(String, String)>,
     proton: Option<&ProtonSetup>,
 ) -> CopyCommand {
@@ -115,7 +118,7 @@ pub fn copy_command<P: GameProfile + 'static>(
     envs.extend([
         (
             "STEAM_COMPAT_DATA_PATH".to_owned(),
-            game.proton_compat_dir()
+            game.proton_compat_dir(settings)
                 .unwrap_or_default()
                 .display()
                 .to_string(),
@@ -171,30 +174,31 @@ pub fn copy_command<P: GameProfile + 'static>(
 pub fn custom_command<P: GameProfile + 'static>(
     game: &GameInstall<P>,
     custom: &CustomLaunch,
+    settings: &Settings,
     copy_envs: Vec<(String, String)>,
 ) -> CopyCommand {
     let exe = game.exe_path().to_string_lossy().into_owned();
     let game_dir = game.game_dir.to_string_lossy().into_owned();
     let home = home_text();
     let expand = |template: &str| expand_placeholders(template, &exe, &game_dir, &home);
+    let program = expand(&custom.program);
+    let args: Vec<String> = custom.args.iter().map(|arg| expand(arg)).collect();
+    let wrapped = game.wrapper_context(custom, settings).wrap(program, args);
     let mut envs = copy_envs;
+    envs.extend(wrapped.envs);
     envs.extend(
         custom
             .env
             .iter()
-            .map(|(name, value)| ((*name).to_owned(), expand(value))),
+            .map(|(name, value)| (name.clone(), expand(value))),
     );
-    let current_dir = match custom.working_dir {
+    let current_dir = match &custom.working_dir {
         WorkingDir::GameDir => game.game_dir.clone(),
         WorkingDir::Path(template) => PathBuf::from(expand(template)),
     };
     CopyCommand {
-        program: PathBuf::from(expand(custom.program)),
-        args: custom
-            .args
-            .iter()
-            .map(|arg| OsString::from(expand(arg)))
-            .collect(),
+        program: PathBuf::from(wrapped.program),
+        args: wrapped.args.into_iter().map(OsString::from).collect(),
         envs,
         current_dir,
     }

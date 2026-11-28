@@ -13,7 +13,8 @@ use kindred_launcher_core::AppIdentity;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
 use kindred_launcher_core::install::ModStatus;
-use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod, WorkingDir};
+use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod};
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField};
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::BuildInputs;
@@ -133,21 +134,22 @@ impl GameProfile for SoloGame {
         !self.custom
     }
 
-    fn launch_method(&self) -> LaunchMethod {
+    fn launch_method(&self, _settings: &Settings) -> LaunchMethod {
         if !self.custom {
             return LaunchMethod::SteamProton;
         }
-        LaunchMethod::Custom(CustomLaunch {
-            program: "umu-run",
-            args: &["{exe}", "--solo"],
-            env: &[
-                ("WINEPREFIX", CUSTOM_SOLO_PREFIX_TEMPLATE),
-                ("PROTONPATH", "GE-Proton"),
-                ("SOLO_FLAG", "1"),
-            ],
-            working_dir: WorkingDir::GameDir,
-            prefix_dir: Some(CUSTOM_SOLO_PREFIX_TEMPLATE),
-        })
+        let mut custom = CustomLaunch::new("umu-run");
+        custom.args = vec!["{exe}".to_owned(), "--solo".to_owned()];
+        custom.env = vec![
+            (
+                "WINEPREFIX".to_owned(),
+                CUSTOM_SOLO_PREFIX_TEMPLATE.to_owned(),
+            ),
+            ("PROTONPATH".to_owned(), "GE-Proton".to_owned()),
+            ("SOLO_FLAG".to_owned(), "1".to_owned()),
+        ];
+        custom.prefix_dir = Some(CUSTOM_SOLO_PREFIX_TEMPLATE.to_owned());
+        LaunchMethod::Custom(custom)
     }
 
     fn install_folder_name(&self) -> &'static str {
@@ -319,6 +321,7 @@ pub fn solo_launcher() -> Launcher<SoloSession> {
         installed_build: None,
         ready_build: None,
         exe_supported: false,
+        needs_setup: false,
     }];
     launcher
 }
@@ -339,6 +342,7 @@ pub fn custom_solo_launcher() -> Launcher<SoloSession> {
         installed_build: None,
         ready_build: None,
         exe_supported: false,
+        needs_setup: false,
     }];
     launcher
 }

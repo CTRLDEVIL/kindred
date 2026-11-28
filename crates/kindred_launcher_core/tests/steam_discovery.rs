@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::{
     candidate_steam_roots, find_game, install_from_game_dir, parse_reg_query_value,
 };
@@ -141,13 +142,13 @@ fn two_games_in_one_library_are_each_found_with_their_own_compat_folder() {
     let second = find_game(&OTHER_GAME, &[steam_root]).unwrap();
     assert!(
         first
-            .proton_compat_dir()
+            .proton_compat_dir(&Settings::default())
             .unwrap()
             .ends_with("compatdata/424242")
     );
     assert!(
         second
-            .proton_compat_dir()
+            .proton_compat_dir(&Settings::default())
             .unwrap()
             .ends_with("compatdata/515151")
     );

@@ -1,15 +1,16 @@
 use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::profile::LaunchMethod;
 use kindred_launcher_core::setup::{SetupContext, SetupState, SetupStep};
 
-use crate::launcher::{Launcher, Session};
-use crate::saved::data_dir;
-use crate::setup::identity;
+use kindred_launcher_core::wine_path::home_text;
 
-const SETUP_FOLDER_NAME: &str = "setup";
+use crate::launcher::{Launcher, Session};
+use crate::saved::setup_work_dir;
+use crate::setup::identity;
 
 impl<S: Session> Launcher<S> {
     pub fn setup_work_dir(&self) -> Option<std::path::PathBuf> {
-        data_dir().map(|dir| dir.join(SETUP_FOLDER_NAME).join(self.profile.game_id()))
+        setup_work_dir(self.profile.game_id())
     }
 
     pub fn setup_context(&self) -> Option<SetupContext> {
@@ -25,9 +26,10 @@ impl<S: Session> Launcher<S> {
             .first()
             .map(|name| game.game_dir.join(name).display().to_string())
             .unwrap_or_default();
-        context.home = dirs::home_dir()
-            .map(|home| home.display().to_string())
-            .unwrap_or_default();
+        context.home = home_text();
+        if let LaunchMethod::Custom(custom) = self.profile.launch_method(&self.settings) {
+            context.wrapper = Some(game.wrapper_context(&custom, &self.settings));
+        }
         Some(context)
     }
 
@@ -39,7 +41,8 @@ impl<S: Session> Launcher<S> {
             ),
             _ => SetupState::empty(std::path::Path::new("")),
         };
-        self.game_setup.replace(self.profile.setup(), &saved);
+        self.game_setup
+            .replace(self.profile.setup(&self.settings), &saved);
     }
 
     pub fn setup_needs_folder(&self) -> bool {

@@ -22,7 +22,10 @@ pub use release::{ReleaseOutcome, install_release, release_is_installed};
 pub use release_source::{DirReleaseSource, HttpReleaseSource, ReleaseSource};
 pub use runner::{SetupRunner, run_steps};
 pub use state::SetupState;
-pub use step::{CommandSpec, ExpectedFile, PrerequisitesSpec, ReleaseSpec, SetupStep, VerifySpec};
+pub use step::{
+    CommandSpec, CommandWrapper, ExpectedFile, PrerequisitesSpec, ReleaseSpec, SetupStep,
+    VerifySpec,
+};
 pub use step_run::{run_step, step_is_still_done};
 pub use verify::{VerifyReport, verify_game_files};
 

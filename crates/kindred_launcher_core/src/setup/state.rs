@@ -45,6 +45,10 @@ impl SetupState {
             .any(|done| done.id == step.id() && done.fingerprint == fingerprint)
     }
 
+    pub fn leaves_work(&self, steps: &[SetupStep]) -> bool {
+        steps.iter().any(|step| !self.is_recorded(step))
+    }
+
     pub fn done_ids(&self) -> Vec<String> {
         self.done.iter().map(|done| done.id.clone()).collect()
     }

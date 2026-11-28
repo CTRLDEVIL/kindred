@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField, SettingValue, Settings};
+use kindred_launcher_core::wine_path::home_text;
 use kindred_launcher_core::{GameProfile, LauncherScale};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,9 +82,7 @@ impl<G> SavedConfig<G> {
         profile: &P,
         game_dir: Option<&Path>,
     ) -> Settings {
-        let home = dirs::home_dir()
-            .map(|home| home.display().to_string())
-            .unwrap_or_default();
+        let home = home_text();
         Settings::resolve(
             &profile.settings(),
             &self.stored_settings(profile),

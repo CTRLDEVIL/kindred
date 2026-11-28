@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::second_copy::build_command;
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::one_game::{CUSTOM_SOLO_GAME, SOLO_GAME, SoloGame};
@@ -27,14 +28,26 @@ fn the_custom_game_uses_neither_steam_nor_a_steam_prefix() {
     assert!(!CUSTOM_SOLO_GAME.uses_steam());
     assert!(SOLO_GAME.uses_steam());
     let game = custom_install();
-    assert_eq!(game.proton_compat_dir(), None);
-    assert_eq!(game.prefix_dir(), Some(game.game_dir.join("prefix")));
+    assert_eq!(game.proton_compat_dir(&Settings::default()), None);
+    assert_eq!(
+        game.prefix_dir(&Settings::default()),
+        Some(game.game_dir.join("prefix"))
+    );
 }
 
 #[test]
 fn the_custom_game_builds_its_own_command_with_its_env() {
     let game = custom_install();
-    let command = build_command(&game, LINK_PORT, "host", None, None, None).unwrap();
+    let command = build_command(
+        &game,
+        &Settings::default(),
+        LINK_PORT,
+        "host",
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     let dir = game.game_dir.to_string_lossy().into_owned();
     assert_eq!(command.program, PathBuf::from("umu-run"));
     assert_eq!(

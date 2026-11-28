@@ -15,6 +15,7 @@ pub mod settings;
 pub mod setup;
 pub mod steam;
 pub mod update;
+pub mod wine_path;
 
 pub use app_identity::AppIdentity;
 pub use profile::GameProfile;
