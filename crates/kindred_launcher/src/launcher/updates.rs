@@ -152,7 +152,7 @@ impl<S: Session> Launcher<S> {
             return;
         };
         self.log.push(format!(
-            "downloading the game files for {}...",
+            "downloading the game files for {} from {url}...",
             missing
                 .iter()
                 .map(|target| target.display_name.as_str())
@@ -163,7 +163,12 @@ impl<S: Session> Launcher<S> {
         self.updater.bootstrap_task = Some(Task::spawn(
             move || {
                 let release = fetch_release(&url, &public_key_hex, std::env::consts::OS)?;
-                install_game_payload(&release, &missing)
+                let mut lines = vec![format!(
+                    "the build server offers {}",
+                    short_commit(&release.manifest.commit)
+                )];
+                lines.extend(install_game_payload(&release, &missing)?);
+                Ok(lines)
             },
             ctx.clone(),
         ));
@@ -180,6 +185,7 @@ impl<S: Session> Launcher<S> {
             return;
         }
         self.updater.state = UpdateState::Checking;
+        self.log.push(format!("checking for updates at {url}"));
         let public_key_hex = build_config().public_key_hex.clone();
         self.updater.check_task = Some(Task::spawn(
             move || check_for_update(&url, &public_key_hex, &own_build(), std::env::consts::OS),
@@ -300,10 +306,12 @@ impl<S: Session> Launcher<S> {
                 }
             }
             Ok(None) => {
+                self.log.push(format!(
+                    "up to date: the build server has nothing newer than {}",
+                    short_commit(&own_build().commit)
+                ));
                 self.updater.state = UpdateState::UpToDate;
                 if mod_update_requested {
-                    self.log
-                        .push("the build server has nothing newer".to_owned());
                     self.start_install(ctx);
                 }
             }

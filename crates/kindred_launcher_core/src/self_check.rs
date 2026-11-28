@@ -1,6 +1,8 @@
+mod build;
 mod launch;
 mod report;
 
+pub use build::{add_build_lines, add_build_section};
 pub use launch::add_launch_section;
 pub use report::{CheckLine, CheckSection, SelfCheckReport};
 
