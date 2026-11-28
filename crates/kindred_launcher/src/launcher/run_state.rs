@@ -1,6 +1,8 @@
+use std::sync::mpsc;
 use std::time::Instant;
 
-use kindred_launcher_core::install::game_running;
+use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::install::exe_names_running;
 use kindred_launcher_core::run_state::{TrackedRun, game_run_state};
 use kindred_launcher_core::second_copy::{CopyCommand, SecondCopy, start_second_copy_logged};
 
@@ -36,8 +38,38 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn poll_game(&mut self) {
-        self.any_game_running = game_running(self.profile);
-        self.game_seen_since = match (self.any_game_running, self.game_seen_since) {
+        if self.game_poll.is_some() {
+            return;
+        }
+        let exe_names: Vec<String> = self
+            .profile
+            .exe_names()
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect();
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let names: Vec<&str> = exe_names.iter().map(String::as_str).collect();
+            let _ = sender.send(exe_names_running(&names));
+        });
+        self.game_poll = Some(receiver);
+    }
+
+    pub fn take_game_poll(&mut self) {
+        let Some(receiver) = self.game_poll.as_ref() else {
+            return;
+        };
+        let running = match receiver.try_recv() {
+            Ok(running) => running,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.game_poll = None;
+                return;
+            }
+        };
+        self.game_poll = None;
+        self.any_game_running = running;
+        self.game_seen_since = match (running, self.game_seen_since) {
             (true, Some(since)) => Some(since),
             (true, None) => Some(Instant::now()),
             (false, _) => None,
@@ -45,6 +77,7 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn poll_game_when_due(&mut self, now_seconds: f64) {
+        self.take_game_poll();
         if now_seconds - self.game_polled_at >= GAME_POLL_SECONDS {
             self.game_polled_at = now_seconds;
             self.poll_game();

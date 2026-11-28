@@ -8,14 +8,22 @@ use crate::steam::hide_console_window;
 const LINUX_OPENER: &str = "xdg-open";
 
 pub fn game_running(profile: &dyn GameProfile) -> bool {
-    !game_pids(profile).is_empty()
+    exe_names_running(profile.exe_names())
+}
+
+pub fn exe_names_running(exe_names: &[&str]) -> bool {
+    !pids_running_exe_names(exe_names).is_empty()
 }
 
 pub fn game_pids(profile: &dyn GameProfile) -> Vec<u32> {
+    pids_running_exe_names(profile.exe_names())
+}
+
+fn pids_running_exe_names(exe_names: &[&str]) -> Vec<u32> {
     if cfg!(windows) {
-        return windows_task_pids(profile.exe_names());
+        return windows_task_pids(exe_names);
     }
-    linux_game_pids(Path::new("/proc"), profile.exe_names())
+    linux_game_pids(Path::new("/proc"), exe_names)
 }
 
 pub fn end_process_group(leader_pid: u32) {
