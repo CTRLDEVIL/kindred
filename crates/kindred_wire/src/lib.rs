@@ -24,7 +24,7 @@ pub use invite_prefixes::InvitePrefixes;
 pub use link::{Hello, LinkPayload, Member, MemberPing, Ping, Pong, Reject, RejectReason, Welcome};
 pub use lobby::{
     LOBBY_MODE_CONTINUE, LOBBY_MODE_NEW_GAME, LobbyCharacter, LobbyMessage, LobbyPayload,
-    LobbyReady, LobbyStart, MAX_LOBBY_SLOT,
+    LobbyReady, LobbySave, LobbyStart, MAX_LOBBY_SLOT,
 };
 pub use session_rules::{MAX_SESSION_SLOTS, SessionRules};
 

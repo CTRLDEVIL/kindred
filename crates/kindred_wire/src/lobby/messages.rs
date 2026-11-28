@@ -23,11 +23,17 @@ pub struct LobbyCharacter {
     pub index: u8,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LobbySave {
+    pub save: Option<u32>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LobbyPayload {
     Ready(LobbyReady),
     Start(LobbyStart),
     Character(LobbyCharacter),
+    Save(LobbySave),
     GameReadiness(GameReadiness),
 }
 
