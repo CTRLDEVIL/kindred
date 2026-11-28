@@ -20,14 +20,14 @@ const WM_MOUSELAST: u32 = 0x0209;
 pub(super) struct MenuOverlay<G> {
     visible: bool,
     cursor_mode: AtomicBool,
-    gate: Result<VerifiedBuild, GateError>,
+    gate: Option<Result<VerifiedBuild, GateError>>,
     game: G,
     state: MenuState,
     hud_guard: HudGuard,
 }
 
 impl<G: OverlayGame> MenuOverlay<G> {
-    pub(super) fn new(game: G, gate: Result<VerifiedBuild, GateError>) -> Self {
+    pub(super) fn new(game: G, gate: Option<Result<VerifiedBuild, GateError>>) -> Self {
         Self {
             visible: false,
             cursor_mode: AtomicBool::new(false),
@@ -69,7 +69,7 @@ impl<G: OverlayGame> ImguiRenderLoop for MenuOverlay<G> {
                 ui,
                 &mut self.game,
                 |game, ui| game.draw_settings(ui),
-                self.gate.as_ref().err(),
+                self.gate.as_ref().and_then(|gate| gate.as_ref().err()),
                 &mut self.state,
             );
             draw_extra_panels(ui, &mut self.game, &mut self.state);

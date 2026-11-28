@@ -5,7 +5,7 @@ mod render_loop;
 pub mod style;
 pub mod swapchain_window;
 
-pub use install::{OverlayConfig, install_when_renderer_ready};
+pub use install::{OverlayConfig, install_hosted, install_when_renderer_ready};
 pub use overlay_game::OverlayGame;
 
 const RENDERER_POLL_INTERVAL_MS: u32 = 100;

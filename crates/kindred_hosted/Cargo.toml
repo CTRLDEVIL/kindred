@@ -1,0 +1,17 @@
+[package]
+name = "kindred_hosted"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+kindred_hook = { workspace = true }
+kindred_ui_style = { workspace = true }
+hudhook = { workspace = true }
+
+[lints]
+workspace = true

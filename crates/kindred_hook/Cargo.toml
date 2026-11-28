@@ -23,7 +23,7 @@ imgui = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
-hudhook = { workspace = true }
+hudhook = { workspace = true, features = ["dx12"] }
 minhook = { workspace = true }
 windows-sys = { workspace = true }
 
