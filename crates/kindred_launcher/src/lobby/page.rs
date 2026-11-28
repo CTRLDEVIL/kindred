@@ -1,4 +1,4 @@
-use eframe::egui::{Color32, RichText, Ui, vec2};
+use eframe::egui::{Color32, RichText, ScrollArea, Ui, vec2};
 
 use crate::launcher::Launcher;
 use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, press_ready, press_start};
@@ -14,6 +14,7 @@ const SECTION_TOP_GAP_PX: f32 = 20.0;
 const BUTTONS_TOP_GAP_PX: f32 = 24.0;
 const ROW_GAP_PX: f32 = 4.0;
 const TICKET_LINE_WIDTH_PX: f32 = 640.0;
+const SAVE_LIST_SALT: &str = "lobby-save-list";
 const READY_LABEL: &str = "Ready";
 const START_LABEL: &str = "Start";
 const LEAVE_LABEL: &str = "Leave";
@@ -40,14 +41,14 @@ pub fn draw_lobby_page<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         draw_leave_only::<S>(ui, launcher);
         return;
     }
-    draw_seats(ui, launcher, view.role);
-    draw_saves(ui, launcher, view.role);
+    ui.add_space(BUTTONS_TOP_GAP_PX);
+    draw_buttons(ui, launcher, view.role);
     if let Some(note) = launcher.lobby.note.clone() {
         ui.add_space(HEADING_GAP_PX);
         ui.label(RichText::new(note).font(body_font()).color(ink_muted()));
     }
-    ui.add_space(BUTTONS_TOP_GAP_PX);
-    draw_buttons(ui, launcher, view.role);
+    draw_seats(ui, launcher, view.role);
+    draw_saves(ui, launcher, view.role);
 }
 
 fn tone_ink(tone: LobbyTone) -> Color32 {
@@ -147,20 +148,25 @@ fn draw_saves<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>, role: CopyR
     }
     let chosen = launcher.lobby.save;
     let mut picked = None;
-    for save in &launcher.lobby.saves {
-        let clicked = menu_row(
-            ui,
-            &save.label,
-            MenuValue::Plain(&save.detail),
-            chosen == Some(save.id),
-            true,
-        )
-        .clicked();
-        if clicked {
-            picked = Some(save.id);
-        }
-        ui.add_space(ROW_GAP_PX);
-    }
+    ScrollArea::vertical()
+        .id_salt(SAVE_LIST_SALT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for save in &launcher.lobby.saves {
+                let clicked = menu_row(
+                    ui,
+                    &save.label,
+                    MenuValue::Plain(&save.detail),
+                    chosen == Some(save.id),
+                    true,
+                )
+                .clicked();
+                if clicked {
+                    picked = Some(save.id);
+                }
+                ui.add_space(ROW_GAP_PX);
+            }
+        });
     if let Some(id) = picked {
         launcher.lobby.choose_save(Some(id));
         S::remember_save(launcher, Some(id));
@@ -168,10 +174,15 @@ fn draw_saves<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>, role: CopyR
 }
 
 fn draw_host_save<S: LobbyGame>(ui: &mut Ui, launcher: &Launcher<S>) {
-    let text = launcher
-        .lobby
-        .save_entry()
-        .map_or_else(|| HOST_SAVE_NOTE.to_owned(), |save| save.label.clone());
+    let text = launcher.lobby.save.map_or_else(
+        || HOST_SAVE_NOTE.to_owned(),
+        |id| {
+            launcher
+                .lobby
+                .save_entry()
+                .map_or_else(|| S::save_name(id), |save| save.label.clone())
+        },
+    );
     ui.label(RichText::new(text).font(body_font()).color(ink()));
 }
 

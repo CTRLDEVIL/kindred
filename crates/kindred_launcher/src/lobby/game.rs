@@ -36,6 +36,10 @@ pub trait LobbyGame: Session {
 
     fn scan_saves(launcher: &Launcher<Self>) -> Vec<SaveEntry>;
 
+    fn save_name(id: u32) -> String {
+        format!("Save {id}")
+    }
+
     fn remembered_save(launcher: &Launcher<Self>) -> Option<u32>;
 
     fn remember_save(_launcher: &mut Launcher<Self>, _save: Option<u32>) {}

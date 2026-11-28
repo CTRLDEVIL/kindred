@@ -34,8 +34,10 @@ pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
         _ => {}
     }
     let inbox = S::take_lobby_inbox(launcher);
-    for payload in inbox {
-        receive(launcher, &view, payload);
+    if present {
+        for payload in inbox {
+            receive(launcher, &view, payload);
+        }
     }
     settle_defaults(launcher, view.role);
     send_changes(launcher, view.role);
