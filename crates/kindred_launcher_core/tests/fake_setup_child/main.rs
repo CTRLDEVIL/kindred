@@ -48,6 +48,14 @@ fn main() {
             emit(r#"{"event":"progress","stage":"warm","done":1,"total":10,"unit":"items"}"#);
             std::thread::sleep(Duration::from_secs(STUBBORN_SLEEP_SECONDS));
         }
+        "hold" => {
+            let pid_file = arguments.get(1).expect("pid file argument");
+            std::fs::write(pid_file, std::process::id().to_string()).expect("pid file writes");
+            emit(r#"{"event":"stage","id":"fetch","title":"Fetching"}"#);
+            emit(r#"{"event":"progress","stage":"fetch","done":1024,"total":4096,"unit":"bytes"}"#);
+            emit(r#"{"event":"log","level":"info","message":"hello from the child"}"#);
+            std::thread::sleep(Duration::from_secs(STUBBORN_SLEEP_SECONDS));
+        }
         "needs-marker" => {
             let marker = arguments.get(1).expect("marker path argument");
             if std::path::Path::new(marker).exists() {

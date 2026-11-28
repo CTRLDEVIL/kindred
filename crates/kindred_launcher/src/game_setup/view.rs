@@ -1,9 +1,11 @@
-use eframe::egui::{Align, Label, Layout, RichText, Ui, vec2};
+use eframe::egui::{Align, Label, Layout, RichText, Sense, Ui, vec2};
 use kindred_launcher_core::GameProfile;
+
+use kindred_launcher_core::setup::LogLevel;
 
 use crate::game_setup::{
     CANCEL_LABEL, RESUME_LABEL, RETRY_LABEL, SET_UP_AND_PLAY_LABEL, SKIP_SETUP_LABEL, SetupPhase,
-    StepRow, StepState, draw_game_search,
+    StepRow, StepState, draw_game_search, paint_state_mark,
 };
 use crate::launcher::{Launcher, Session};
 use crate::palette::{ink, ink_muted, not_ready, ready};
@@ -28,6 +30,12 @@ const METER_CELLS: u32 = 20;
 const METER_PERCENT_MAX: u16 = 100;
 const ERROR_MAX_CHARS: usize = 90;
 const REPAINT_MILLISECONDS: u64 = 100;
+const MARK_COLUMN_PX: f32 = 18.0;
+const MARK_ROW_HEIGHT_PX: f32 = 18.0;
+const DETAIL_GAP_PX: f32 = 2.0;
+const LOG_LINE_MAX_CHARS: usize = 110;
+const STEP_WORD: &str = "Step";
+const OF_WORD: &str = "of";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PageAction {
@@ -38,7 +46,11 @@ enum PageAction {
 }
 
 pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
-    section_heading(ui, SECTION_TITLE, None);
+    let position = launcher
+        .game_setup
+        .step_position()
+        .map(|(index, count)| format!("{STEP_WORD} {index} {OF_WORD} {count}"));
+    section_heading(ui, SECTION_TITLE, position.as_deref());
     ui.add_space(HEADING_GAP_PX);
     let mut action = PageAction::None;
     let rows: Vec<StepRow> = launcher.game_setup.rows().to_vec();
@@ -60,6 +72,10 @@ pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             METER_CELLS,
             ControlLook::ReadOnly,
         );
+        draw_detail(ui, launcher);
+        ui.add_space(BLOCK_GAP_PX);
+    } else if launcher.game_setup.phase() == SetupPhase::Failed {
+        draw_log(ui, launcher);
         ui.add_space(BLOCK_GAP_PX);
     }
     if launcher.setup_needs_folder() {
@@ -98,6 +114,9 @@ fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
     };
     ui.horizontal(|ui| {
         ui.add_space(TEXT_LEFT_PX);
+        let (mark, _) =
+            ui.allocate_exact_size(vec2(MARK_COLUMN_PX, MARK_ROW_HEIGHT_PX), Sense::hover());
+        paint_state_mark(ui.painter(), mark.center(), &row.state);
         ui.label(RichText::new(&row.title).font(body_font()).color(ink()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add(Label::new(
@@ -119,6 +138,40 @@ fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
         retry = text_control(ui, RETRY_LABEL, true).clicked();
     });
     retry
+}
+
+fn draw_detail<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
+    if let Some(detail) = launcher.game_setup.progress_detail() {
+        ui.add_space(DETAIL_GAP_PX);
+        ui.horizontal(|ui| {
+            ui.add_space(TEXT_LEFT_PX);
+            ui.label(RichText::new(detail).font(small_font()).color(ink()));
+        });
+    }
+    draw_log(ui, launcher);
+}
+
+fn draw_log<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
+    let log = launcher.game_setup.recent_log();
+    if log.is_empty() {
+        return;
+    }
+    ui.add_space(ROW_GAP_PX);
+    for line in log.lines() {
+        let line_ink = match line.level {
+            LogLevel::Info => ink_muted(),
+            LogLevel::Warn => ink(),
+            LogLevel::Error => not_ready(),
+        };
+        ui.horizontal(|ui| {
+            ui.add_space(TEXT_LEFT_PX);
+            ui.add(Label::new(
+                RichText::new(truncated(&line.text, LOG_LINE_MAX_CHARS))
+                    .font(small_font())
+                    .color(line_ink),
+            ));
+        });
+    }
 }
 
 fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
@@ -178,10 +231,13 @@ fn draw_command<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) -> PageAction {
 }
 
 fn one_short_line(message: &str) -> String {
-    let first = message.lines().next().unwrap_or_default();
-    if first.chars().count() <= ERROR_MAX_CHARS {
-        return first.to_owned();
+    truncated(message.lines().next().unwrap_or_default(), ERROR_MAX_CHARS)
+}
+
+fn truncated(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_owned();
     }
-    let kept: String = first.chars().take(ERROR_MAX_CHARS).collect();
+    let kept: String = text.chars().take(max_chars).collect();
     format!("{kept}…")
 }

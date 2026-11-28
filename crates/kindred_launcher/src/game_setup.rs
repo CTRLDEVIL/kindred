@@ -1,12 +1,20 @@
 mod flow;
+mod marks;
 mod phase;
+mod progress_text;
+mod rate;
+mod recent_log;
 mod row;
 mod search_view;
 mod view;
 mod words;
 
 pub use flow::SetupFlow;
+pub use marks::paint_state_mark;
 pub use phase::SetupPhase;
+pub use progress_text::{format_amount, format_bytes, format_eta, format_rate, join_parts};
+pub use rate::RateTracker;
+pub use recent_log::{LogLine, RecentLog};
 pub use row::{StepRow, StepState};
 pub use search_view::draw_game_search;
 pub use view::draw_setup_page;

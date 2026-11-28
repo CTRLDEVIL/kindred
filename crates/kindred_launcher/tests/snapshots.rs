@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, pos2, vec2};
 use egui_kittest::Harness;
@@ -24,13 +25,13 @@ mod one_game;
 use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
 use kindred_launcher_core::settings::SettingValue;
 use kindred_launcher_core::setup::{
-    CommandSpec, CommandWrapper, SetupEvent, SetupState, SetupStep, VerifySpec,
+    CommandSpec, CommandWrapper, LogLevel, SetupEvent, SetupState, SetupStep, VerifySpec,
 };
 use one_game::{FIELDED_SOLO_GAME, SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
 const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
-const STEP_SIZE_PX: (u32, u32) = (560, 420);
+const STEP_SIZE_PX: (u32, u32) = (560, 580);
 const FAKE_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const TEST_BANNER_SIZE_PX: (usize, usize) = (1600, 500);
 const DARK_BANNER: BannerLook = BannerLook {
@@ -297,13 +298,30 @@ fn the_setup_page_renders_mid_run() {
         id: "warm".to_owned(),
         title: "Warm up".to_owned(),
     });
-    launcher.game_setup.apply(SetupEvent::Progress {
-        step_id: "warm".to_owned(),
-        stage: None,
-        done: 3,
-        total: Some(10),
-        unit: "items".to_owned(),
-    });
+    let start = Instant::now();
+    for (seconds, done) in [(0, 8_000_000), (2, 20_000_000)] {
+        launcher.game_setup.apply_at(
+            SetupEvent::Progress {
+                step_id: "warm".to_owned(),
+                stage: None,
+                done,
+                total: Some(80_000_000),
+                unit: "bytes".to_owned(),
+            },
+            start + Duration::from_secs(seconds),
+        );
+    }
+    for (level, message) in [
+        (LogLevel::Info, "compiling shaders for the first scene"),
+        (LogLevel::Info, "cache directory ready"),
+        (LogLevel::Warn, "one shader took longer than expected"),
+    ] {
+        launcher.game_setup.apply(SetupEvent::Log {
+            step_id: "warm".to_owned(),
+            level,
+            message: message.to_owned(),
+        });
+    }
     let mut harness = Harness::builder()
         .with_size(vec2(STEP_SIZE_PX.0 as f32, STEP_SIZE_PX.1 as f32))
         .with_accessibility_check(false)

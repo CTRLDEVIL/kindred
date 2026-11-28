@@ -1,11 +1,24 @@
+use std::time::Instant;
+
 use kindred_launcher_core::setup::{
     SetupContext, SetupEvent, SetupOutcome, SetupRunner, SetupState, SetupStep,
 };
 
-use crate::game_setup::{SetupPhase, StepRow, StepState, step_word};
+use crate::game_setup::{
+    RateTracker, RecentLog, SetupPhase, StepRow, StepState, format_amount, format_eta, format_rate,
+    join_parts, step_word,
+};
 
 const WORKER_STOPPED_MESSAGE: &str = "the setup worker stopped unexpectedly";
 const FULL_PERCENT: u64 = 100;
+
+#[derive(Default)]
+struct StepProgress {
+    done: u64,
+    total: Option<u64>,
+    unit: String,
+    rate: RateTracker,
+}
 
 #[derive(Default)]
 pub struct SetupFlow {
@@ -14,7 +27,8 @@ pub struct SetupFlow {
     phase: SetupPhase,
     runner: Option<SetupRunner>,
     stage_text: Option<String>,
-    progress: Option<(u64, Option<u64>)>,
+    progress: Option<StepProgress>,
+    recent_log: RecentLog,
     cancel_requested: bool,
     launch_due: bool,
 }
@@ -104,6 +118,7 @@ impl SetupFlow {
     fn begin(&mut self) {
         self.cancel_requested = false;
         self.clear_progress();
+        self.recent_log.clear();
         for row in &mut self.rows {
             if row.state != StepState::Done {
                 row.state = StepState::Waiting;
@@ -146,6 +161,10 @@ impl SetupFlow {
     }
 
     pub fn apply(&mut self, event: SetupEvent) -> Option<String> {
+        self.apply_at(event, Instant::now())
+    }
+
+    pub fn apply_at(&mut self, event: SetupEvent, now: Instant) -> Option<String> {
         match event {
             SetupEvent::StepStarted { index, .. } => {
                 self.set_state(index, StepState::Running);
@@ -159,16 +178,28 @@ impl SetupFlow {
                 None
             }
             SetupEvent::Stage { title, .. } => {
+                self.progress = None;
                 self.stage_text = Some(title);
                 None
             }
-            SetupEvent::Progress { done, total, .. } => {
-                self.progress = Some((done, total));
+            SetupEvent::Progress {
+                done, total, unit, ..
+            } => {
+                let progress = self.progress.get_or_insert_with(StepProgress::default);
+                progress.rate.record(now, done);
+                progress.done = done;
+                progress.total = total;
+                progress.unit = unit;
                 None
             }
             SetupEvent::Log {
-                step_id, message, ..
-            } => Some(format!("{step_id}: {message}")),
+                step_id,
+                level,
+                message,
+            } => {
+                self.recent_log.push(level, &message);
+                Some(format!("{step_id}: {message}"))
+            }
             SetupEvent::Finished(outcome) => self.finish(outcome),
         }
     }
@@ -185,14 +216,42 @@ impl SetupFlow {
             .count() as u64;
         let current = self
             .progress
-            .and_then(|(done, total)| {
-                total
+            .as_ref()
+            .and_then(|progress| {
+                progress
+                    .total
                     .filter(|total| *total > 0)
-                    .map(|total| done.min(total) * FULL_PERCENT / total)
+                    .map(|total| progress.done.min(total) * FULL_PERCENT / total)
             })
             .unwrap_or(0);
         let overall = (done * FULL_PERCENT + current) / count;
         overall.min(FULL_PERCENT) as u16
+    }
+
+    pub fn step_position(&self) -> Option<(usize, usize)> {
+        let index = self
+            .rows
+            .iter()
+            .position(|row| row.state == StepState::Running)?;
+        Some((index + 1, self.rows.len()))
+    }
+
+    pub fn recent_log(&self) -> &RecentLog {
+        &self.recent_log
+    }
+
+    pub fn progress_detail(&self) -> Option<String> {
+        let progress = self.progress.as_ref()?;
+        let mut parts = vec![format_amount(progress.done, progress.total, &progress.unit)];
+        if let Some(rate) = progress.rate.per_second() {
+            parts.push(format_rate(rate, &progress.unit));
+        }
+        if let Some(total) = progress.total
+            && let Some(eta) = progress.rate.eta(progress.done, total)
+        {
+            parts.push(format_eta(eta));
+        }
+        Some(join_parts(&parts))
     }
 
     pub fn stage_label(&self) -> String {
