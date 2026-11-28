@@ -5,12 +5,12 @@ use crate::proton::find_proton_files_dir;
 use kindred_hook::net::{LINK_ENV_SUFFIX, NAME_ENV_SUFFIX};
 use kindred_wire::EnvPrefixes;
 
-use crate::profile::GameProfile;
+use crate::profile::{CustomLaunch, GameProfile, WorkingDir, expand_placeholders};
 use crate::second_copy::{
     BLOCK_SAVES_ENV_SUFFIX, BOOT_SLOT_ENV_SUFFIX, NEW_GAME_NAME_ENV_SUFFIX,
     NEW_GAME_SLOT_ENV_SUFFIX, PROTON_SCRIPT_NAME,
 };
-use crate::steam::GameInstall;
+use crate::steam::{GameInstall, home_text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyCommand {
@@ -115,7 +115,10 @@ pub fn copy_command<P: GameProfile + 'static>(
     envs.extend([
         (
             "STEAM_COMPAT_DATA_PATH".to_owned(),
-            game.proton_compat_dir().display().to_string(),
+            game.proton_compat_dir()
+                .unwrap_or_default()
+                .display()
+                .to_string(),
         ),
         (
             "STEAM_COMPAT_CLIENT_INSTALL_PATH".to_owned(),
@@ -162,6 +165,38 @@ pub fn copy_command<P: GameProfile + 'static>(
             envs,
             current_dir: game.game_dir.clone(),
         },
+    }
+}
+
+pub fn custom_command<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
+    custom: &CustomLaunch,
+    copy_envs: Vec<(String, String)>,
+) -> CopyCommand {
+    let exe = game.exe_path().to_string_lossy().into_owned();
+    let game_dir = game.game_dir.to_string_lossy().into_owned();
+    let home = home_text();
+    let expand = |template: &str| expand_placeholders(template, &exe, &game_dir, &home);
+    let mut envs = copy_envs;
+    envs.extend(
+        custom
+            .env
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), expand(value))),
+    );
+    let current_dir = match custom.working_dir {
+        WorkingDir::GameDir => game.game_dir.clone(),
+        WorkingDir::Path(template) => PathBuf::from(expand(template)),
+    };
+    CopyCommand {
+        program: PathBuf::from(expand(custom.program)),
+        args: custom
+            .args
+            .iter()
+            .map(|arg| OsString::from(expand(arg)))
+            .collect(),
+        envs,
+        current_dir,
     }
 }
 

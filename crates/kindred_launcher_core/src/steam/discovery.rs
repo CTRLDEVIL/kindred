@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use crate::profile::GameProfile;
+use crate::profile::{GameProfile, LaunchMethod, expand_placeholders};
 use kindred_hook::build_gate::PE_HEADER_READ_LEN;
 
 use crate::steam::library::{library_paths, manifest_install_dir};
@@ -69,10 +69,28 @@ impl<P: GameProfile + 'static> GameInstall<P> {
         read.is_ok() && self.profile.supports_exe_header(&header)
     }
 
-    pub fn proton_compat_dir(&self) -> PathBuf {
-        self.steamapps_dir
-            .join("compatdata")
-            .join(self.profile.steam_app_id())
+    pub fn proton_compat_dir(&self) -> Option<PathBuf> {
+        let steam_launched =
+            self.profile.uses_steam() && self.profile.launch_method() == LaunchMethod::SteamProton;
+        steam_launched.then(|| {
+            self.steamapps_dir
+                .join("compatdata")
+                .join(self.profile.steam_app_id())
+        })
+    }
+
+    pub fn prefix_dir(&self) -> Option<PathBuf> {
+        match self.profile.launch_method() {
+            LaunchMethod::SteamProton => self.proton_compat_dir(),
+            LaunchMethod::Custom(custom) => custom.prefix_dir.map(|template| {
+                PathBuf::from(expand_placeholders(
+                    template,
+                    &self.exe_path().to_string_lossy(),
+                    &self.game_dir.to_string_lossy(),
+                    &home_text(),
+                ))
+            }),
+        }
     }
 }
 
@@ -181,4 +199,10 @@ fn push_unique(list: &mut Vec<PathBuf>, path: PathBuf) {
     if !list.contains(&path) {
         list.push(path);
     }
+}
+
+pub fn home_text() -> String {
+    dirs::home_dir()
+        .map(|home| home.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }

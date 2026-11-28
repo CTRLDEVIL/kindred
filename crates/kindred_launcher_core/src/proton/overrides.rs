@@ -185,7 +185,8 @@ fn tools_for<P: GameProfile + 'static>(
     if prefix_is_busy(&prefix) {
         return Err(OverrideError::PrefixBusy);
     }
-    let config_info = std::fs::read_to_string(game.proton_compat_dir().join("config_info"))
+    let compat_dir = game.proton_compat_dir().ok_or(OverrideError::NoProton)?;
+    let config_info = std::fs::read_to_string(compat_dir.join("config_info"))
         .map_err(|_| OverrideError::NoProton)?;
     let files_dir = find_proton_files_dir(&config_info).ok_or(OverrideError::NoProton)?;
     let wine = files_dir.join("bin/wine");

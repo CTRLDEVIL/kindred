@@ -3,7 +3,8 @@ mod launch;
 mod runtime;
 
 pub use command::{
-    CopyCommand, ProtonSetup, copy_command, copy_environment, proton_script_from_config_info,
+    CopyCommand, ProtonSetup, copy_command, copy_environment, custom_command,
+    proton_script_from_config_info,
 };
 pub use launch::{
     CopyExit, CopyOutput, SecondCopy, build_command, start_second_copy, start_second_copy_logged,

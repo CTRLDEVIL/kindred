@@ -139,8 +139,18 @@ fn two_games_in_one_library_are_each_found_with_their_own_compat_folder() {
     write_manifest(&OTHER_GAME, &steam_root);
     let first = find_game(&MADE_UP_GAME, std::slice::from_ref(&steam_root)).unwrap();
     let second = find_game(&OTHER_GAME, &[steam_root]).unwrap();
-    assert!(first.proton_compat_dir().ends_with("compatdata/424242"));
-    assert!(second.proton_compat_dir().ends_with("compatdata/515151"));
+    assert!(
+        first
+            .proton_compat_dir()
+            .unwrap()
+            .ends_with("compatdata/424242")
+    );
+    assert!(
+        second
+            .proton_compat_dir()
+            .unwrap()
+            .ends_with("compatdata/515151")
+    );
 }
 
 #[test]
