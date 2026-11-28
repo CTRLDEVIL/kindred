@@ -5,7 +5,9 @@ mod runtime;
 pub use command::{
     CopyCommand, ProtonSetup, copy_command, copy_environment, proton_script_from_config_info,
 };
-pub use launch::{CopyExit, CopyOutput, SecondCopy, build_command, start_second_copy};
+pub use launch::{
+    CopyExit, CopyOutput, SecondCopy, build_command, start_second_copy, start_second_copy_logged,
+};
 pub use runtime::{required_tool_app_id, runtime_entry_point, steam_client_root};
 
 pub const BLOCK_SAVES_ENV_SUFFIX: &str = "BLOCK_SAVES";

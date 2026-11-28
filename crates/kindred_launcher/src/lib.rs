@@ -10,4 +10,5 @@ pub mod setup;
 pub mod style;
 pub mod tasks;
 pub mod theme;
+pub mod two_copies;
 pub mod window;

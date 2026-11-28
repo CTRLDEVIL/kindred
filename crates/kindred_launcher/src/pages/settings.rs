@@ -6,6 +6,7 @@ use crate::motion::page_section;
 use crate::pages::settings_game::draw_game_section;
 use crate::pages::settings_updates::draw_updates_section;
 use crate::pages::settings_window::draw_window_section;
+use crate::two_copies::{draw_two_copies_section, two_copies_shown};
 
 const SETTINGS_LEFT_SHARE: f32 = 532.0 / 1084.0;
 const SETTINGS_COLUMN_GAP_PX: f32 = 48.0;
@@ -53,6 +54,10 @@ pub fn draw_settings<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms:
                 if S::has_settings_extra(SettingsSlot::RightEnd, launcher) {
                     ui.add_space(SETTINGS_SECTION_GAP_PX);
                     S::draw_settings_extra(SettingsSlot::RightEnd, ui, launcher, forms);
+                }
+                if two_copies_shown(launcher) {
+                    ui.add_space(SETTINGS_SECTION_GAP_PX);
+                    draw_two_copies_section(ui, launcher, forms);
                 }
             });
     });

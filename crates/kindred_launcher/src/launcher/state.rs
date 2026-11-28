@@ -15,6 +15,7 @@ use crate::launcher::{
 use crate::saved::{SavedConfig, config_path, data_dir, logs_dir, process_config_home};
 use crate::setup::{LauncherConfig, identity};
 use crate::tasks::Task;
+use crate::two_copies::TwoCopies;
 use kindred_launcher_core::config::ConfigRole;
 
 const MAX_LOG_LINES: usize = 5000;
@@ -39,6 +40,7 @@ pub struct Launcher<S: Session> {
     pub log_uploader: LogUploader,
     pub log_writer: Option<LogWriter>,
     pub log_written: usize,
+    pub two_copies: TwoCopies,
     pub session: S,
 }
 
@@ -88,6 +90,7 @@ impl<S: Session> Launcher<S> {
             log_uploader: LogUploader::new(launcher_started_at),
             log_writer,
             log_written: 0,
+            two_copies: TwoCopies::default(),
             session,
         }
     }
@@ -123,6 +126,7 @@ impl<S: Session> Launcher<S> {
         self.tick_updates(ctx);
         self.tick_log_upload(ctx);
         S::poll_background(self);
+        self.step_two_copies(now_seconds);
         self.write_new_log_lines();
         if self.log.len() > MAX_LOG_LINES {
             let dropped = self.log.len() - MAX_LOG_LINES;

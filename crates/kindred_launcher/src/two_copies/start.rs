@@ -1,0 +1,150 @@
+use std::path::Path;
+
+use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::second_copy::{CopyCommand, build_command, start_second_copy_logged};
+use kindred_launcher_core::steam::GameInstall;
+
+use crate::launcher::{Launcher, Session};
+use crate::saved::logs_dir;
+use crate::setup::identity;
+use crate::two_copies::guest_plan::GuestPlan;
+use crate::two_copies::spec::{TwoCopiesSpec, TwoCopyPorts};
+
+const DLL_OVERRIDES_ENV: &str = "WINEDLLOVERRIDES";
+const DLL_OVERRIDES_MODE: &str = "n,b";
+const HOST_LAUNCHER_LOG_SUFFIX: &str = "host-copy-output.log";
+const GUEST_LAUNCHER_LOG_SUFFIX: &str = "guest-copy-output.log";
+const LOG_PREFIX: &str = "two copies: ";
+
+impl<S: Session> Launcher<S> {
+    pub fn start_two_copies(&mut self) -> bool {
+        let Some(spec) = S::two_copies_spec() else {
+            return false;
+        };
+        let Some(game) = self.game.clone().filter(|game| game.exe_present()) else {
+            self.note("the game was not found");
+            return false;
+        };
+        if self.any_game_running {
+            self.note("close the running game first");
+            return false;
+        }
+        self.stop_two_copies();
+        let ports = match S::open_two_copy_links(self) {
+            Ok(ports) => ports,
+            Err(error) => {
+                self.note(&error);
+                return false;
+            }
+        };
+        let (host, guest) = match self.copy_commands(&game, &spec, ports) {
+            Ok(commands) => commands,
+            Err(error) => {
+                self.note(&error);
+                return false;
+            }
+        };
+        let log_name = launcher_log_name(HOST_LAUNCHER_LOG_SUFFIX);
+        match start_second_copy_logged(&host, identity(), &log_name) {
+            Ok(copy) => {
+                self.note(&format!("host copy started: {}", copy.command_line));
+                self.two_copies.copies.push(copy);
+            }
+            Err(error) => {
+                self.note(&format!("could not start the host copy: {error}"));
+                return false;
+            }
+        }
+        self.two_copies.guest = Some(GuestPlan {
+            command: guest,
+            log_file_name: launcher_log_name(GUEST_LAUNCHER_LOG_SUFFIX),
+            delay_seconds: spec.guest_start_delay_seconds,
+            host_linked_at: None,
+        });
+        true
+    }
+
+    pub fn step_two_copies(&mut self, now_seconds: f64) {
+        for copy in &self.two_copies.copies {
+            let output = copy.take_output();
+            self.log.extend(output.lines);
+        }
+        let host_linked = S::own_game_state(self).linked;
+        let Some(plan) = self.two_copies.guest.as_mut() else {
+            return;
+        };
+        if !plan.due(host_linked, now_seconds) {
+            return;
+        }
+        let Some(plan) = self.two_copies.guest.take() else {
+            return;
+        };
+        match start_second_copy_logged(&plan.command, identity(), &plan.log_file_name) {
+            Ok(copy) => {
+                self.note(&format!("guest copy started: {}", copy.command_line));
+                self.two_copies.copies.push(copy);
+            }
+            Err(error) => self.note(&format!("could not start the guest copy: {error}")),
+        }
+    }
+
+    pub fn stop_two_copies(&mut self) {
+        self.two_copies.guest = None;
+        for copy in self.two_copies.copies.drain(..) {
+            copy.kill_tree();
+        }
+    }
+
+    fn note(&mut self, text: &str) {
+        self.log.push(format!("{LOG_PREFIX}{text}"));
+    }
+
+    fn copy_commands(
+        &self,
+        game: &GameInstall<S::Game>,
+        spec: &TwoCopiesSpec,
+        ports: TwoCopyPorts,
+    ) -> Result<(CopyCommand, CopyCommand), String> {
+        let host = copy_command_for(game, ports.host, spec.host_name, "host", spec.host_args)?;
+        let guest = copy_command_for(game, ports.guest, spec.guest_name, "guest", spec.guest_args)?;
+        Ok((host, guest))
+    }
+}
+
+fn copy_command_for<G: GameProfile + 'static>(
+    game: &GameInstall<G>,
+    port: u16,
+    name: &str,
+    role_label: &str,
+    extra_args: &[&str],
+) -> Result<CopyCommand, String> {
+    let log_name = format!("{}-{role_label}.log", identity().app_dir_name);
+    let log_path = logs_dir().map(|dir| wine_log_path(&dir.join(log_name)));
+    let mut command = build_command(game, port, name, None, None, log_path.as_deref())
+        .map_err(|error| format!("could not build the {name} command: {error}"))?;
+    let loader = Path::new(game.profile.loader_dll_name())
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned());
+    if let Some(stem) = loader {
+        command.envs.push((
+            DLL_OVERRIDES_ENV.to_owned(),
+            format!("{stem}={DLL_OVERRIDES_MODE}"),
+        ));
+    }
+    command
+        .args
+        .extend(extra_args.iter().map(|arg| (*arg).into()));
+    Ok(command)
+}
+
+fn launcher_log_name(suffix: &str) -> String {
+    format!("{}-{suffix}", identity().app_dir_name)
+}
+
+fn wine_log_path(path: &Path) -> String {
+    if cfg!(unix) {
+        format!("Z:{}", path.display())
+    } else {
+        path.display().to_string()
+    }
+}

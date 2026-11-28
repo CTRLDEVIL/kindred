@@ -79,6 +79,7 @@ impl<S: Session> eframe::App for LauncherApp<S> {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.launcher.stop_two_copies();
         S::on_exit(&mut self.launcher, &mut self.forms);
     }
 }

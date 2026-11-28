@@ -127,10 +127,18 @@ pub fn build_command<P: GameProfile + 'static>(
 }
 
 pub fn start_second_copy(command: &CopyCommand, app: &AppIdentity) -> Result<SecondCopy, String> {
+    start_second_copy_logged(command, app, SECOND_COPY_LOG_NAME)
+}
+
+pub fn start_second_copy_logged(
+    command: &CopyCommand,
+    app: &AppIdentity,
+    log_file_name: &str,
+) -> Result<SecondCopy, String> {
     let shared = Arc::new(Mutex::new(CopyOutput::default()));
     let sink = Arc::new(Sink {
         shared: shared.clone(),
-        file: Mutex::new(open_log_file(app)),
+        file: Mutex::new(open_log_file(app, log_file_name)),
     });
     let command_line = command.shell_line();
     sink.record(format!("command: {command_line}"));
@@ -222,8 +230,8 @@ fn read_lines(stream: impl std::io::Read + Send + 'static, label: &'static str, 
     });
 }
 
-fn open_log_file(app: &AppIdentity) -> Option<File> {
+fn open_log_file(app: &AppIdentity, log_file_name: &str) -> Option<File> {
     let dir: PathBuf = data_dir(app)?.join(LOGS_FOLDER_NAME);
     std::fs::create_dir_all(&dir).ok()?;
-    File::create(Path::new(&dir).join(SECOND_COPY_LOG_NAME)).ok()
+    File::create(Path::new(&dir).join(log_file_name)).ok()
 }

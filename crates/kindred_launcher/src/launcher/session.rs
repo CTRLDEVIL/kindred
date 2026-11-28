@@ -7,6 +7,7 @@ use kindred_launcher_core::GameProfile;
 use crate::home::GameCard;
 use crate::launcher::{Launcher, RestartRequest};
 use crate::saved::GameSettings;
+use crate::two_copies::{TwoCopiesSpec, TwoCopyPorts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSlot {
@@ -80,4 +81,14 @@ pub trait Session: Sized + 'static {
     );
 
     fn draw_overlays(ui: &mut Ui, launcher: &mut Launcher<Self>, forms: &mut Self::Forms);
+
+    fn two_copies_spec() -> Option<TwoCopiesSpec> {
+        None
+    }
+
+    fn open_two_copy_links(_launcher: &mut Launcher<Self>) -> Result<TwoCopyPorts, String> {
+        Err("this game cannot start two copies".to_owned())
+    }
+
+    fn two_copies_started(_launcher: &mut Launcher<Self>, _forms: &mut Self::Forms) {}
 }
