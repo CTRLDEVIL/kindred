@@ -9,6 +9,8 @@ use kindred_launcher_core::logs::logs_dir as logs_dir_of;
 
 use crate::setup::identity;
 
+const SETUP_FOLDER_NAME: &str = "setup";
+
 pub fn config_dir() -> Option<PathBuf> {
     config_dir_of(identity())
 }
@@ -23,6 +25,10 @@ pub fn cache_dir() -> Option<PathBuf> {
 
 pub fn data_dir() -> Option<PathBuf> {
     data_dir_of(identity())
+}
+
+pub fn setup_work_dir(game_id: &str) -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join(SETUP_FOLDER_NAME).join(game_id))
 }
 
 pub fn logs_dir() -> Option<PathBuf> {

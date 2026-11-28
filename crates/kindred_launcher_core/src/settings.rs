@@ -9,3 +9,6 @@ pub use setting_field::{SettingField, SettingKind};
 pub use setting_value::SettingValue;
 
 pub const GAME_DIR_SETTING_ID: &str = "game_dir";
+pub const PROTON_PATH_SETTING_ID: &str = "proton_path";
+pub const PROTON_LOG_SETTING_ID: &str = "proton_log";
+pub const MANGOHUD_SETTING_ID: &str = "mangohud";

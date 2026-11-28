@@ -4,6 +4,7 @@ use eframe::egui::{Context, ViewportCommand};
 
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{ModStatus, game_running};
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::{
     AvailableUpdate, Channel, ReinstallDecision, UpdateError, reinstall_decision, short_commit,
@@ -135,6 +136,13 @@ impl<S: Session> Launcher<S> {
             "updating to {}...",
             short_commit(&update.manifest.commit)
         ));
+        let reinstall_into: Vec<(GameInstall<S::Game>, Settings)> = reinstall_into
+            .into_iter()
+            .map(|game| {
+                let settings = self.config.settings_for(game.profile, Some(&game.game_dir));
+                (game, settings)
+            })
+            .collect();
         self.updater.state = UpdateState::Updating;
         self.updater.updating_to = Some(short_commit(&update.manifest.commit).to_owned());
         self.updater.exe_before_update = Some(exe.clone());
@@ -218,7 +226,7 @@ impl<S: Session> Launcher<S> {
 fn run_update<P: GameProfile + 'static>(
     update: &AvailableUpdate,
     exe: &Path,
-    reinstall_into: Vec<GameInstall<P>>,
+    reinstall_into: Vec<(GameInstall<P>, Settings)>,
     hook_only: bool,
 ) -> ApplyResult {
     let mut lines = if hook_only {
@@ -228,7 +236,7 @@ fn run_update<P: GameProfile + 'static>(
         apply_update(update, exe)?;
         vec!["downloaded and verified the new launcher and hook dll".to_owned()]
     };
-    for game in reinstall_into {
+    for (game, settings) in reinstall_into {
         if game_running(game.profile) {
             lines.push(format!(
                 "{} started during the update, the mod was not reinstalled",
@@ -245,7 +253,7 @@ fn run_update<P: GameProfile + 'static>(
         let dll = exe
             .parent()
             .map(|dir| dir.join(game.profile.hook_dll_name()));
-        let report = run_install(game, dll);
+        let report = run_install(game, &settings, dll);
         lines.extend(report.lines);
     }
     Ok(lines)

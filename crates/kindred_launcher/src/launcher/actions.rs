@@ -4,6 +4,7 @@ use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{
     InstallOutcome, LEDGER_FILE_NAME, Ledger, install_dll, uninstall_dll,
 };
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::platform::{add_override, fetch_dll_from_ci, remove_override};
@@ -33,6 +34,7 @@ pub fn ledger_path() -> Option<PathBuf> {
 
 pub fn run_install<P: GameProfile + 'static>(
     game: GameInstall<P>,
+    settings: &Settings,
     dll_source: Option<PathBuf>,
 ) -> ActionReport {
     let mut report = ActionReport::default();
@@ -86,7 +88,7 @@ pub fn run_install<P: GameProfile + 'static>(
             return report;
         }
     }
-    match add_override(&game) {
+    match add_override(&game, settings) {
         Ok(true) => report.line("added the Proton DLL override"),
         Ok(false) => {}
         Err(error) => report.fail(format!("DLL override failed: {error}")),
@@ -94,7 +96,10 @@ pub fn run_install<P: GameProfile + 'static>(
     report
 }
 
-pub fn run_uninstall<P: GameProfile + 'static>(game: GameInstall<P>) -> ActionReport {
+pub fn run_uninstall<P: GameProfile + 'static>(
+    game: GameInstall<P>,
+    settings: &Settings,
+) -> ActionReport {
     let mut report = ActionReport::default();
     let Some(ledger_file) = ledger_path() else {
         report.fail("no cache folder on this system");
@@ -108,7 +113,7 @@ pub fn run_uninstall<P: GameProfile + 'static>(game: GameInstall<P>) -> ActionRe
             return report;
         }
     }
-    match remove_override(&game) {
+    match remove_override(&game, settings) {
         Ok(true) => report.line("removed the Proton DLL override"),
         Ok(false) => {}
         Err(error) => report.fail(format!("removing the DLL override failed: {error}")),

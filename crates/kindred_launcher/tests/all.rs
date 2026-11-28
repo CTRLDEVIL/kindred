@@ -1,3 +1,4 @@
+mod card_setup;
 mod custom_game;
 mod dev_args;
 mod game_setup;

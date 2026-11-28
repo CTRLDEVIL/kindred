@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use kindred_launcher::game_setup::{SetupFlow, SetupPhase, StepState};
 use kindred_launcher_core::setup::{
-    CommandSpec, ExpectedFile, SETUP_STATE_FILE_NAME, SetupContext, SetupEvent, SetupOutcome,
-    SetupState, SetupStep, VerifySpec,
+    CommandSpec, CommandWrapper, ExpectedFile, SETUP_STATE_FILE_NAME, SetupContext, SetupEvent,
+    SetupOutcome, SetupState, SetupStep, VerifySpec,
 };
 use sha2::{Digest, Sha256};
 
@@ -56,6 +56,7 @@ fn warm_step(args: &[&str]) -> SetupStep {
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
         env: Vec::new(),
         done_marker: None,
+        wrapper: CommandWrapper::None,
     })
 }
 

@@ -1,31 +1,32 @@
 use crate::profile::launch_method::EXE_PLACEHOLDER;
-use crate::profile::{CustomLaunch, LaunchMethod, WorkingDir};
+use crate::profile::{CustomLaunch, LaunchMethod};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformLaunch {
     pub windows: LaunchMethod,
     pub linux: LaunchMethod,
 }
 
 impl PlatformLaunch {
-    pub const fn method_for(&self, windows: bool) -> LaunchMethod {
-        if windows { self.windows } else { self.linux }
+    pub fn method_for(&self, windows: bool) -> LaunchMethod {
+        if windows {
+            self.windows.clone()
+        } else {
+            self.linux.clone()
+        }
     }
 
-    pub const fn current(&self) -> LaunchMethod {
+    pub fn current(&self) -> LaunchMethod {
         self.method_for(cfg!(windows))
     }
 }
 
-pub const fn native_exe(
-    args: &'static [&'static str],
-    env: &'static [(&'static str, &'static str)],
-) -> LaunchMethod {
-    LaunchMethod::Custom(CustomLaunch {
-        program: EXE_PLACEHOLDER,
-        args,
-        env,
-        working_dir: WorkingDir::GameDir,
-        prefix_dir: None,
-    })
+pub fn native_exe(args: &[&str], env: &[(&str, &str)]) -> LaunchMethod {
+    let mut custom = CustomLaunch::new(EXE_PLACEHOLDER);
+    custom.args = args.iter().map(|arg| (*arg).to_owned()).collect();
+    custom.env = env
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect();
+    LaunchMethod::Custom(custom)
 }

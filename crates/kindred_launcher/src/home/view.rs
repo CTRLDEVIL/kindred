@@ -29,6 +29,7 @@ pub struct CardView {
     pub update_from_server: bool,
     pub greyed_out: bool,
     pub play_enabled: bool,
+    pub needs_setup: bool,
     pub offers_install: bool,
     pub mod_action: Option<&'static str>,
 }
@@ -78,7 +79,8 @@ pub fn card_view<G: GameProfile + 'static>(
         update_text,
         update_from_server: server_update.is_some(),
         greyed_out: found.is_none(),
-        play_enabled: found.is_some(),
+        play_enabled: found.is_some() && !card.needs_setup,
+        needs_setup: card.needs_setup,
         offers_install,
         mod_action,
     }

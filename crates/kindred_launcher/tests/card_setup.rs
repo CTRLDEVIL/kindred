@@ -1,0 +1,58 @@
+use std::path::PathBuf;
+
+use kindred_launcher::home::{GameCard, card_view};
+use kindred_launcher::launcher::Screen;
+use kindred_launcher_core::install::ModStatus;
+use kindred_launcher_core::steam::GameInstall;
+
+use crate::one_game::{SOLO_GAME, SoloGame, solo_launcher};
+
+const SCRATCH_DIR: &str = "../../target/test-scratch/kindred_launcher/card_setup";
+
+fn card_with_game(needs_setup: bool) -> GameCard<SoloGame> {
+    let game_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(SCRATCH_DIR);
+    std::fs::create_dir_all(&game_dir).expect("scratch dir is creatable");
+    std::fs::write(game_dir.join("SoloGame.exe"), b"MZ").expect("exe is writable");
+    GameCard {
+        profile: &SOLO_GAME,
+        install: Some(GameInstall {
+            profile: &SOLO_GAME,
+            steamapps_dir: game_dir.clone(),
+            game_dir,
+            proton_prefix: None,
+        }),
+        dll_source: None,
+        mod_status: ModStatus::NotInstalled,
+        installed_build: None,
+        ready_build: None,
+        exe_supported: true,
+        needs_setup,
+    }
+}
+
+#[test]
+fn a_found_game_that_needs_setup_cannot_play_yet() {
+    let view = card_view(&card_with_game(true), None);
+    assert!(view.needs_setup);
+    assert!(!view.play_enabled);
+    assert!(!view.greyed_out);
+}
+
+#[test]
+fn a_found_game_that_is_set_up_can_play() {
+    let view = card_view(&card_with_game(false), None);
+    assert!(!view.needs_setup);
+    assert!(view.play_enabled);
+}
+
+#[test]
+fn play_goes_to_the_setup_page_only_while_setup_is_needed() {
+    let mut launcher = solo_launcher();
+    launcher.cards = vec![card_with_game(true)];
+    assert!(launcher.route_play_to_setup(&SOLO_GAME));
+    assert_eq!(launcher.screen, Screen::Game);
+    let mut ready = solo_launcher();
+    ready.cards = vec![card_with_game(false)];
+    assert!(!ready.route_play_to_setup(&SOLO_GAME));
+    assert_eq!(ready.screen, Screen::Home);
+}

@@ -45,7 +45,7 @@ impl<S: Session> Launcher<S> {
         let Some(game) = &self.game else {
             return;
         };
-        let Some(compat_dir) = game.prefix_dir() else {
+        let Some(compat_dir) = game.prefix_dir(&self.settings) else {
             return;
         };
         let exe_names = game.profile.exe_names();

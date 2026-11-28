@@ -5,6 +5,7 @@ use thiserror::Error;
 
 use crate::profile::GameProfile;
 use crate::proton::{DLL_OVERRIDE_VALUE, find_proton_files_dir, prefix_is_busy};
+use crate::settings::Settings;
 use crate::steam::GameInstall;
 
 #[derive(Debug, Error)]
@@ -89,9 +90,10 @@ pub fn override_is_set(reg_query_output: &str) -> bool {
 
 pub fn add_override<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     user_reg_backup_suffix: &str,
 ) -> Result<bool, OverrideError> {
-    let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
+    let Some(tools) = tools_for(game, settings, user_reg_backup_suffix)? else {
         return Ok(false);
     };
     let stem = game.profile.loader_dll_stem();
@@ -126,9 +128,10 @@ pub fn add_override<P: GameProfile + 'static>(
 
 pub fn remove_override<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     user_reg_backup_suffix: &str,
 ) -> Result<bool, OverrideError> {
-    let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
+    let Some(tools) = tools_for(game, settings, user_reg_backup_suffix)? else {
         return Ok(false);
     };
     tools.backup_user_reg()?;
@@ -150,9 +153,10 @@ pub fn remove_override<P: GameProfile + 'static>(
 /// the keys deleted. Keys with any value or subkey are left as they are.
 pub fn remove_empty_override_keys<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     user_reg_backup_suffix: &str,
 ) -> Result<Vec<String>, OverrideError> {
-    let Some(tools) = tools_for(game, user_reg_backup_suffix)? else {
+    let Some(tools) = tools_for(game, settings, user_reg_backup_suffix)? else {
         return Ok(Vec::new());
     };
     let mut deleted = Vec::new();
@@ -174,6 +178,7 @@ pub fn remove_empty_override_keys<P: GameProfile + 'static>(
 
 fn tools_for<P: GameProfile + 'static>(
     game: &GameInstall<P>,
+    settings: &Settings,
     user_reg_backup_suffix: &str,
 ) -> Result<Option<ProtonTools>, OverrideError> {
     if cfg!(windows) {
@@ -185,7 +190,9 @@ fn tools_for<P: GameProfile + 'static>(
     if prefix_is_busy(&prefix) {
         return Err(OverrideError::PrefixBusy);
     }
-    let compat_dir = game.proton_compat_dir().ok_or(OverrideError::NoProton)?;
+    let compat_dir = game
+        .proton_compat_dir(settings)
+        .ok_or(OverrideError::NoProton)?;
     let config_info = std::fs::read_to_string(compat_dir.join("config_info"))
         .map_err(|_| OverrideError::NoProton)?;
     let files_dir = find_proton_files_dir(&config_info).ok_or(OverrideError::NoProton)?;

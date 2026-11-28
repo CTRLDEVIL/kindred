@@ -3,7 +3,9 @@ use std::path::Path;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{InstallOutcome, Ledger, install_dll};
 use kindred_launcher_core::second_copy::{CopyCommand, build_command, start_second_copy_logged};
+use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
+use kindred_launcher_core::wine_path::unix_to_wine_path;
 
 use crate::launcher::{Launcher, Session, ledger_path};
 use crate::saved::logs_dir;
@@ -125,7 +127,16 @@ impl<S: Session> Launcher<S> {
                 spec.guest_envs,
             ),
         };
-        let mut command = copy_command_for(&game, port, name, label, args, envs, dynamic_args)?;
+        let mut command = copy_command_for(
+            &game,
+            &self.settings,
+            port,
+            name,
+            label,
+            args,
+            envs,
+            dynamic_args,
+        )?;
         command.envs.extend(dynamic_envs.iter().cloned());
         let copy = start_second_copy_logged(&command, identity(), &launcher_log_name(suffix))?;
         self.note(&format!("{label} game started: {}", copy.command_line));
@@ -192,6 +203,7 @@ impl<S: Session> Launcher<S> {
     ) -> Result<(CopyCommand, CopyCommand), String> {
         let host = copy_command_for(
             game,
+            &self.settings,
             ports.host,
             spec.host_name,
             "host",
@@ -201,6 +213,7 @@ impl<S: Session> Launcher<S> {
         )?;
         let guest = copy_command_for(
             game,
+            &self.settings,
             ports.guest,
             spec.guest_name,
             "guest",
@@ -214,6 +227,7 @@ impl<S: Session> Launcher<S> {
 
 fn copy_command_for<G: GameProfile + 'static>(
     game: &GameInstall<G>,
+    settings: &Settings,
     port: u16,
     name: &str,
     role_label: &str,
@@ -222,8 +236,8 @@ fn copy_command_for<G: GameProfile + 'static>(
     dynamic_args: &[String],
 ) -> Result<CopyCommand, String> {
     let log_name = format!("{}-{role_label}.log", identity().app_dir_name);
-    let log_path = logs_dir().map(|dir| wine_log_path(&dir.join(log_name)));
-    let mut command = build_command(game, port, name, None, None, log_path.as_deref())
+    let log_path = logs_dir().map(|dir| unix_to_wine_path(&dir.join(log_name)));
+    let mut command = build_command(game, settings, port, name, None, None, log_path.as_deref())
         .map_err(|error| format!("could not build the {name} command: {error}"))?;
     let loader = Path::new(game.profile.loader_dll_name())
         .file_stem()
@@ -248,12 +262,4 @@ fn copy_command_for<G: GameProfile + 'static>(
 
 fn launcher_log_name(suffix: &str) -> String {
     format!("{}-{suffix}", identity().app_dir_name)
-}
-
-fn wine_log_path(path: &Path) -> String {
-    if cfg!(unix) {
-        format!("Z:{}", path.display())
-    } else {
-        path.display().to_string()
-    }
 }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::proton::WrapperContext;
 use crate::setup::{
     CANCEL_GRACE_SECONDS, HASH_CACHE_FILE_NAME, SETUP_STATE_FILE_NAME, STAGING_DIR_NAME,
 };
@@ -15,6 +16,7 @@ pub struct SetupContext {
     pub prerequisites_dir: PathBuf,
     pub user_agent: String,
     pub cancel_grace: Duration,
+    pub wrapper: Option<WrapperContext>,
 }
 
 impl SetupContext {
@@ -28,6 +30,7 @@ impl SetupContext {
             work_dir,
             user_agent: user_agent.to_owned(),
             cancel_grace: Duration::from_secs(CANCEL_GRACE_SECONDS),
+            wrapper: None,
         }
     }
 
