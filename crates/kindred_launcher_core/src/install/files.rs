@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::profile::GameProfile;
 use thiserror::Error;
 
-use crate::install::{Ledger, sha256_file};
+use crate::install::{Ledger, OLD_LOADER_DLL_SUFFIX, dll_origin, sha256_file};
 
 #[derive(Debug, Error)]
 pub enum InstallError {
@@ -50,7 +50,7 @@ pub fn mod_status(
     let source_hash = source_dll.and_then(|path| sha256_file(path).ok());
     if source_hash.as_deref() == Some(installed_hash.as_str()) {
         ModStatus::Current
-    } else if ledger.contains(&installed_hash) {
+    } else if ledger.contains(&installed_hash) || dll_origin(profile, &target).is_ours() {
         ModStatus::Outdated
     } else {
         ModStatus::Foreign
@@ -75,9 +75,12 @@ pub fn install_dll(
             ledger.record(&source_hash)?;
             return Ok(InstallOutcome::AlreadyCurrent);
         }
-        if !ledger.contains(&installed_hash) {
+        if !ledger.contains(&installed_hash) && !dll_origin(profile, &target).is_ours() {
             return Err(InstallError::ForeignFileInTheWay);
         }
+        let mut backup = target.as_os_str().to_owned();
+        backup.push(OLD_LOADER_DLL_SUFFIX);
+        std::fs::copy(&target, backup)?;
     }
     std::fs::copy(source_dll, &target)?;
     if sha256_file(&target)? != source_hash {
@@ -103,7 +106,7 @@ pub fn uninstall_dll(
     if !target.is_file() {
         return Ok(false);
     }
-    if !ledger.contains(&sha256_file(&target)?) {
+    if !ledger.contains(&sha256_file(&target)?) && !dll_origin(profile, &target).is_ours() {
         return Err(InstallError::ForeignFileInTheWay);
     }
     std::fs::remove_file(&target)?;

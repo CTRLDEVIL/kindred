@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::install::ModStatus;
+use kindred_launcher_core::install::{ModStatus, loader_dll_origin};
 use kindred_launcher_core::prerequisites::Requirement;
 use kindred_launcher_core::self_check::{CheckSection, SelfCheckReport, add_launch_section};
+use kindred_launcher_core::steam::GameInstall;
 
 use crate::game_setup::StepState;
 use crate::launcher::{Launcher, Session};
@@ -36,7 +37,7 @@ impl<S: Session> Launcher<S> {
         section.line("game folder", game.game_dir.display().to_string(), true);
         let exe = game.exe_path();
         section.line("game exe", exe.display().to_string(), exe.is_file());
-        self.add_mod_line(section);
+        self.add_mod_line(section, game);
         for entry in self.prerequisites.entries() {
             let ready = entry.status == ItemStatus::Verified;
             let required = entry.prerequisite.requirement == Requirement::Required;
@@ -53,9 +54,16 @@ impl<S: Session> Launcher<S> {
         }
     }
 
-    fn add_mod_line(&self, section: &mut CheckSection) {
+    fn add_mod_line(&self, section: &mut CheckSection, game: &GameInstall<S::Game>) {
         if !self.profile.supports_install() {
             return;
+        }
+        if let Some(origin) = loader_dll_origin(self.profile, &game.game_dir) {
+            section.line(
+                self.profile.loader_dll_name(),
+                origin.describe(),
+                origin.is_ours(),
+            );
         }
         let installed = matches!(self.mod_status, ModStatus::Current | ModStatus::Outdated);
         let source = self.dll_source.as_deref().map(Path::display);

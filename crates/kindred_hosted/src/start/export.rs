@@ -16,6 +16,8 @@ const START_THREAD_FAILED: i32 = -3;
 const DEFAULT_LOG_PATH: &str = "kindred_hosted.log";
 const HOSTED_BUILD_LABEL: &str = "hosted";
 
+kindred_hook::embed_hook_marker!("hosted", "hosted");
+
 static STARTED: AtomicBool = AtomicBool::new(false);
 static LOG_PATH: OnceLock<String> = OnceLock::new();
 
