@@ -4,6 +4,8 @@ mod action_queue;
 mod area_change;
 #[path = "crash_report.rs"]
 mod crash_report;
+#[path = "hosted_config.rs"]
+mod hosted_config;
 #[path = "hud_guard.rs"]
 mod hud_guard;
 #[path = "line_budget.rs"]

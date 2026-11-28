@@ -2400,6 +2400,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kindred_hosted"
+version = "0.1.0"
+dependencies = [
+ "hudhook",
+ "kindred_hook",
+ "kindred_ui_style",
+]
+
+[[package]]
 name = "kindred_launcher"
 version = "0.1.0"
 dependencies = [
