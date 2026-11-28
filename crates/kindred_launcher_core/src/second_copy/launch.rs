@@ -42,6 +42,14 @@ struct Sink {
 }
 
 impl SecondCopy {
+    pub fn end_tree(&self) {
+        if cfg!(windows) {
+            self.force_kill_tree();
+        } else {
+            self.kill_tree();
+        }
+    }
+
     pub fn kill_tree(&self) {
         if cfg!(unix) && self.pid > 1 {
             let _ = Command::new("kill")

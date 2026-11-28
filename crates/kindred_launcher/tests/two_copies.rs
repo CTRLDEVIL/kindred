@@ -116,3 +116,16 @@ fn an_ended_copy_says_how_long_it_ran_and_its_last_words() {
         "exited after 2 s (killed): X Error of failed request: BadValue"
     );
 }
+
+#[test]
+fn games_are_stoppable_only_after_kindred_started_one_that_is_running() {
+    let mut launcher = crate::one_game::solo_launcher();
+    assert!(!launcher.games_stoppable());
+    launcher.any_game_running = true;
+    assert!(!launcher.games_stoppable());
+    launcher.two_copies.games_started = true;
+    assert!(launcher.games_stoppable());
+    launcher.stop_games();
+    assert!(!launcher.games_stoppable());
+    assert!(!launcher.two_copies.games_started);
+}

@@ -169,6 +169,7 @@ fn request_for<S: LobbyGame>(launcher: &Launcher<S>, role: CopyRole) -> LaunchRe
 fn start_game<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest) -> bool {
     match S::launch(launcher, request) {
         Ok(()) => {
+            launcher.two_copies.games_started = true;
             launcher.lobby.started = true;
             launcher.lobby.own_game_was_up = false;
             launcher.lobby.note = Some(S::started_note(launcher, request));

@@ -3,6 +3,7 @@ use eframe::egui::Ui;
 use crate::launcher::{Launcher, Session};
 use crate::parts::{LINE_BUTTON_HEIGHT_PX, LineTone, line_button, section_heading};
 use crate::setup::dev_build;
+use crate::two_copies::draw_stop_games_button;
 
 const SECTION_GAP_PX: f32 = 8.0;
 const BUTTON_SIDE_PADDING_PX: f32 = 20.0;
@@ -31,6 +32,7 @@ pub fn draw_two_copies_section<S: Session>(
     if button.clicked() {
         start_dev_pair(launcher, forms);
     }
+    draw_stop_games_button(ui, launcher);
 }
 
 pub fn start_dev_pair<S: Session>(launcher: &mut Launcher<S>, forms: &mut S::Forms) {

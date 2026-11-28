@@ -54,6 +54,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&host, identity(), &log_name) {
             Ok(copy) => {
                 self.note(&format!("host copy started: {}", copy.command_line));
+                self.two_copies.games_started = true;
                 self.two_copies.copies.push(WatchedCopy::new(copy));
             }
             Err(error) => {
@@ -88,6 +89,7 @@ impl<S: Session> Launcher<S> {
         match start_second_copy_logged(&plan.command, identity(), &plan.log_file_name) {
             Ok(copy) => {
                 self.note(&format!("guest copy started: {}", copy.command_line));
+                self.two_copies.games_started = true;
                 self.two_copies.copies.push(WatchedCopy::new(copy));
             }
             Err(error) => self.note(&format!("could not start the guest copy: {error}")),
@@ -127,6 +129,7 @@ impl<S: Session> Launcher<S> {
         command.envs.extend(dynamic_envs.iter().cloned());
         let copy = start_second_copy_logged(&command, identity(), &launcher_log_name(suffix))?;
         self.note(&format!("{label} game started: {}", copy.command_line));
+        self.two_copies.games_started = true;
         self.two_copies.copies.push(WatchedCopy::new(copy));
         Ok(())
     }
@@ -143,15 +146,6 @@ impl<S: Session> Launcher<S> {
             .map(WatchedCopy::seconds_running)
     }
 
-    pub fn stop_two_copies_on_exit(&mut self) {
-        self.two_copies.guest = None;
-        // The second launcher sees its parent go and closes its own game, so it is left running here.
-        drop(self.two_copies.second_launcher.take());
-        for watched in self.two_copies.copies.drain(..) {
-            watched.copy.kill_tree();
-        }
-    }
-
     pub fn stop_two_copies(&mut self) {
         self.two_copies.guest = None;
         if let Some(mut child) = self.two_copies.second_launcher.take() {
@@ -159,7 +153,7 @@ impl<S: Session> Launcher<S> {
             let _ = child.wait();
         }
         for watched in self.two_copies.copies.drain(..) {
-            watched.copy.kill_tree();
+            watched.copy.end_tree();
         }
     }
 

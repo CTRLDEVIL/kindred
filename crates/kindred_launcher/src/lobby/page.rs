@@ -5,7 +5,7 @@ use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, press_start};
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{MenuValue, command_button, copy_line, fact_line, menu_row, section_heading};
 use crate::style::{body_font, small_font};
-use crate::two_copies::CopyRole;
+use crate::two_copies::{CopyRole, draw_stop_games_button};
 
 const COMMAND_SIZE_PX: (f32, f32) = (176.0, 48.0);
 const COMMAND_GAP_PX: f32 = 16.0;
@@ -198,6 +198,7 @@ fn draw_buttons<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>, role: Cop
             press_start(launcher);
         }
         leave = command_button(ui, LEAVE_LABEL, COMMAND_SIZE_PX, false, true).clicked();
+        draw_stop_games_button(ui, launcher);
     });
     if role == CopyRole::Guest && !launcher.lobby.started {
         ui.add_space(HEADING_GAP_PX);
@@ -214,7 +215,11 @@ fn draw_buttons<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>, role: Cop
 
 fn draw_leave_only<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     ui.add_space(BUTTONS_TOP_GAP_PX);
-    if command_button(ui, LEAVE_LABEL, COMMAND_SIZE_PX, false, true).clicked() {
-        S::leave_lobby(launcher);
-    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(COMMAND_GAP_PX, 0.0);
+        if command_button(ui, LEAVE_LABEL, COMMAND_SIZE_PX, false, true).clicked() {
+            S::leave_lobby(launcher);
+        }
+        draw_stop_games_button(ui, launcher);
+    });
 }
