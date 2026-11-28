@@ -13,6 +13,8 @@ use kindred_launcher_core::AppIdentity;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
 use kindred_launcher_core::install::ModStatus;
+use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod, WorkingDir};
+use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::BuildInputs;
 use kindred_wire::EnvPrefixes;
 use serde::{Deserialize, Serialize};
@@ -28,7 +30,12 @@ const SOLO_ROW_TEXT_LEFT_PX: f32 = 24.0;
 const SOLO_ROW_TEXT_TOP_PX: f32 = 40.0;
 const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 80.0;
 
-pub static SOLO_GAME: SoloGame = SoloGame;
+pub const CUSTOM_SOLO_GAME_DIR: &str = "/games/solo-custom";
+pub const CUSTOM_SOLO_PREFIX_TEMPLATE: &str = "{game_dir}/prefix";
+const CUSTOM_SOLO_GAME_NAME: &str = "Solo Custom";
+
+pub static SOLO_GAME: SoloGame = SoloGame { custom: false };
+pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame { custom: true };
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
 
@@ -60,7 +67,9 @@ pub static SOLO_APP: AppIdentity = AppIdentity {
 };
 
 #[derive(Debug)]
-pub struct SoloGame;
+pub struct SoloGame {
+    pub custom: bool,
+}
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SoloSettings {
@@ -76,11 +85,36 @@ impl GameProfile for SoloGame {
     }
 
     fn display_name(&self) -> &'static str {
-        SOLO_GAME_NAME
+        if self.custom {
+            CUSTOM_SOLO_GAME_NAME
+        } else {
+            SOLO_GAME_NAME
+        }
     }
 
     fn steam_app_id(&self) -> &'static str {
-        "424242"
+        if self.custom { "" } else { "424242" }
+    }
+
+    fn uses_steam(&self) -> bool {
+        !self.custom
+    }
+
+    fn launch_method(&self) -> LaunchMethod {
+        if !self.custom {
+            return LaunchMethod::SteamProton;
+        }
+        LaunchMethod::Custom(CustomLaunch {
+            program: "umu-run",
+            args: &["{exe}", "--solo"],
+            env: &[
+                ("WINEPREFIX", CUSTOM_SOLO_PREFIX_TEMPLATE),
+                ("PROTONPATH", "GE-Proton"),
+                ("SOLO_FLAG", "1"),
+            ],
+            working_dir: WorkingDir::GameDir,
+            prefix_dir: Some(CUSTOM_SOLO_PREFIX_TEMPLATE),
+        })
     }
 
     fn install_folder_name(&self) -> &'static str {
@@ -247,6 +281,26 @@ pub fn solo_launcher() -> Launcher<SoloSession> {
     launcher.cards = vec![GameCard {
         profile: &SOLO_GAME,
         install: None,
+        dll_source: None,
+        mod_status: ModStatus::NotInstalled,
+        installed_build: None,
+        ready_build: None,
+        exe_supported: false,
+    }];
+    launcher
+}
+
+pub fn custom_solo_launcher() -> Launcher<SoloSession> {
+    let mut launcher = solo_launcher();
+    let game_dir = std::path::PathBuf::from(CUSTOM_SOLO_GAME_DIR);
+    launcher.cards = vec![GameCard {
+        profile: &CUSTOM_SOLO_GAME,
+        install: Some(GameInstall {
+            profile: &CUSTOM_SOLO_GAME,
+            steamapps_dir: game_dir.clone(),
+            game_dir,
+            proton_prefix: None,
+        }),
         dll_source: None,
         mod_status: ModStatus::NotInstalled,
         installed_build: None,
