@@ -105,8 +105,22 @@ impl<S: Session> Launcher<S> {
         spec: &TwoCopiesSpec,
         ports: TwoCopyPorts,
     ) -> Result<(CopyCommand, CopyCommand), String> {
-        let host = copy_command_for(game, ports.host, spec.host_name, "host", spec.host_args)?;
-        let guest = copy_command_for(game, ports.guest, spec.guest_name, "guest", spec.guest_args)?;
+        let host = copy_command_for(
+            game,
+            ports.host,
+            spec.host_name,
+            "host",
+            spec.host_args,
+            spec.host_envs,
+        )?;
+        let guest = copy_command_for(
+            game,
+            ports.guest,
+            spec.guest_name,
+            "guest",
+            spec.guest_args,
+            spec.guest_envs,
+        )?;
         Ok((host, guest))
     }
 }
@@ -117,6 +131,7 @@ fn copy_command_for<G: GameProfile + 'static>(
     name: &str,
     role_label: &str,
     extra_args: &[&str],
+    extra_envs: &[(&str, &str)],
 ) -> Result<CopyCommand, String> {
     let log_name = format!("{}-{role_label}.log", identity().app_dir_name);
     let log_path = logs_dir().map(|dir| wine_log_path(&dir.join(log_name)));
@@ -131,6 +146,11 @@ fn copy_command_for<G: GameProfile + 'static>(
             format!("{stem}={DLL_OVERRIDES_MODE}"),
         ));
     }
+    command.envs.extend(
+        extra_envs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+    );
     command
         .args
         .extend(extra_args.iter().map(|arg| (*arg).into()));

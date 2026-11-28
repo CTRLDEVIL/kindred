@@ -41,6 +41,8 @@ fn guest_delay_counts_from_the_first_link_only() {
 fn default_spec_adds_no_game_arguments() {
     assert!(TwoCopiesSpec::DEFAULT.host_args.is_empty());
     assert!(TwoCopiesSpec::DEFAULT.guest_args.is_empty());
+    assert!(TwoCopiesSpec::DEFAULT.host_envs.is_empty());
+    assert!(TwoCopiesSpec::DEFAULT.guest_envs.is_empty());
 }
 
 struct FakeLink {

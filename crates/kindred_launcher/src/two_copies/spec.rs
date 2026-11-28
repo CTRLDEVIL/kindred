@@ -7,6 +7,8 @@ pub struct TwoCopiesSpec {
     pub guest_start_delay_seconds: f64,
     pub host_args: &'static [&'static str],
     pub guest_args: &'static [&'static str],
+    pub host_envs: &'static [(&'static str, &'static str)],
+    pub guest_envs: &'static [(&'static str, &'static str)],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,5 +24,7 @@ impl TwoCopiesSpec {
         guest_start_delay_seconds: DEFAULT_GUEST_START_DELAY_SECONDS,
         host_args: &[],
         guest_args: &[],
+        host_envs: &[],
+        guest_envs: &[],
     };
 }
