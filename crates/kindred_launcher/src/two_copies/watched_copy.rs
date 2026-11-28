@@ -64,7 +64,7 @@ impl CopyEnded {
             .last()
             .map(|line| format!(": {line}"))
             .unwrap_or_default();
-        format!("exited after {:.0} s ({how}){last}", self.seconds)
+        format!("Exited after {:.0} s ({how}){last}", self.seconds)
     }
 }
 

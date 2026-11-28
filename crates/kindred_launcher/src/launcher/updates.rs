@@ -94,7 +94,7 @@ impl<S: Session> Launcher<S> {
             return;
         }
         if self.any_game_running {
-            self.updater.state = UpdateState::Failed("close the game first".to_owned());
+            self.updater.state = UpdateState::Failed("Close the game first".to_owned());
             return;
         }
         self.updater.mod_update_requested = true;
@@ -106,11 +106,11 @@ impl<S: Session> Launcher<S> {
             return;
         };
         if install_mod && self.any_game_running {
-            self.updater.state = UpdateState::Failed("close the game first".to_owned());
+            self.updater.state = UpdateState::Failed("Close the game first".to_owned());
             return;
         }
         let Ok(exe) = std::env::current_exe() else {
-            self.updater.state = UpdateState::Failed("could not find the launcher file".to_owned());
+            self.updater.state = UpdateState::Failed("Launcher file not found".to_owned());
             return;
         };
         let mod_installed = matches!(self.mod_status, ModStatus::Current | ModStatus::Outdated);

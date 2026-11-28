@@ -5,7 +5,7 @@ use kindred_launcher_core::install::ModStatus;
 
 use crate::home::GameCard;
 
-const INSTALL_MOD_LABEL: &str = "Install the mod";
+const INSTALL_MOD_LABEL: &str = "Install";
 const UPDATE_READY: &str = "update ready";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub fn card_view<G: GameProfile + 'static>(
         }
         (_, Some(game)) => (game.game_dir.display().to_string(), CardTone::Bad),
         (Some(game), None) => (
-            format!("No game executable in {}", game.game_dir.display()),
+            format!("No game in {}", game.game_dir.display()),
             CardTone::Bad,
         ),
         (None, None) => ("Not found".to_owned(), CardTone::Bad),
@@ -109,10 +109,7 @@ fn mod_line<G: GameProfile + 'static>(card: &GameCard<G>) -> (String, CardTone) 
         ModStatus::NotInstalled => ("Not installed".to_owned(), CardTone::Warn),
         ModStatus::Current | ModStatus::Outdated => (format!("Installed{build}"), CardTone::Good),
         ModStatus::Foreign => (
-            format!(
-                "A different {} is in the game folder",
-                card.profile.loader_dll_name()
-            ),
+            format!("Other {} in folder", card.profile.loader_dll_name()),
             CardTone::Bad,
         ),
     }

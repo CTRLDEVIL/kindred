@@ -243,27 +243,27 @@ impl<S: Session> Launcher<S> {
 
     pub fn export_logs(&mut self) {
         let Some(dir) = data_dir().map(|dir| dir.join(LOGS_FOLDER_NAME)) else {
-            self.export_note = Some("no data folder on this system".to_owned());
+            self.export_note = Some("No data folder".to_owned());
             return;
         };
         let path = dir.join(format!("{}.txt", chrono::Local::now().format(STAMP_FORMAT)));
         let written = std::fs::create_dir_all(&dir)
             .and_then(|()| std::fs::write(&path, self.log.join("\n") + "\n"));
         self.export_note = Some(match written {
-            Ok(()) => format!("saved {}", path.display()),
-            Err(error) => format!("could not save the logs: {error}"),
+            Ok(()) => format!("Saved {}", path.display()),
+            Err(error) => format!("Save failed: {error}"),
         });
     }
 
     pub fn open_logs_folder(&mut self) {
         let Some(dir) = logs_dir() else {
-            self.export_note = Some("no data folder on this system".to_owned());
+            self.export_note = Some("No data folder".to_owned());
             return;
         };
         let opened =
             std::fs::create_dir_all(&dir).and_then(|()| open_url(&dir.display().to_string()));
         if let Err(error) = opened {
-            self.export_note = Some(format!("could not open the logs folder: {error}"));
+            self.export_note = Some(format!("Open failed: {error}"));
         }
     }
 

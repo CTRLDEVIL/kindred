@@ -66,7 +66,7 @@ pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launc
     };
     if option_line(
         ui,
-        "Check for updates at launch",
+        "Check at launch",
         &mut launcher.config.check_for_updates,
         server_look,
         OptionNesting::Top,
@@ -171,16 +171,13 @@ fn draw_update_state<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             format!("Update ready: {}", short_commit(&update.manifest.commit)),
             UpdateLineState::Offered,
         )),
-        UpdateState::Updating => Some((
-            "Downloading and installing".to_owned(),
-            UpdateLineState::Running,
-        )),
+        UpdateState::Updating => Some(("Installing…".to_owned(), UpdateLineState::Running)),
         _ => None,
     };
     let plain = match &launcher.updater.state {
-        UpdateState::Checking => Some(("Checking".to_owned(), ink_muted())),
+        UpdateState::Checking => Some(("Checking…".to_owned(), ink_muted())),
         UpdateState::UpToDate => Some(("Up to date".to_owned(), ready())),
-        UpdateState::Updated(short) => Some((format!("Mod updated to {short}"), ready())),
+        UpdateState::Updated(short) => Some((format!("Updated to {short}"), ready())),
         UpdateState::Failed(message) => Some((message.clone(), not_ready())),
         _ => None,
     };

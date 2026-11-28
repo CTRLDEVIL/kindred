@@ -5,10 +5,9 @@ use crate::lobby::auto::{auto_pick_save, auto_start};
 use crate::lobby::{LaunchRequest, LobbyGame, LobbyLinkView};
 use crate::two_copies::CopyRole;
 
-const OWN_GAME_DIED_NOTE: &str =
-    "Your game ended before the mod loaded, so your partner was not told to start.";
-const PARTNER_STARTS_NOTE: &str = "Your game is up; your partner's game starts now.";
-const NO_SEAT_NOTE: &str = "You have no character yet.";
+const OWN_GAME_DIED_NOTE: &str = "Game ended before linking";
+const PARTNER_STARTS_NOTE: &str = "Partner starting…";
+const NO_SEAT_NOTE: &str = "Pick a character";
 
 pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
     let saves = S::scan_saves(launcher);
@@ -110,9 +109,7 @@ fn receive<S: LobbyGame>(launcher: &mut Launcher<S>, view: &LobbyLinkView, paylo
                 let reason = S::can_start(launcher)
                     .err()
                     .unwrap_or_else(|| NO_SEAT_NOTE.to_owned());
-                launcher.lobby.note = Some(format!(
-                    "The host started, but your game cannot start. {reason}"
-                ));
+                launcher.lobby.note = Some(format!("Can't start: {reason}"));
                 return;
             }
             let mut request = request_for(launcher, CopyRole::Guest);
