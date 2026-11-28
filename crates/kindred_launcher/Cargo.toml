@@ -22,6 +22,7 @@ eframe = { workspace = true }
 image = { workspace = true }
 kindred_hook = { workspace = true }
 kindred_launcher_core = { workspace = true }
+kindred_net = { workspace = true }
 kindred_ui_style = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true, features = ["display"] }

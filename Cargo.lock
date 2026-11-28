@@ -2410,6 +2410,7 @@ dependencies = [
  "image",
  "kindred_hook",
  "kindred_launcher_core",
+ "kindred_net",
  "kindred_ui_style",
  "kindred_wire",
  "serde",

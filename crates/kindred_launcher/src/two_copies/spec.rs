@@ -9,6 +9,12 @@ pub struct TwoCopiesSpec {
     pub guest_args: &'static [&'static str],
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TwoCopyPorts {
+    pub host: u16,
+    pub guest: u16,
+}
+
 impl TwoCopiesSpec {
     pub const DEFAULT: Self = Self {
         host_name: "Host",
@@ -17,10 +23,4 @@ impl TwoCopiesSpec {
         host_args: &[],
         guest_args: &[],
     };
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TwoCopyPorts {
-    pub host: u16,
-    pub guest: u16,
 }

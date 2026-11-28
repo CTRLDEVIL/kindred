@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use kindred_launcher::two_copies::{GuestPlan, TwoCopiesSpec};
+use kindred_launcher::two_copies::{CopyLink, GuestPlan, TwoCopiesSpec, open_linked_pair};
 use kindred_launcher_core::second_copy::CopyCommand;
+use kindred_net::LoopbackNetwork;
 
 const DELAY_SECONDS: f64 = 10.0;
 
@@ -40,4 +41,42 @@ fn guest_delay_counts_from_the_first_link_only() {
 fn default_spec_adds_no_game_arguments() {
     assert!(TwoCopiesSpec::DEFAULT.host_args.is_empty());
     assert!(TwoCopiesSpec::DEFAULT.guest_args.is_empty());
+}
+
+struct FakeLink {
+    name: String,
+    port: u16,
+    joined_with: Option<String>,
+}
+
+fn open_fake(_network: &LoopbackNetwork, name: &str) -> Result<FakeLink, String> {
+    let port = if name == "Host" { 1000 } else { 2000 };
+    Ok(FakeLink {
+        name: name.to_owned(),
+        port,
+        joined_with: None,
+    })
+}
+
+impl CopyLink for FakeLink {
+    fn host_ticket(&mut self) -> Result<String, String> {
+        Ok(format!("ticket-of-{}", self.name))
+    }
+
+    fn join_ticket(&mut self, ticket: &str) -> Result<(), String> {
+        self.joined_with = Some(ticket.to_owned());
+        Ok(())
+    }
+
+    fn game_port(&self) -> u16 {
+        self.port
+    }
+}
+
+#[test]
+fn the_pair_joins_the_guest_to_the_host_and_reports_both_ports() {
+    let pair = open_linked_pair(&TwoCopiesSpec::DEFAULT, open_fake).unwrap();
+    assert_eq!(pair.guest.joined_with.as_deref(), Some("ticket-of-Host"));
+    assert_eq!(pair.ports.host, 1000);
+    assert_eq!(pair.ports.guest, 2000);
 }
