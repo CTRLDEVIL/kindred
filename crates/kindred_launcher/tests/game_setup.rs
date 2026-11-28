@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use kindred_launcher::game_setup::{RateTracker, format_amount, format_eta, format_rate};
+use kindred_launcher_core::setup::LogLevel;
+
 use kindred_launcher::game_setup::{SetupFlow, SetupPhase, StepState};
 use kindred_launcher_core::setup::{
     CommandSpec, CommandWrapper, ExpectedFile, SETUP_STATE_FILE_NAME, SetupContext, SetupEvent,
@@ -227,4 +230,182 @@ fn events_move_the_rows_the_stage_text_and_the_percent() {
     }));
     assert_eq!(flow.phase(), SetupPhase::Failed);
     assert_eq!(flow.rows()[1].state, StepState::Failed("no".to_owned()));
+}
+
+const HOLD_GRACE_MILLISECONDS: u64 = 300;
+const PID_FILE_NAME: &str = "child.pid";
+
+fn hold_flow(dir: &std::path::Path) -> SetupFlow {
+    let pid_file = dir.join(PID_FILE_NAME).display().to_string();
+    flow_for(dir, vec![warm_step(&["hold", &pid_file])])
+}
+
+fn hold_context(dir: &std::path::Path) -> SetupContext {
+    let mut context = context_in(dir);
+    context.cancel_grace = Duration::from_millis(HOLD_GRACE_MILLISECONDS);
+    context
+}
+
+#[cfg(unix)]
+fn process_is_alive(pid: &str) -> bool {
+    std::process::Command::new("kill")
+        .args(["-0", pid])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[test]
+fn a_childs_protocol_lines_become_the_stage_the_amounts_and_the_recent_log() {
+    let dir = fresh_dir("child-view");
+    let mut flow = hold_flow(&dir);
+    flow.start(hold_context(&dir));
+    pump_until(&mut flow, |flow| {
+        flow.progress_detail().is_some() && !flow.recent_log().is_empty()
+    });
+    assert_eq!(flow.stage_label(), "Fetching");
+    assert_eq!(flow.percent(), 25);
+    assert_eq!(flow.progress_detail().as_deref(), Some("1.0 KB of 4.0 KB"));
+    let lines: Vec<_> = flow.recent_log().lines().collect();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].level, LogLevel::Info);
+    assert_eq!(lines[0].text, "hello from the child");
+    flow.cancel();
+    pump_until(&mut flow, settled);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cancel_stops_the_child_process_even_when_it_ignores_the_request() {
+    let dir = fresh_dir("cancel-kills");
+    let mut flow = hold_flow(&dir);
+    flow.start(hold_context(&dir));
+    pump_until(&mut flow, |flow| flow.progress_detail().is_some());
+    let pid = std::fs::read_to_string(dir.join(PID_FILE_NAME)).expect("child wrote its pid");
+    assert!(process_is_alive(&pid), "the child should be running");
+    flow.cancel();
+    pump_until(&mut flow, settled);
+    assert_eq!(flow.phase(), SetupPhase::Cancelled);
+    assert!(!process_is_alive(&pid), "the child outlived the cancel");
+}
+
+#[test]
+fn the_recent_log_keeps_only_the_newest_lines_and_clears_on_a_new_run() {
+    let dir = fresh_dir("log-ring");
+    let mut flow = flow_for(&dir, vec![warm_step(&["ok"])]);
+    for number in 0..9 {
+        flow.apply(SetupEvent::Log {
+            step_id: WARM_ID.to_owned(),
+            level: LogLevel::Warn,
+            message: format!("line {number}"),
+        });
+    }
+    let kept: Vec<_> = flow
+        .recent_log()
+        .lines()
+        .map(|line| line.text.clone())
+        .collect();
+    assert_eq!(kept, ["line 4", "line 5", "line 6", "line 7", "line 8"]);
+    flow.start(context_in(&dir));
+    assert!(flow.recent_log().is_empty());
+    pump_until(&mut flow, settled);
+}
+
+#[test]
+fn each_finished_or_skipped_step_ticks_done_and_the_position_follows_the_running_step() {
+    let dir = fresh_dir("ticks");
+    let steps = vec![verify_step(), warm_step(&["ok"]), warm_step(&["ok"])];
+    let mut flow = flow_for(&dir, steps);
+    assert_eq!(flow.step_position(), None);
+    flow.apply(SetupEvent::StepSkipped {
+        index: 0,
+        id: VERIFY_ID.to_owned(),
+    });
+    flow.apply(SetupEvent::StepStarted {
+        index: 1,
+        id: WARM_ID.to_owned(),
+        title: "Warm up".to_owned(),
+    });
+    assert_eq!(
+        states(&flow),
+        vec![StepState::Done, StepState::Running, StepState::Waiting]
+    );
+    assert_eq!(flow.step_position(), Some((2, 3)));
+    flow.apply(SetupEvent::StepFinished {
+        index: 1,
+        id: WARM_ID.to_owned(),
+    });
+    assert_eq!(
+        states(&flow),
+        vec![StepState::Done, StepState::Done, StepState::Waiting]
+    );
+}
+
+#[test]
+fn the_rate_is_the_average_over_the_recent_window_and_the_eta_follows_from_it() {
+    let start = Instant::now();
+    let mut tracker = RateTracker::default();
+    assert_eq!(tracker.per_second(), None);
+    tracker.record(start, 0);
+    assert_eq!(tracker.per_second(), None, "one sample has no rate");
+    tracker.record(start + Duration::from_millis(100), 10);
+    assert_eq!(tracker.per_second(), None, "too short a span has no rate");
+    tracker.record(start + Duration::from_secs(2), 200);
+    assert_eq!(tracker.per_second(), Some(100.0));
+    assert_eq!(tracker.eta(200, 1000), Some(Duration::from_secs(8)));
+    assert_eq!(tracker.eta(1000, 1000), None);
+    tracker.record(start + Duration::from_secs(20), 200);
+    assert_eq!(tracker.per_second(), Some(0.0));
+    assert_eq!(tracker.eta(200, 1000), None, "a stalled copy has no eta");
+}
+
+#[test]
+fn old_samples_leave_the_window_and_a_restarting_count_resets_the_rate() {
+    let start = Instant::now();
+    let mut tracker = RateTracker::default();
+    tracker.record(start, 0);
+    tracker.record(start + Duration::from_secs(10), 1000);
+    tracker.record(start + Duration::from_secs(20), 1100);
+    let rate = tracker.per_second().expect("a rate");
+    assert!((rate - 10.0).abs() < 0.001, "{rate}");
+    tracker.record(start + Duration::from_secs(21), 5);
+    assert_eq!(tracker.per_second(), None);
+}
+
+#[test]
+fn amounts_rates_and_etas_read_as_plain_text() {
+    assert_eq!(format_amount(3, Some(10), "items"), "3 of 10 items");
+    assert_eq!(format_amount(3, None, "items"), "3 items");
+    assert_eq!(format_amount(512, None, "bytes"), "512 B");
+    assert_eq!(
+        format_amount(5 * 1024 * 1024, Some(40 * 1024 * 1024), "bytes"),
+        "5.0 MB of 40.0 MB"
+    );
+    assert_eq!(format_rate(2.5, "items"), "2.5 items/s");
+    assert_eq!(format_rate(42.0, "items"), "42 items/s");
+    assert_eq!(format_rate(3.0 * 1024.0 * 1024.0, "bytes"), "3.0 MB/s");
+    assert_eq!(format_eta(Duration::from_millis(8_200)), "0:09 left");
+    assert_eq!(format_eta(Duration::from_secs(75)), "1:15 left");
+    assert_eq!(format_eta(Duration::from_secs(3_725)), "1:02:05 left");
+}
+
+#[test]
+fn progress_events_feed_the_detail_line_with_amount_rate_and_eta() {
+    let dir = fresh_dir("detail");
+    let mut flow = flow_for(&dir, vec![warm_step(&["ok"])]);
+    let start = Instant::now();
+    let progress = |done: u64| SetupEvent::Progress {
+        step_id: WARM_ID.to_owned(),
+        stage: None,
+        done,
+        total: Some(100),
+        unit: "items".to_owned(),
+    };
+    flow.apply_at(progress(10), start);
+    assert_eq!(flow.progress_detail().as_deref(), Some("10 of 100 items"));
+    flow.apply_at(progress(30), start + Duration::from_secs(2));
+    assert_eq!(
+        flow.progress_detail().as_deref(),
+        Some("30 of 100 items  ·  10 items/s  ·  0:07 left")
+    );
 }
