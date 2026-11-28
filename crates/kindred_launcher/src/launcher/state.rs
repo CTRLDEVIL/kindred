@@ -8,6 +8,7 @@ use kindred_launcher_core::logs::{LAUNCHER_LOG_BEFORE_ROLE, LogWriter};
 use kindred_launcher_core::second_copy::LOGS_FOLDER_NAME;
 use kindred_launcher_core::steam::GameInstall;
 
+use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, build_card};
 use crate::launcher::{
     ActionReport, DevArgs, LogUploader, Screen, Session, Updater, ledger_path, run_install,
@@ -47,6 +48,7 @@ pub struct Launcher<S: Session> {
     pub dev: DevArgs,
     pub lobby: LobbyState,
     pub prerequisites: PrerequisiteStep,
+    pub game_setup: SetupFlow,
     pub session: S,
 }
 
@@ -100,6 +102,7 @@ impl<S: Session> Launcher<S> {
             dev: DevArgs::default(),
             lobby: LobbyState::default(),
             prerequisites: PrerequisiteStep::default(),
+            game_setup: SetupFlow::default(),
             session,
         }
     }
@@ -120,6 +123,7 @@ impl<S: Session> Launcher<S> {
         self.mod_status = active.map_or(ModStatus::NotInstalled, |card| card.mod_status);
         self.any_game_running = game_running(self.profile);
         self.refresh_prerequisites();
+        self.refresh_setup();
         S::refresh(self);
     }
 
@@ -135,6 +139,7 @@ impl<S: Session> Launcher<S> {
         self.banner_art.load_new_cards(&self.cards, ctx);
         self.tick_updates(ctx);
         self.tick_prerequisites();
+        self.tick_setup();
         self.tick_log_upload(ctx);
         S::poll_background(self);
         self.step_two_copies(now_seconds);

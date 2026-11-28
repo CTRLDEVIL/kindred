@@ -3,6 +3,7 @@ use std::path::Path;
 use eframe::egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
+use kindred_launcher::game_setup::draw_setup_page;
 use kindred_launcher::launcher::{Launcher, Screen};
 use kindred_launcher::pages::draw;
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
@@ -13,6 +14,7 @@ use kindred_launcher::two_copies::draw_stop_games_button;
 mod one_game;
 
 use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
+use kindred_launcher_core::setup::{CommandSpec, SetupEvent, SetupState, SetupStep, VerifySpec};
 use one_game::{SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
@@ -104,6 +106,66 @@ fn the_prerequisites_step_renders() {
     let first = image.get_pixel(0, 0);
     assert!(image.pixels().any(|pixel| pixel != first), "no step drawn");
     save_snapshot(&image, "solo-prerequisites");
+}
+
+#[test]
+fn the_setup_page_renders_mid_run() {
+    let mut launcher = custom_solo_launcher();
+    launcher.game_setup.replace(
+        vec![
+            setup_verify_step(),
+            setup_command_step("warm", "Warm up"),
+            setup_command_step("last", "Finish"),
+        ],
+        &SetupState::empty(Path::new("")),
+    );
+    launcher.game_setup.apply(SetupEvent::StepFinished {
+        index: 0,
+        id: "verify".to_owned(),
+    });
+    launcher.game_setup.apply(SetupEvent::StepStarted {
+        index: 1,
+        id: "warm".to_owned(),
+        title: "Warm up".to_owned(),
+    });
+    launcher.game_setup.apply(SetupEvent::Progress {
+        step_id: "warm".to_owned(),
+        stage: None,
+        done: 3,
+        total: Some(10),
+        unit: "items".to_owned(),
+    });
+    let mut harness = Harness::builder()
+        .with_size(vec2(STEP_SIZE_PX.0 as f32, STEP_SIZE_PX.1 as f32))
+        .with_accessibility_check(false)
+        .renderer(WgpuTestRenderer::new())
+        .with_context_setup(apply_launcher_look)
+        .build_ui_state(|ui, launcher| draw_setup_page(ui, launcher), launcher);
+    harness.run();
+    let image = harness.render().expect("off-screen render");
+    let first = image.get_pixel(0, 0);
+    assert!(image.pixels().any(|pixel| pixel != first), "no page drawn");
+    save_snapshot(&image, "solo-setup-mid-run");
+}
+
+fn setup_verify_step() -> SetupStep {
+    SetupStep::VerifyGameFiles(VerifySpec {
+        id: "verify".to_owned(),
+        title: "Check the game".to_owned(),
+        version: "1.0".to_owned(),
+        files: Vec::new(),
+    })
+}
+
+fn setup_command_step(id: &str, title: &str) -> SetupStep {
+    SetupStep::RunCommand(CommandSpec {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        program: "none".to_owned(),
+        args: Vec::new(),
+        env: Vec::new(),
+        done_marker: None,
+    })
 }
 
 fn fake_item(id: &str, requirement: Requirement, size: u64) -> Prerequisite {

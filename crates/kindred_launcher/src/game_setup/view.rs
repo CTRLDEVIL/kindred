@@ -1,0 +1,170 @@
+use eframe::egui::{Align, Label, Layout, RichText, Ui, vec2};
+
+use crate::game_setup::{
+    CANCEL_LABEL, RESUME_LABEL, RETRY_LABEL, SET_UP_AND_PLAY_LABEL, SetupPhase, StepRow, StepState,
+};
+use crate::launcher::{Launcher, Session};
+use crate::palette::{ink, ink_muted, not_ready, ready};
+use crate::parts::{
+    ControlLook, command_button, field_line, meter_line, section_heading, text_control,
+};
+use crate::style::{body_font, small_font};
+
+const SECTION_TITLE: &str = "Set up";
+const DONE_WORD: &str = "Done";
+const RUNNING_WORD: &str = "Running";
+const WAITING_WORD: &str = "Waiting";
+const FAILED_WORD: &str = "Failed";
+const FOLDER_HINT: &str = "Game folder";
+const FOLDER_FIELD_WIDTH_PX: f32 = 360.0;
+const HEADING_GAP_PX: f32 = 8.0;
+const ROW_GAP_PX: f32 = 10.0;
+const BLOCK_GAP_PX: f32 = 14.0;
+const TEXT_LEFT_PX: f32 = 12.0;
+const COMMAND_SIZE_PX: (f32, f32) = (260.0, 52.0);
+const METER_CELLS: u32 = 20;
+const METER_PERCENT_MAX: u16 = 100;
+const ERROR_MAX_CHARS: usize = 90;
+const REPAINT_MILLISECONDS: u64 = 100;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PageAction {
+    None,
+    Start,
+    Cancel,
+}
+
+pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    section_heading(ui, SECTION_TITLE, None);
+    ui.add_space(HEADING_GAP_PX);
+    let mut action = PageAction::None;
+    let rows: Vec<StepRow> = launcher.game_setup.rows().to_vec();
+    for row in &rows {
+        if draw_row(ui, row) {
+            action = PageAction::Start;
+        }
+        ui.add_space(ROW_GAP_PX);
+    }
+    if launcher.game_setup.running() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(REPAINT_MILLISECONDS));
+        let mut percent = launcher.game_setup.percent();
+        meter_line(
+            ui,
+            &launcher.game_setup.stage_label(),
+            &mut percent,
+            METER_PERCENT_MAX,
+            METER_CELLS,
+            ControlLook::ReadOnly,
+        );
+        ui.add_space(BLOCK_GAP_PX);
+    }
+    if launcher.setup_needs_folder() {
+        draw_folder(ui, launcher);
+    }
+    let pressed = draw_command(ui, launcher);
+    if pressed != PageAction::None {
+        action = pressed;
+    }
+    match action {
+        PageAction::Start => launcher.start_setup(),
+        PageAction::Cancel => launcher.cancel_setup(),
+        PageAction::None => {}
+    }
+}
+
+fn draw_row(ui: &mut Ui, row: &StepRow) -> bool {
+    let (word, word_ink) = match &row.state {
+        StepState::Done => (DONE_WORD, ready()),
+        StepState::Running => (RUNNING_WORD, ink()),
+        StepState::Waiting => (WAITING_WORD, ink_muted()),
+        StepState::Failed(_) => (FAILED_WORD, not_ready()),
+    };
+    ui.horizontal(|ui| {
+        ui.add_space(TEXT_LEFT_PX);
+        ui.label(RichText::new(&row.title).font(body_font()).color(ink()));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add(Label::new(
+                RichText::new(word).font(body_font()).color(word_ink),
+            ));
+        });
+    });
+    let StepState::Failed(message) = &row.state else {
+        return false;
+    };
+    let mut retry = false;
+    ui.horizontal(|ui| {
+        ui.add_space(TEXT_LEFT_PX);
+        ui.label(
+            RichText::new(one_short_line(message))
+                .font(small_font())
+                .color(not_ready()),
+        );
+        retry = text_control(ui, RETRY_LABEL, true).clicked();
+    });
+    retry
+}
+
+fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    let response = ui
+        .horizontal(|ui| {
+            ui.add_space(TEXT_LEFT_PX);
+            field_line(
+                ui,
+                &mut launcher.override_text,
+                FOLDER_FIELD_WIDTH_PX,
+                FOLDER_HINT,
+                small_font(),
+            )
+        })
+        .inner;
+    if response.lost_focus() && ui.input(|input| input.key_pressed(eframe::egui::Key::Enter)) {
+        launcher.apply_override();
+    }
+    ui.add_space(BLOCK_GAP_PX);
+}
+
+fn draw_command<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) -> PageAction {
+    let flow = &launcher.game_setup;
+    let size = vec2(COMMAND_SIZE_PX.0, COMMAND_SIZE_PX.1);
+    ui.horizontal(|ui| {
+        ui.add_space(TEXT_LEFT_PX);
+        if flow.running() {
+            let enabled = !flow.cancel_requested();
+            let clicked =
+                command_button(ui, CANCEL_LABEL, (size.x, size.y), false, enabled).clicked();
+            return if clicked {
+                PageAction::Cancel
+            } else {
+                PageAction::None
+            };
+        }
+        let label = match flow.phase() {
+            SetupPhase::Cancelled | SetupPhase::Failed => RESUME_LABEL,
+            SetupPhase::Idle | SetupPhase::Running | SetupPhase::Completed => SET_UP_AND_PLAY_LABEL,
+        };
+        let clicked = command_button(
+            ui,
+            label,
+            (size.x, size.y),
+            true,
+            launcher.setup_can_start(),
+        )
+        .clicked();
+        if clicked {
+            PageAction::Start
+        } else {
+            PageAction::None
+        }
+    })
+    .inner
+}
+
+fn one_short_line(message: &str) -> String {
+    let first = message.lines().next().unwrap_or_default();
+    if first.chars().count() <= ERROR_MAX_CHARS {
+        return first.to_owned();
+    }
+    let kept: String = first.chars().take(ERROR_MAX_CHARS).collect();
+    format!("{kept}…")
+}
