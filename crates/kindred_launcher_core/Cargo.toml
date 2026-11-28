@@ -10,6 +10,11 @@ autotests = false
 name = "all"
 path = "tests/all.rs"
 
+[[bin]]
+name = "kindred_fake_setup_child"
+path = "tests/fake_setup_child/main.rs"
+test = false
+
 [dependencies]
 dirs = { workspace = true }
 ed25519-dalek = { workspace = true }

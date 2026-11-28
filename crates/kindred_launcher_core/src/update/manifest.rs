@@ -12,6 +12,8 @@ pub struct Manifest {
     pub commit_time: u64,
     #[serde(default)]
     pub built_at: u64,
+    #[serde(default)]
+    pub version: Option<String>,
     pub files: Vec<ManifestFile>,
 }
 
@@ -31,6 +33,8 @@ pub struct ManifestFile {
 pub enum FileKind {
     Launcher,
     Hook,
+    Binary,
+    Source,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
