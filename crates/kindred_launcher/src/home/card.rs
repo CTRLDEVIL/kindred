@@ -1,0 +1,94 @@
+use std::path::{Path, PathBuf};
+
+use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::install::{
+    Ledger, ModStatus, dll_next_to_executable, mod_status, newer_dll, newest_cached_ci_dll,
+    sha256_file,
+};
+use kindred_launcher_core::steam::{GameInstall, detect_game};
+
+use crate::saved::{SavedConfig, cache_dir};
+
+const SHORT_BUILD_CHARS: usize = 8;
+
+#[derive(Debug)]
+pub struct GameCard<G: GameProfile + 'static> {
+    pub profile: &'static G,
+    pub install: Option<GameInstall<G>>,
+    pub dll_source: Option<PathBuf>,
+    pub mod_status: ModStatus,
+    pub installed_build: Option<String>,
+    pub ready_build: Option<String>,
+    pub exe_supported: bool,
+}
+
+impl<G: GameProfile + 'static> Clone for GameCard<G> {
+    fn clone(&self) -> Self {
+        Self {
+            profile: self.profile,
+            install: self.install.clone(),
+            dll_source: self.dll_source.clone(),
+            mod_status: self.mod_status,
+            installed_build: self.installed_build.clone(),
+            ready_build: self.ready_build.clone(),
+            exe_supported: self.exe_supported,
+        }
+    }
+}
+
+impl<G: GameProfile + 'static> PartialEq for GameCard<G> {
+    fn eq(&self, other: &Self) -> bool {
+        self.profile.game_id() == other.profile.game_id()
+            && self.install == other.install
+            && self.dll_source == other.dll_source
+            && self.mod_status == other.mod_status
+            && self.installed_build == other.installed_build
+            && self.ready_build == other.ready_build
+            && self.exe_supported == other.exe_supported
+    }
+}
+
+impl<G: GameProfile + 'static> Eq for GameCard<G> {}
+
+pub fn build_card<G: GameProfile + 'static, S>(
+    profile: &'static G,
+    config: &SavedConfig<S>,
+    ledger_file: Option<&Path>,
+) -> GameCard<G> {
+    let install = detect_game(profile, config.game_dir_for(profile).map(PathBuf::as_path));
+    let dll_source = newer_dll(
+        dll_next_to_executable(profile),
+        cache_dir().and_then(|dir| newest_cached_ci_dll(profile, &dir)),
+    );
+    let status = match (&install, ledger_file) {
+        (Some(game), Some(ledger)) => mod_status(
+            profile,
+            &game.game_dir,
+            dll_source.as_deref(),
+            &Ledger::new(ledger),
+        ),
+        _ => ModStatus::NotInstalled,
+    };
+    let installed_build = install
+        .as_ref()
+        .filter(|_| matches!(status, ModStatus::Current | ModStatus::Outdated))
+        .and_then(|game| sha256_file(&game.game_dir.join(profile.loader_dll_name())).ok())
+        .map(|hash| hash.chars().take(SHORT_BUILD_CHARS).collect());
+    let ready_build = dll_source
+        .as_deref()
+        .filter(|_| status == ModStatus::Outdated)
+        .and_then(|dll| sha256_file(dll).ok())
+        .map(|hash| hash.chars().take(SHORT_BUILD_CHARS).collect());
+    let exe_supported = install
+        .as_ref()
+        .is_some_and(GameInstall::exe_build_supported);
+    GameCard {
+        profile,
+        install,
+        dll_source,
+        mod_status: status,
+        installed_build,
+        ready_build,
+        exe_supported,
+    }
+}

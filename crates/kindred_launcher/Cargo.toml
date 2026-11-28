@@ -4,11 +4,34 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[[test]]
+name = "snapshots"
+path = "tests/snapshots.rs"
+required-features = ["snapshots"]
 
 [dependencies]
+chrono = { workspace = true }
+dirs = { workspace = true }
 eframe = { workspace = true }
+image = { workspace = true }
+kindred_hook = { workspace = true }
 kindred_launcher_core = { workspace = true }
 kindred_ui_style = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true, features = ["display"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", default-features = false }
+kindred_wire = { workspace = true }
+
+[features]
+snapshots = ["egui_kittest/wgpu"]
 
 [lints]
 workspace = true

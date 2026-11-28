@@ -1,6 +1,13 @@
+pub mod home;
+pub mod launcher;
 pub mod motion;
+pub mod pages;
 pub mod palette;
 pub mod parts;
+pub mod platform;
+pub mod saved;
+pub mod setup;
 pub mod style;
 pub mod tasks;
 pub mod theme;
+pub mod window;
