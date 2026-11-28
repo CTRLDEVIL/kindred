@@ -5,8 +5,6 @@ use crate::lobby::auto::{auto_pick_save, auto_ready, auto_start};
 use crate::lobby::{LaunchRequest, LobbyGame, LobbyLinkView};
 use crate::two_copies::CopyRole;
 
-const GAME_STARTED_NOTE: &str = "Asked Steam to start your game.";
-
 pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
     let saves = S::scan_saves(launcher);
     launcher.lobby.saves = saves;
@@ -147,7 +145,7 @@ fn start_game<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest)
     match S::launch(launcher, request) {
         Ok(()) => {
             launcher.lobby.started = true;
-            launcher.lobby.note = Some(GAME_STARTED_NOTE.to_owned());
+            launcher.lobby.note = Some(S::started_note(launcher, request));
         }
         Err(error) => launcher.lobby.note = Some(error),
     }
