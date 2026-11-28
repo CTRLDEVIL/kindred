@@ -34,12 +34,6 @@ impl std::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-pub fn game_folder() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-}
-
 impl LinkFiles {
     pub fn read_config_text(&self, folder: &Path) -> Result<Option<String>, ConfigError> {
         let names = std::iter::once(self.config_file_name)
@@ -64,6 +58,12 @@ impl LinkFiles {
             .or_else(|| from_config().filter(|path| !path.trim().is_empty()))
             .unwrap_or_else(|| self.log_file_name.to_owned())
     }
+}
+
+pub fn game_folder() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
 }
 
 pub fn parse_env_number<T: std::str::FromStr>(key: &str, text: &str) -> Result<T, ConfigError> {

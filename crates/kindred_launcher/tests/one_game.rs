@@ -29,9 +29,6 @@ const SOLO_ROW_TEXT_LEFT_PX: f32 = 24.0;
 const SOLO_ROW_TEXT_TOP_PX: f32 = 40.0;
 const SOLO_ROW_TEXT_HEIGHT_PX: f32 = 80.0;
 
-#[derive(Debug)]
-pub struct SoloGame;
-
 pub static SOLO_GAME: SoloGame = SoloGame;
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
@@ -107,6 +104,17 @@ pub static SOLO_APP: AppIdentity = AppIdentity {
     games: &SOLO_PROFILES,
 };
 
+#[derive(Debug)]
+pub struct SoloGame;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoloSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nickname: Option<String>,
+}
+
+pub struct SoloSession;
+
 impl GameProfile for SoloGame {
     fn game_id(&self) -> &'static str {
         SOLO_GAME_ID
@@ -159,14 +167,6 @@ impl GameProfile for SoloGame {
         }
     }
 }
-
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SoloSettings {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nickname: Option<String>,
-}
-
-pub struct SoloSession;
 
 impl Session for SoloSession {
     type Game = SoloGame;

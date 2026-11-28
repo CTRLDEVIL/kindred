@@ -10,6 +10,8 @@ use crate::config::{
     SECOND_LAUNCHER_DIR_NAME,
 };
 
+static PROCESS_HOME: OnceLock<Option<ConfigHome>> = OnceLock::new();
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigRole {
     First,
@@ -25,19 +27,17 @@ pub struct ConfigHome {
     lock: Option<File>,
 }
 
-impl ConfigHome {
-    pub fn holds_lock(&self) -> bool {
-        self.lock.is_some()
-    }
-}
-
 enum LockOutcome {
     Held(File),
     TakenByAnother,
     Unavailable,
 }
 
-static PROCESS_HOME: OnceLock<Option<ConfigHome>> = OnceLock::new();
+impl ConfigHome {
+    pub fn holds_lock(&self) -> bool {
+        self.lock.is_some()
+    }
+}
 
 pub fn process_config_home(app: &AppIdentity) -> Option<&'static ConfigHome> {
     PROCESS_HOME

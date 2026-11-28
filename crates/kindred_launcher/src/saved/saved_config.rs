@@ -5,10 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use kindred_launcher_core::{GameProfile, LauncherScale};
 
-pub trait GameSettings: Default + Serialize + serde::de::DeserializeOwned {}
-
-impl<G: Default + Serialize + serde::de::DeserializeOwned> GameSettings for G {}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedConfig<G> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -30,6 +26,10 @@ pub struct SavedConfig<G> {
     #[serde(flatten)]
     pub game: G,
 }
+
+pub trait GameSettings: Default + Serialize + serde::de::DeserializeOwned {}
+
+impl<G: Default + Serialize + serde::de::DeserializeOwned> GameSettings for G {}
 
 impl<G: Default> Default for SavedConfig<G> {
     fn default() -> Self {
