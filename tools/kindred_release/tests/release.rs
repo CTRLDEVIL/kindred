@@ -73,3 +73,30 @@ fn an_unknown_command_or_missing_flag_is_a_usage_error() {
     assert!(run(&arguments(&["sign", "manifest.json"])).is_err());
     assert!(run(&[]).is_err());
 }
+
+#[test]
+fn notes_render_the_manifest_changes_as_release_notes() {
+    let dir = fresh_dir("notes");
+    let manifest = dir.join("manifest.json");
+    fs::write(
+        &manifest,
+        br#"{"channel":"release","commit":"abc","version":"v1.2.0","changes_schema":1,"changes":[
+            {"kind":"fix","text":"The lobby no longer drops a guest"},
+            {"kind":"feature","text":"Free roam","link":"https://example.invalid/42"},
+            {"kind":"perf","text":"Faster warm-up"}],"files":[]}"#,
+    )
+    .unwrap();
+    let notes = run(&arguments(&["notes", manifest.to_str().unwrap()])).unwrap();
+    assert_eq!(
+        notes,
+        "## What's new in v1.2.0\n\n### New\n\n- Free roam ([details](https://example.invalid/42))\n\n### Fixed\n\n- The lobby no longer drops a guest\n\n### Faster\n\n- Faster warm-up"
+    );
+}
+
+#[test]
+fn notes_refuse_a_file_that_is_not_a_manifest() {
+    let dir = fresh_dir("notes_bad");
+    let manifest = dir.join("manifest.json");
+    fs::write(&manifest, b"not json").unwrap();
+    assert!(run(&arguments(&["notes", manifest.to_str().unwrap()])).is_err());
+}

@@ -1,12 +1,14 @@
 mod flow;
 mod phase;
 mod row;
+mod search_view;
 mod view;
 mod words;
 
 pub use flow::SetupFlow;
 pub use phase::SetupPhase;
 pub use row::{StepRow, StepState};
+pub use search_view::draw_game_search;
 pub use view::draw_setup_page;
 pub use words::step_word;
 

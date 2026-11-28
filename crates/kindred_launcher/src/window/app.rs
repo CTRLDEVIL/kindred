@@ -23,6 +23,7 @@ impl<S: Session> LauncherApp<S> {
         let mut launcher = Launcher::load(config);
         let arguments: Vec<String> = std::env::args().skip(1).collect();
         let restart = RestartRequest::from_arguments(&arguments);
+        launcher.updater.load_whats_new();
         if let Some(short) = restart.updated_to.clone() {
             launcher.updater.state = UpdateState::Updated(short);
         }

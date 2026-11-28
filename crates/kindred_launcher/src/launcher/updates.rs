@@ -7,7 +7,7 @@ use kindred_launcher_core::install::{ModStatus, game_running};
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::{
-    AvailableUpdate, PayloadTarget, ReinstallDecision, UpdateError, reinstall_decision,
+    AvailableUpdate, PayloadTarget, ReinstallDecision, UpdateError, WhatsNew, reinstall_decision,
     short_commit, untouched_install_line,
 };
 
@@ -22,7 +22,7 @@ use crate::platform::{
     apply_hook_update, apply_update, build_config, check_for_update, fetch_release,
     install_game_payload, own_build,
 };
-use crate::saved::setup_work_dir;
+use crate::saved::{data_dir, setup_work_dir};
 use crate::setup::{dev_build, identity};
 use crate::tasks::Task;
 
@@ -53,11 +53,17 @@ pub struct Updater {
     exe_before_update: Option<PathBuf>,
     bootstrap_task: Option<Task<ApplyResult>>,
     bootstrap_tried_for: Vec<PathBuf>,
+    pub whats_new: Option<WhatsNew>,
+    whats_new_of_update: Option<WhatsNew>,
 }
 
 impl Updater {
     pub fn bootstrapping(&self) -> bool {
         self.bootstrap_task.is_some()
+    }
+
+    pub fn load_whats_new(&mut self) {
+        self.whats_new = data_dir().and_then(|dir| WhatsNew::load_from(&dir));
     }
 }
 
@@ -238,6 +244,7 @@ impl<S: Session> Launcher<S> {
             })
             .collect();
         let payload = self.payload_targets();
+        self.updater.whats_new_of_update = Some(WhatsNew::of_update(&update));
         self.updater.state = UpdateState::Updating;
         self.updater.updating_to = Some(short_commit(&update.manifest.commit).to_owned());
         self.updater.exe_before_update = Some(exe.clone());
@@ -319,6 +326,15 @@ impl<S: Session> Launcher<S> {
                 let short = self.updater.updating_to.take().unwrap_or_default();
                 self.log.push(format!("Mod updated to {short}"));
                 self.updater.state = UpdateState::Updated(short.clone());
+                if let Some(whats_new) = self.updater.whats_new_of_update.take() {
+                    if let Some(dir) = data_dir()
+                        && let Err(error) = whats_new.save_in(&dir)
+                    {
+                        self.log
+                            .push(format!("could not keep the list of changes: {error}"));
+                    }
+                    self.updater.whats_new = Some(whats_new);
+                }
                 if dev_build() {
                     self.refresh();
                 } else {

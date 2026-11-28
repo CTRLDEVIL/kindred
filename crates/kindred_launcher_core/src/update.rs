@@ -1,6 +1,7 @@
 mod apply;
 mod build_env;
 mod build_identity;
+mod changes;
 mod channel;
 mod check;
 mod decision;
@@ -12,12 +13,14 @@ mod payload;
 mod reinstall;
 mod signature;
 mod source;
+mod whats_new;
 
 pub use apply::{
     apply_hook_update, apply_hook_update_with_payload, apply_update, apply_update_with_payload,
     restore_hook_dll, swap_in_hook_dll,
 };
 pub use build_env::new_name_or_old;
+pub use changes::{ChangeEntry, ChangeKind, lenient_changes, release_notes_text};
 pub use channel::{
     BuildConfig, BuildInputs, Channel, build_config, channel_label, has_dev_channel,
     own_channel_label, resolve_build_config,
@@ -37,7 +40,10 @@ pub use payload::{
 pub use reinstall::{ReinstallDecision, reinstall_decision, untouched_install_line};
 pub use signature::verify_manifest_signature;
 pub use source::{UpdateSource, is_github_source};
+pub use whats_new::WhatsNew;
 
+pub const CHANGES_SCHEMA_VERSION: u32 = 1;
+pub const WHATS_NEW_FILE_NAME: &str = "whats_new.json";
 pub const RELEASE_CHANNEL_NAME: &str = "release";
 pub const MANIFEST_SIGNATURE_SUFFIX: &str = ".sig";
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;

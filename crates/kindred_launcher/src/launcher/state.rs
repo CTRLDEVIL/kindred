@@ -14,8 +14,8 @@ use kindred_launcher_core::steam::GameInstall;
 use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, build_card};
 use crate::launcher::{
-    ActionReport, DevArgs, LogUploader, Screen, Session, Updater, ledger_path, run_install,
-    run_uninstall,
+    ActionReport, DevArgs, GameSearch, LogUploader, Screen, Session, Updater, ledger_path,
+    run_install, run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::prerequisites::PrerequisiteStep;
@@ -58,6 +58,7 @@ pub struct Launcher<S: Session> {
     pub lobby: LobbyState,
     pub prerequisites: PrerequisiteStep,
     pub game_setup: SetupFlow,
+    pub game_search: GameSearch,
     pub session: S,
 }
 
@@ -119,6 +120,7 @@ impl<S: Session> Launcher<S> {
             lobby: LobbyState::default(),
             prerequisites: PrerequisiteStep::default(),
             game_setup: SetupFlow::default(),
+            game_search: GameSearch::default(),
             session,
         }
     }
@@ -169,6 +171,7 @@ impl<S: Session> Launcher<S> {
         self.tick_updates(ctx);
         self.tick_prerequisites();
         self.tick_setup();
+        self.tick_game_search();
         self.tick_log_upload(ctx);
         S::poll_background(self);
         self.step_two_copies(now_seconds);

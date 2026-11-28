@@ -20,10 +20,8 @@ path = "tests/all.rs"
 [dependencies]
 ed25519-dalek = { workspace = true }
 getrandom = "0.4"
-thiserror = { workspace = true }
-
-[dev-dependencies]
 kindred_launcher_core = { workspace = true }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true
