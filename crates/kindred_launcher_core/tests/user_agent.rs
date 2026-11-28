@@ -10,6 +10,8 @@ static GAMES: [&dyn kindred_launcher_core::GameProfile; 1] = [&MADE_UP_GAME];
 
 fn identity(version: Option<&'static str>) -> AppIdentity {
     AppIdentity {
+        display_name: "Made Up",
+        launcher_version: "0.0.1",
         app_dir_name: "madeup",
         old_app_dir_names: &[],
         env_prefixes: EnvPrefixes {
@@ -17,6 +19,7 @@ fn identity(version: Option<&'static str>) -> AppIdentity {
             legacy: "MADE_UP_",
         },
         user_agent_name: USER_AGENT_NAME,
+        user_reg_backup_suffix: "madeup.bak",
         log_bundle_title: "madeup log bundle",
         github_repo: "nobody/madeup",
         release_update_url: "https://example.invalid/manifest.json",

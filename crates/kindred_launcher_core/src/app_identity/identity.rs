@@ -7,10 +7,13 @@ const UNKNOWN_VERSION: &str = "unknown";
 
 #[derive(Debug, Clone, Copy)]
 pub struct AppIdentity {
+    pub display_name: &'static str,
+    pub launcher_version: &'static str,
     pub app_dir_name: &'static str,
     pub old_app_dir_names: &'static [&'static str],
     pub env_prefixes: EnvPrefixes,
     pub user_agent_name: &'static str,
+    pub user_reg_backup_suffix: &'static str,
     pub log_bundle_title: &'static str,
     pub github_repo: &'static str,
     pub release_update_url: &'static str,

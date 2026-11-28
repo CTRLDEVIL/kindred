@@ -4,7 +4,10 @@ use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
 use kindred_wire::EnvPrefixes;
 
+use crate::banner_art::{ArtFocus, BannerFacts};
+
 const DLL_SUFFIX: &str = ".dll";
+const NEUTRAL_ART_FOCUS: ArtFocus = ArtFocus { x: 0.5, y: 0.5 };
 
 pub trait GameProfile: Debug + Sync {
     fn game_id(&self) -> &'static str;
@@ -17,6 +20,21 @@ pub trait GameProfile: Debug + Sync {
     fn hook_dll_name(&self) -> &'static str;
     fn env_prefixes(&self) -> EnvPrefixes;
     fn link_files(&self) -> LinkFiles;
+
+    fn banner(&self) -> BannerFacts {
+        BannerFacts {
+            tags: &[],
+            focus: NEUTRAL_ART_FOCUS,
+        }
+    }
+
+    fn game_dir_in_legacy_config_field(&self) -> bool {
+        false
+    }
+
+    fn supports_install(&self) -> bool {
+        true
+    }
 
     fn loader_dll_stem(&self) -> &'static str {
         let name = self.loader_dll_name();
