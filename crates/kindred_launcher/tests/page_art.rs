@@ -1,8 +1,9 @@
 use eframe::egui::{Color32, ColorImage, Context, FontFamily};
 use kindred_launcher::home::{BannerArtState, BannerArtStore};
+use kindred_launcher::pages::game_title_job;
 use kindred_launcher::style::{medium_family, title_family_or};
 use kindred_launcher::theme::set_theme;
-use kindred_ui_style::KINDRED_THEME;
+use kindred_ui_style::{KINDRED_THEME, TitleFace};
 
 const BANNER_SIDE_PX: usize = 8;
 const GAME_ID: &str = "page-art-game";
@@ -44,4 +45,20 @@ fn titles_keep_their_own_font_when_the_theme_sets_no_display_face() {
         title_family_or(FontFamily::Proportional),
         FontFamily::Proportional
     );
+}
+
+#[test]
+fn extra_letter_spacing_widens_the_title_and_zero_leaves_it_alone() {
+    set_theme(&KINDRED_THEME);
+    assert_eq!(KINDRED_THEME.title_extra_letter_spacing_px, 0.0);
+    let spacing_of = |extra: f32, face: TitleFace| {
+        game_title_job("Title", face, 20.0, 12.0, Color32::WHITE, extra).sections[0]
+            .format
+            .extra_letter_spacing
+    };
+    for face in [TitleFace::Serif, TitleFace::SpacedCapitals] {
+        let plain = spacing_of(0.0, face);
+        assert_eq!(spacing_of(1.5, face), plain + 1.5);
+    }
+    assert_eq!(spacing_of(0.0, TitleFace::Serif), 0.0);
 }

@@ -73,6 +73,7 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
     let theme = Theme {
         palette: grey_palette(),
         display_face: None,
+        title_extra_letter_spacing_px: 0.0,
         serif_face: SerifFace {
             family_name: "Test Serif",
             bytes: &[],

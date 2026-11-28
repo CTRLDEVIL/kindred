@@ -9,6 +9,7 @@ pub struct Theme {
     pub palette: Palette,
     pub serif_face: SerifFace,
     pub display_face: Option<DisplayFace>,
+    pub title_extra_letter_spacing_px: f32,
     pub art_tint: [u8; 4],
     pub game_looks: &'static [GameLook],
     pub console_strings: ConsoleStrings,
