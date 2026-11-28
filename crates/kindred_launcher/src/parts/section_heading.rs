@@ -6,7 +6,7 @@ use kindred_ui_style::{
 
 use crate::palette::{ink, ink_muted};
 use crate::parts::{double_rule, paint_label_mark};
-use crate::style::{CAPS_LETTER_SPACING_EM, caps_font, medium_family};
+use crate::style::{CAPS_LETTER_SPACING_EM, caps_font, medium_family, title_family_or};
 use crate::theme::controls;
 
 use super::spaced_caps::{caps_galley, label_job};
@@ -34,7 +34,7 @@ fn draw_heading(ui: &mut Ui, title: &str, right_note: Option<&str>) {
         ink(),
     );
     let font = caps_font();
-    let title_font = FontId::new(font.size, medium_family());
+    let title_font = FontId::new(font.size, title_family_or(medium_family()));
     let title = painter.layout_job(label_job(title, title_font, ink(), CAPS_LETTER_SPACING_EM));
     let text_left = if controls().has_mark() {
         rect.left() + HEADING_SQUARE_SIDE_PX + HEADING_SQUARE_TO_TEXT_PX

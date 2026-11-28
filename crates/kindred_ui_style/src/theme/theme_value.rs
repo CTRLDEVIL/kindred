@@ -1,4 +1,6 @@
-use super::{ConsoleStrings, ControlStyle, GameLook, GameMark, Palette, SerifFace, TitleFace};
+use super::{
+    ConsoleStrings, ControlStyle, DisplayFace, GameLook, GameMark, Palette, SerifFace, TitleFace,
+};
 
 const NEUTRAL_GAME_ID: &str = "";
 
@@ -6,6 +8,7 @@ const NEUTRAL_GAME_ID: &str = "";
 pub struct Theme {
     pub palette: Palette,
     pub serif_face: SerifFace,
+    pub display_face: Option<DisplayFace>,
     pub art_tint: [u8; 4],
     pub game_looks: &'static [GameLook],
     pub console_strings: ConsoleStrings,
@@ -13,6 +16,10 @@ pub struct Theme {
 }
 
 impl Theme {
+    pub fn display_family_name(&self) -> Option<&'static str> {
+        self.display_face.map(|face| face.family_name)
+    }
+
     pub fn look_of(&self, game_id: &str) -> GameLook {
         self.game_looks
             .iter()

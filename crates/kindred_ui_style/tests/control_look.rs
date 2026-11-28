@@ -1,7 +1,7 @@
 use kindred_ui_style::{
-    BarTitleFont, ConsoleStrings, ControlLook, GameLook, GameMark, KINDRED_THEME, LabelMark,
-    OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace,
-    Theme, TitleFace, TitleRule,
+    BarTitleFont, ConsoleStrings, ControlLook, DisplayFace, GameLook, GameMark, KINDRED_THEME,
+    LabelMark, OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette,
+    SerifFace, Theme, TitleFace, TitleRule,
 };
 
 #[test]
@@ -72,6 +72,7 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
     }];
     let theme = Theme {
         palette: grey_palette(),
+        display_face: None,
         serif_face: SerifFace {
             family_name: "Test Serif",
             bytes: &[],
@@ -88,6 +89,19 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
     assert_eq!(theme.look_of("listed").mark, GameMark::Diamond);
     assert_eq!(theme.look_of("other").mark, GameMark::Circle);
     assert_eq!(theme.look_of("other").title_face, TitleFace::SpacedCapitals);
+}
+
+#[test]
+fn a_theme_has_a_display_family_only_when_it_sets_a_display_face() {
+    let with_face = Theme {
+        display_face: Some(DisplayFace {
+            family_name: "Test Display",
+            bytes: &[],
+        }),
+        ..KINDRED_THEME
+    };
+    assert_eq!(with_face.display_family_name(), Some("Test Display"));
+    assert_eq!(KINDRED_THEME.display_family_name(), None);
 }
 
 #[test]

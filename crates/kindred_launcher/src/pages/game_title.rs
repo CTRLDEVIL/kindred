@@ -4,7 +4,7 @@ use eframe::egui::{Color32, FontId};
 use kindred_ui_style::TitleFace;
 
 use crate::parts::spaced_job;
-use crate::style::{light_family, serif_family};
+use crate::style::{light_family, serif_family, title_family_or};
 
 const SPACED_TITLE_LETTER_SPACING_EM: f32 = 0.26;
 
@@ -16,10 +16,15 @@ pub fn game_title_job(
     color: Color32,
 ) -> LayoutJob {
     match face {
-        TitleFace::Serif => spaced_job(name, FontId::new(serif_size, serif_family()), color, 0.0),
+        TitleFace::Serif => spaced_job(
+            name,
+            FontId::new(serif_size, title_family_or(serif_family())),
+            color,
+            0.0,
+        ),
         TitleFace::SpacedCapitals => spaced_job(
             &name.to_uppercase(),
-            FontId::new(caps_size, light_family()),
+            FontId::new(caps_size, title_family_or(light_family())),
             color,
             SPACED_TITLE_LETTER_SPACING_EM,
         ),

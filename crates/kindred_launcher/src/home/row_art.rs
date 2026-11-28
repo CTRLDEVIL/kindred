@@ -1,8 +1,9 @@
 use eframe::egui::epaint::RectShape;
-use eframe::egui::{Mesh, Painter, Rect, TextureHandle, pos2};
+use eframe::egui::{Painter, Rect, TextureHandle, pos2};
 use kindred_launcher_core::banner_art::{ArtFocus, crop_around_focus, fade_alpha};
 
 use crate::palette::{from_shared, ground};
+use crate::parts::{FadeAxis, paint_fade_cover};
 use crate::theme::theme;
 
 const FADE_SOLID_PX: f32 = 96.0;
@@ -11,7 +12,7 @@ const FOCUS_CLEAR_FROM_PX: f32 = 280.0;
 const FADE_FLOOR_ALPHA: f32 = 0.22;
 const POINTED_FADE_FLOOR_ALPHA: f32 = 0.06;
 const POINTED_RAMP_LIFT: f32 = 0.2;
-const FADE_VERTEX_COLUMNS: usize = 17;
+const FADE_VERTEX_COLUMNS: usize = 129;
 const FOCUS_SHARE_OF_CLEAR_PART: f32 = 0.6;
 const FOCUS_ANCHOR_Y: f32 = 0.5;
 
@@ -44,34 +45,30 @@ pub fn paint_row_art(
     let uv = Rect::from_min_max(pos2(crop.min_u, crop.min_v), pos2(crop.max_u, crop.max_v));
     let tint = from_shared(theme().art_tint).gamma_multiply(light.shown);
     painter.add(RectShape::filled(art_rect, 0.0, tint).with_texture(art.id(), uv));
-    painter.add(cover_mesh(art_rect, light.brightened));
+    paint_cover(painter, art_rect, light.brightened);
 }
 
-fn cover_mesh(art_rect: Rect, brightened: f32) -> Mesh {
+fn paint_cover(painter: &Painter, art_rect: Rect, brightened: f32) {
     let floor = FADE_FLOOR_ALPHA + (POINTED_FADE_FLOOR_ALPHA - FADE_FLOOR_ALPHA) * brightened;
     let ramp_width = art_rect.width() - FADE_SOLID_PX;
-    let mut columns = vec![(art_rect.left(), 1.0)];
+    let solid = Rect::from_min_max(
+        art_rect.min,
+        pos2(art_rect.left() + FADE_SOLID_PX, art_rect.bottom()),
+    );
+    painter.add(RectShape::filled(solid, 0.0, ground()));
     let last = FADE_VERTEX_COLUMNS - 1;
-    for index in 0..=last {
-        let at = index as f32 / last as f32;
-        // The ramp starts part way into the eased curve, so the cover begins to thin at once.
-        let eased = fade_alpha(FADE_EASE_START + (1.0 - FADE_EASE_START) * at)
-            / fade_alpha(FADE_EASE_START);
-        let x = art_rect.left() + FADE_SOLID_PX + at * ramp_width;
-        // Under the pointer the cover thins further the farther it is from the text.
-        let lift = 1.0 - POINTED_RAMP_LIFT * brightened * at;
-        columns.push((x, floor + (1.0 - floor) * eased * lift));
-    }
-    let mut mesh = Mesh::default();
-    for (index, (x, alpha)) in columns.into_iter().enumerate() {
-        let color = ground().gamma_multiply(alpha);
-        mesh.colored_vertex(pos2(x, art_rect.top()), color);
-        mesh.colored_vertex(pos2(x, art_rect.bottom()), color);
-        if index > 0 {
-            let top_right = (index * 2) as u32;
-            mesh.add_triangle(top_right - 2, top_right - 1, top_right);
-            mesh.add_triangle(top_right - 1, top_right, top_right + 1);
-        }
-    }
-    mesh
+    let stops: Vec<(f32, f32)> = (0..=last)
+        .map(|index| {
+            let at = index as f32 / last as f32;
+            // The ramp starts part way into the eased curve, so the cover begins to thin at once.
+            let eased = fade_alpha(FADE_EASE_START + (1.0 - FADE_EASE_START) * at)
+                / fade_alpha(FADE_EASE_START);
+            let x = art_rect.left() + FADE_SOLID_PX + at * ramp_width;
+            // Under the pointer the cover thins further the farther it is from the text.
+            let lift = 1.0 - POINTED_RAMP_LIFT * brightened * at;
+            (x, floor + (1.0 - floor) * eased * lift)
+        })
+        .collect();
+    let ramp = Rect::from_min_max(pos2(solid.right(), art_rect.top()), art_rect.max);
+    paint_fade_cover(painter, ramp, FadeAxis::Horizontal, &stops);
 }

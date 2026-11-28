@@ -1,7 +1,7 @@
 use eframe::egui::{Context, Rect, RichText, Ui, UiBuilder, vec2};
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
-use kindred_launcher::home::{GameCard, card_view};
+use kindred_launcher::home::{BannerArtState, GameCard, RowArtLight, card_view, paint_row_art};
 use kindred_launcher::launcher::{
     Launcher, OwnGameState, RestartRequest, Screen, Session, SettingsSlot,
 };
@@ -278,11 +278,25 @@ impl Session for SoloSession {
     fn draw_home_row(
         ui: &mut Ui,
         rect: Rect,
-        _launcher: &mut Launcher<Self>,
+        launcher: &mut Launcher<Self>,
         _forms: &mut (),
         card: &GameCard<SoloGame>,
         _switch_locked: bool,
     ) {
+        if let BannerArtState::Ready(art) =
+            launcher.banner_art.state(ui.ctx(), card.profile.game_id())
+        {
+            paint_row_art(
+                ui.painter(),
+                rect,
+                &art.colour,
+                card.profile.banner().focus,
+                RowArtLight {
+                    shown: 1.0,
+                    brightened: 0.0,
+                },
+            );
+        }
         let view = card_view(card, None);
         let text_rect = Rect::from_min_size(
             rect.min + vec2(SOLO_ROW_TEXT_LEFT_PX, SOLO_ROW_TEXT_TOP_PX),

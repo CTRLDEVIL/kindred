@@ -4,6 +4,7 @@ mod control_shape;
 mod copy_line;
 mod double_rule;
 mod fact_line;
+mod fade_cover;
 mod field_line;
 mod grid_ground;
 mod hatching;
@@ -30,6 +31,7 @@ pub use control_shape::{
 pub use copy_line::{copy_line, copy_line_id, copy_line_inked};
 pub use double_rule::{DOUBLE_RULE_HEIGHT_PX, double_rule, paint_double_rule};
 pub use fact_line::fact_line;
+pub use fade_cover::{FadeAxis, paint_fade_cover};
 pub use field_line::field_line;
 pub use grid_ground::paint_grid_ground;
 pub use hatching::{HATCH_STEP_ALONG_PX, paint_hatching, paint_hatching_shifted};

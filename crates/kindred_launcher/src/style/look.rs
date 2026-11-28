@@ -82,6 +82,12 @@ pub fn serif_family() -> FontFamily {
     FontFamily::Name(theme().serif_face.family_name.into())
 }
 
+pub fn title_family_or(fallback: FontFamily) -> FontFamily {
+    theme()
+        .display_family_name()
+        .map_or(fallback, |name| FontFamily::Name(name.into()))
+}
+
 pub fn light_family() -> FontFamily {
     FontFamily::Name(SANS_LIGHT_FONT_NAME.into())
 }
@@ -92,7 +98,10 @@ pub fn medium_family() -> FontFamily {
 
 /// A small heading for pages not yet drawn with the section heading: medium capitals.
 pub fn heading_text(text: impl Into<String>) -> RichText {
-    RichText::new(text.into().to_uppercase()).font(FontId::new(CAPS_FONT_SIZE_PX, medium_family()))
+    RichText::new(text.into().to_uppercase()).font(FontId::new(
+        CAPS_FONT_SIZE_PX,
+        title_family_or(medium_family()),
+    ))
 }
 
 pub fn body_font() -> FontId {
@@ -122,7 +131,10 @@ fn install_launcher_fonts(ctx: &Context) {
         (SANS_LIGHT_FONT_NAME, SANS_LIGHT_FONT_BYTES),
         (SANS_MEDIUM_FONT_NAME, SANS_MEDIUM_FONT_BYTES),
     ];
-    for (name, bytes) in faces {
+    let display = theme()
+        .display_face
+        .map(|face| (face.family_name, face.bytes));
+    for (name, bytes) in faces.into_iter().chain(display) {
         fonts
             .font_data
             .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
@@ -133,11 +145,15 @@ fn install_launcher_fonts(ctx: &Context) {
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    for (family, name) in [
+    let display_family = theme()
+        .display_family_name()
+        .map(|name| (title_family_or(FontFamily::Proportional), name));
+    let named = [
         (serif_family(), theme().serif_face.family_name),
         (light_family(), SANS_LIGHT_FONT_NAME),
         (medium_family(), SANS_MEDIUM_FONT_NAME),
-    ] {
+    ];
+    for (family, name) in named.into_iter().chain(display_family) {
         let mut list = vec![name.to_owned()];
         list.extend(fallback.iter().cloned());
         fonts.families.insert(family, list);

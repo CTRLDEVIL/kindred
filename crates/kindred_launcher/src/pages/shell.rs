@@ -7,6 +7,7 @@ use crate::launcher::Session;
 use crate::motion::{mark_page, set_motion};
 use crate::pages::home::draw_home;
 use crate::pages::logs::draw_logs;
+use crate::pages::page_art::paint_page_art;
 use crate::pages::top_bar::{TOP_BAR_HEIGHT_PX, draw_home_bar, draw_logs_bar};
 use crate::palette::ground;
 use crate::parts::{DOUBLE_RULE_HEIGHT_PX, paint_double_rule, paint_grid_ground};
@@ -45,6 +46,7 @@ pub fn draw<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms: &mut S::
                 whole.right_bottom(),
             );
             paint_grid_ground(painter, ground);
+            paint_page_art(painter, ground, launcher);
             let page = Rect::from_min_max(
                 pos2(
                     ground.left() + SIDE_GUTTER_PX,
