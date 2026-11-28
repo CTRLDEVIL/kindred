@@ -1,8 +1,10 @@
 use kindred_launcher_core::self_check::{
-    SELF_CHECK_MISSING_EXIT_CODE, SELF_CHECK_READY_EXIT_CODE, SelfCheckReport, add_launch_section,
+    SELF_CHECK_MISSING_EXIT_CODE, SELF_CHECK_READY_EXIT_CODE, SelfCheckReport, add_build_lines,
+    add_launch_section,
 };
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
+use kindred_launcher_core::update::{BuildConfig, Channel};
 
 use crate::made_up_game::MADE_UP_GAME;
 
@@ -59,4 +61,38 @@ fn a_steam_game_without_a_compat_folder_names_what_to_do() {
         report.problems()[0].contains("start the game once from Steam"),
         "{text}"
     );
+}
+
+#[test]
+fn build_lines_state_channel_version_commit_and_commit_time_one_per_line() {
+    let config = BuildConfig {
+        channel: Channel::Release,
+        version: "v0.2.0".to_owned(),
+        update_url: None,
+        log_token: None,
+        public_key_hex: String::new(),
+    };
+    let mut report = SelfCheckReport::default();
+    add_build_lines(report.section("Launcher"), &config, "abc1234", "1700000000");
+    assert!(report.ready());
+    assert_eq!(
+        report.render(),
+        "[Launcher]\n  ok   channel: release\n  ok   version: v0.2.0\n  ok   commit: abc1234\n  ok   commit_time: 1700000000\nready\n"
+    );
+}
+
+#[test]
+fn build_lines_name_a_dev_build_and_an_unset_version() {
+    let config = BuildConfig {
+        channel: Channel::Dev,
+        version: String::new(),
+        update_url: None,
+        log_token: None,
+        public_key_hex: String::new(),
+    };
+    let mut report = SelfCheckReport::default();
+    add_build_lines(report.section("Launcher"), &config, "unknown", "0");
+    let text = report.render();
+    assert!(text.contains("channel: dev\n"));
+    assert!(text.contains("version: unknown\n"));
 }

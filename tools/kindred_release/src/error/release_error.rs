@@ -17,6 +17,8 @@ pub enum ReleaseError {
     NoRandomness(String),
     #[error("the manifest is not valid: {0}")]
     BadManifest(String),
+    #[error("the changes file is not valid: {0}")]
+    BadChanges(String),
     #[error("{0}")]
     Usage(String),
 }

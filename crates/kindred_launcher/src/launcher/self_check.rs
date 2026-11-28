@@ -3,7 +3,9 @@ use std::path::Path;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{ModStatus, loader_dll_origin};
 use kindred_launcher_core::prerequisites::Requirement;
-use kindred_launcher_core::self_check::{CheckSection, SelfCheckReport, add_launch_section};
+use kindred_launcher_core::self_check::{
+    CheckSection, SelfCheckReport, add_build_section, add_launch_section,
+};
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::game_setup::StepState;
@@ -107,6 +109,7 @@ pub fn run_self_check<S: Session>(config: &LauncherConfig<S>) -> i32 {
     let mut launcher = Launcher::from_parts(config, saved, None);
     launcher.refresh();
     let mut report = SelfCheckReport::default();
+    add_build_section(report.section("Launcher"), config.identity);
     for profile in S::games() {
         if !launcher.choose_game(profile) {
             continue;

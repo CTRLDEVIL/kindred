@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 
 use crate::error::ReleaseError;
+use crate::manifest::{MANIFEST_HELP, ManifestRequest, parse_manifest_request};
+
+const HELP_FLAG: &str = "--help";
+const USAGE: &str = "usage: kindred_release keygen --out <file> | sign --key-file <file> <manifest> | notes <manifest> | manifest --out <file> ... (see manifest --help)";
 
 #[derive(Debug, Clone)]
 pub enum Command {
@@ -14,10 +18,23 @@ pub enum Command {
     Notes {
         manifest: PathBuf,
     },
+    Manifest(ManifestRequest),
+    Help {
+        text: &'static str,
+    },
 }
 
 pub fn parse_command(arguments: &[String]) -> Result<Command, ReleaseError> {
     let (name, rest) = arguments.split_first().ok_or_else(usage)?;
+    if rest.iter().any(|argument| argument == HELP_FLAG) {
+        return Ok(Command::Help {
+            text: if name == "manifest" {
+                MANIFEST_HELP
+            } else {
+                USAGE
+            },
+        });
+    }
     let flags = Flags::split(rest)?;
     match name.as_str() {
         "keygen" => Ok(Command::Keygen {
@@ -30,6 +47,10 @@ pub fn parse_command(arguments: &[String]) -> Result<Command, ReleaseError> {
         "notes" => Ok(Command::Notes {
             manifest: flags.positional()?.into(),
         }),
+        "manifest" => Ok(Command::Manifest(parse_manifest_request(
+            flags.named(),
+            flags.positional_list(),
+        )?)),
         _ => Err(usage()),
     }
 }
@@ -65,6 +86,14 @@ impl Flags {
             .ok_or_else(|| ReleaseError::Usage(format!("missing {flag}")))
     }
 
+    fn named(&self) -> &[(String, String)] {
+        &self.named
+    }
+
+    fn positional_list(&self) -> &[String] {
+        &self.positional
+    }
+
     fn positional(&self) -> Result<String, ReleaseError> {
         match self.positional.as_slice() {
             [only] => Ok(only.clone()),
@@ -76,7 +105,5 @@ impl Flags {
 }
 
 fn usage() -> ReleaseError {
-    ReleaseError::Usage(
-        "usage: kindred_release keygen --out <file> | sign --key-file <file> <manifest> | notes <manifest>".to_owned(),
-    )
+    ReleaseError::Usage(USAGE.to_owned())
 }

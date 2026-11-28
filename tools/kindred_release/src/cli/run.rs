@@ -5,6 +5,7 @@ use kindred_launcher_core::update::{parse_manifest, release_notes_text};
 use crate::cli::{Command, parse_command};
 use crate::error::ReleaseError;
 use crate::key::generate_key_file;
+use crate::manifest::write_manifest;
 use crate::sign::sign_manifest_file;
 
 pub fn run(arguments: &[String]) -> Result<String, ReleaseError> {
@@ -15,6 +16,11 @@ pub fn run(arguments: &[String]) -> Result<String, ReleaseError> {
             Ok(format!("wrote {}", signature.display()))
         }
         Command::Notes { manifest } => release_notes(&manifest),
+        Command::Manifest(request) => {
+            let written = write_manifest(&request)?;
+            Ok(format!("wrote {}", written.display()))
+        }
+        Command::Help { text } => Ok(text.to_owned()),
     }
 }
 
