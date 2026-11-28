@@ -1,11 +1,12 @@
 use imgui::{DrawListMut, Ui};
-use kindred_ui_style::{ControlLook, HAIRLINE_STRONG, HATCH_LINE, OptionNesting, rgba_to_f32};
+use kindred_ui_style::{ControlLook, OptionNesting, rgba_to_f32};
 
 use crate::menu_view::menu_sizes::{
     MENU_BRANCH_LABEL_LEFT_PX, MENU_LABEL_LEFT_PX, MENU_LABEL_TO_SWITCH_GAP_PX,
     MENU_LINE_HEIGHT_PX, MENU_ON_OFF_SQUARE_SIDE_PX, MENU_ON_OFF_TEXT_TO_SQUARE_PX,
     MENU_TREE_ARM_END_X_PX, MENU_TREE_X_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{
     caps_size, paint_caps, paint_hatching, paint_open_square, paint_square,
 };
@@ -45,7 +46,7 @@ pub fn option_line(
     {
         let draw = ui.get_window_draw_list();
         if look == ControlLook::Unavailable {
-            paint_hatching(&draw, at, max, HATCH_LINE);
+            paint_hatching(&draw, at, max, menu_palette().hatch_line);
         }
         paint_tree_lines(&draw, at, height, nesting);
         paint_on_off(ui, &draw, [max[0], first_line_middle], *on, look);
@@ -55,7 +56,7 @@ pub fn option_line(
         (local[1] + (MENU_LINE_HEIGHT_PX - line_height) / 2.0).round(),
     ]);
     let wrap = ui.push_text_wrap_pos_with_pos(local[0] + label_left + label_width);
-    ui.text_colored(rgba_to_f32(look.label_ink()), label);
+    ui.text_colored(rgba_to_f32(look.label_ink(menu_palette())), label);
     drop(wrap);
     ui.set_cursor_pos(after);
     flipped
@@ -87,7 +88,7 @@ fn paint_tree_lines(draw: &DrawListMut<'_>, at: [f32; 2], height: f32, nesting: 
     };
     let x = at[0] + MENU_TREE_X_PX + 0.5;
     let arm_y = at[1] + MENU_LINE_HEIGHT_PX / 2.0 + 0.5;
-    let color = ink(HAIRLINE_STRONG);
+    let color = ink(menu_palette().hairline_strong);
     draw.add_line([x, at[1]], [x, bottom], color).build();
     draw.add_line([x, arm_y], [at[0] + MENU_TREE_ARM_END_X_PX, arm_y], color)
         .build();
@@ -100,7 +101,7 @@ fn paint_on_off(
     on: bool,
     look: ControlLook,
 ) {
-    let color = look.switch_ink(on);
+    let color = look.switch_ink(menu_palette(), on);
     let word = if on { "On" } else { "Off" };
     let size = caps_size(ui, word, MenuFont::Caps);
     let square_centre = [

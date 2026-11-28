@@ -5,6 +5,7 @@ use windows_sys::Win32::System::Threading::Sleep;
 
 use crate::build_gate::{GateError, PeIdentity, VerifiedBuild};
 use crate::diagnostics::log_line;
+use crate::menu_view::set_menu_theme;
 use crate::overlay::render_loop::MenuOverlay;
 use crate::overlay::{
     OverlayGame, RENDERER_POLL_ATTEMPTS, RENDERER_POLL_INTERVAL_MS, SETTLE_AFTER_RENDERER_LOADED_MS,
@@ -34,6 +35,7 @@ pub fn install_when_renderer_ready<G: OverlayGame>(config: &OverlayConfig<G>) {
         (config.on_build_verified)(build);
     }
     let game = (config.make_game)(&gate);
+    set_menu_theme(game.theme());
     let applied = Hudhook::builder()
         .with::<ImguiDx11Hooks>(MenuOverlay::new(game, gate))
         .build()

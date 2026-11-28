@@ -1,10 +1,10 @@
 use imgui::Ui;
-use kindred_ui_style::{HOVER_WASH, INK, INK_MUTED};
 
 use crate::menu_view::menu_sizes::{
     MENU_DOUBLE_RULE_HEIGHT_PX, MENU_HEADING_ROW_HEIGHT_PX, MENU_HEADING_SQUARE_SIDE_PX,
     MENU_HEADING_SQUARE_TO_TEXT_PX, MENU_HEADING_TO_RULE_GAP_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{
     caps_size, paint_caps, paint_double_rule, paint_open_square, paint_square,
 };
@@ -51,16 +51,26 @@ fn paint_heading(
         draw.add_rect(
             at,
             [at[0] + width, at[1] + MENU_HEADING_ROW_HEIGHT_PX],
-            ink(HOVER_WASH),
+            ink(menu_palette().hover_wash),
         )
         .filled(true)
         .build();
     }
     let square_centre = [at[0] + MENU_HEADING_SQUARE_SIDE_PX / 2.0, middle];
     if solid {
-        paint_square(&draw, square_centre, MENU_HEADING_SQUARE_SIDE_PX, INK);
+        paint_square(
+            &draw,
+            square_centre,
+            MENU_HEADING_SQUARE_SIDE_PX,
+            menu_palette().ink,
+        );
     } else {
-        paint_open_square(&draw, square_centre, MENU_HEADING_SQUARE_SIDE_PX, INK);
+        paint_open_square(
+            &draw,
+            square_centre,
+            MENU_HEADING_SQUARE_SIDE_PX,
+            menu_palette().ink,
+        );
     }
     let title_size = caps_size(ui, title, MenuFont::Heading);
     let text_left = at[0] + MENU_HEADING_SQUARE_SIDE_PX + MENU_HEADING_SQUARE_TO_TEXT_PX;
@@ -70,7 +80,7 @@ fn paint_heading(
         [text_left, (middle - title_size[1] / 2.0).round()],
         title,
         MenuFont::Heading,
-        INK,
+        menu_palette().ink,
     );
     if let Some(note) = right_note {
         let size = caps_size(ui, note, MenuFont::Caps);
@@ -80,7 +90,7 @@ fn paint_heading(
             [at[0] + width - size[0], (middle - size[1] / 2.0).round()],
             note,
             MenuFont::Caps,
-            INK_MUTED,
+            menu_palette().ink_muted,
         );
     }
     let rule_top = at[1] + MENU_HEADING_ROW_HEIGHT_PX + MENU_HEADING_TO_RULE_GAP_PX;

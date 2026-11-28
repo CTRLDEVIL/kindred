@@ -1,12 +1,11 @@
 use imgui::{StyleColor, StyleVar, Ui};
-use kindred_ui_style::{
-    BAND, GROUND, HAIRLINE_STRONG, HARD_SHADOW, HOVER_WASH, INK, INK_MUTED, MENU_GROUND_ALPHA,
-    rgba_to_f32, rgba_with_alpha,
-};
+use kindred_ui_style::{rgba_to_f32, rgba_with_alpha};
 
 use crate::menu_view::menu_sizes::{
-    MENU_FRAME_PADDING_PX, MENU_ITEM_INNER_SPACING_PX, MENU_ITEM_SPACING_PX, MENU_WINDOW_PADDING_PX,
+    MENU_FRAME_PADDING_PX, MENU_GROUND_ALPHA, MENU_ITEM_INNER_SPACING_PX, MENU_ITEM_SPACING_PX,
+    MENU_WINDOW_PADDING_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::{MenuFont, with_menu_font};
 
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
@@ -17,44 +16,45 @@ const MENU_BORDER_PX: f32 = 1.0;
 /// Draws `draw` in the launcher's look: the dark ground, sand ink, hairline borders and the running-text face.
 /// Only what is drawn inside takes the look, so the HUD keeps its own.
 pub fn with_menu_look<R>(ui: &Ui, draw: impl FnOnce() -> R) -> R {
+    let palette = menu_palette();
     let colors = [
-        (StyleColor::Text, INK),
-        (StyleColor::TextDisabled, INK_MUTED),
+        (StyleColor::Text, palette.ink),
+        (StyleColor::TextDisabled, palette.ink_muted),
         (
             StyleColor::WindowBg,
-            rgba_with_alpha(GROUND, MENU_GROUND_ALPHA),
+            rgba_with_alpha(palette.ground, MENU_GROUND_ALPHA),
         ),
         (StyleColor::ChildBg, CLEAR),
-        (StyleColor::PopupBg, BAND),
-        (StyleColor::Border, HAIRLINE_STRONG),
+        (StyleColor::PopupBg, palette.band),
+        (StyleColor::Border, palette.hairline_strong),
         (StyleColor::BorderShadow, CLEAR),
         (StyleColor::FrameBg, CLEAR),
-        (StyleColor::FrameBgHovered, HOVER_WASH),
-        (StyleColor::FrameBgActive, HOVER_WASH),
-        (StyleColor::TitleBg, GROUND),
-        (StyleColor::TitleBgActive, BAND),
-        (StyleColor::TitleBgCollapsed, GROUND),
+        (StyleColor::FrameBgHovered, palette.hover_wash),
+        (StyleColor::FrameBgActive, palette.hover_wash),
+        (StyleColor::TitleBg, palette.ground),
+        (StyleColor::TitleBgActive, palette.band),
+        (StyleColor::TitleBgCollapsed, palette.ground),
         (StyleColor::ScrollbarBg, CLEAR),
-        (StyleColor::ScrollbarGrab, HAIRLINE_STRONG),
-        (StyleColor::ScrollbarGrabHovered, INK_MUTED),
-        (StyleColor::ScrollbarGrabActive, INK),
-        (StyleColor::CheckMark, INK),
-        (StyleColor::SliderGrab, INK_MUTED),
-        (StyleColor::SliderGrabActive, INK),
+        (StyleColor::ScrollbarGrab, palette.hairline_strong),
+        (StyleColor::ScrollbarGrabHovered, palette.ink_muted),
+        (StyleColor::ScrollbarGrabActive, palette.ink),
+        (StyleColor::CheckMark, palette.ink),
+        (StyleColor::SliderGrab, palette.ink_muted),
+        (StyleColor::SliderGrabActive, palette.ink),
         (StyleColor::Button, CLEAR),
-        (StyleColor::ButtonHovered, HOVER_WASH),
-        (StyleColor::ButtonActive, HARD_SHADOW),
-        (StyleColor::Header, HOVER_WASH),
-        (StyleColor::HeaderHovered, HOVER_WASH),
-        (StyleColor::HeaderActive, HARD_SHADOW),
-        (StyleColor::Separator, HAIRLINE_STRONG),
-        (StyleColor::SeparatorHovered, INK_MUTED),
-        (StyleColor::SeparatorActive, INK),
+        (StyleColor::ButtonHovered, palette.hover_wash),
+        (StyleColor::ButtonActive, palette.hard_shadow),
+        (StyleColor::Header, palette.hover_wash),
+        (StyleColor::HeaderHovered, palette.hover_wash),
+        (StyleColor::HeaderActive, palette.hard_shadow),
+        (StyleColor::Separator, palette.hairline_strong),
+        (StyleColor::SeparatorHovered, palette.ink_muted),
+        (StyleColor::SeparatorActive, palette.ink),
         (StyleColor::ResizeGrip, CLEAR),
-        (StyleColor::ResizeGripHovered, HAIRLINE_STRONG),
-        (StyleColor::ResizeGripActive, INK_MUTED),
-        (StyleColor::TextSelectedBg, HARD_SHADOW),
-        (StyleColor::NavHighlight, INK),
+        (StyleColor::ResizeGripHovered, palette.hairline_strong),
+        (StyleColor::ResizeGripActive, palette.ink_muted),
+        (StyleColor::TextSelectedBg, palette.hard_shadow),
+        (StyleColor::NavHighlight, palette.ink),
     ];
     let color_tokens: Vec<_> = colors
         .into_iter()

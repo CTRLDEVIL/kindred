@@ -1,10 +1,11 @@
 use imgui::Ui;
-use kindred_ui_style::{INK_MUTED, rgba_to_f32};
+use kindred_ui_style::rgba_to_f32;
 
 use crate::menu_view::MenuFont;
 use crate::menu_view::menu_sizes::{
     MENU_FACT_KEY_WIDTH_PX, MENU_LABEL_LEFT_PX, MENU_LINE_HEIGHT_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{caps_size, paint_caps};
 
 /// One fact: a spaced-capital key in a fixed column at the left and the value beside it in `value_ink`,
@@ -26,7 +27,7 @@ pub fn fact_line(ui: &Ui, key: &str, value: &str, value_ink: [u8; 4]) {
         ],
         key,
         MenuFont::Caps,
-        INK_MUTED,
+        menu_palette().ink_muted,
     );
     ui.set_cursor_pos([
         local[0] + MENU_FACT_KEY_WIDTH_PX,

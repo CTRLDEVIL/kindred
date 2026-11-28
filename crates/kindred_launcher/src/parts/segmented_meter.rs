@@ -40,7 +40,7 @@ pub fn segmented_meter(
         }
     }
     let filled = (*value as u64 * cells as u64).div_ceil(max.max(1) as u64) as u32;
-    let fill = from_shared(look.amount_ink_in(&theme().palette));
+    let fill = from_shared(look.amount_ink(&theme().palette));
     paint_meter_cells(ui.painter(), rect, cells, filled, fill);
     response
 }

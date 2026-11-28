@@ -1,8 +1,8 @@
 use imgui::Ui;
-use kindred_ui_style::HARD_SHADOW;
 
 use crate::menu_view::ink;
 use crate::menu_view::menu_sizes::MENU_WINDOW_SHADOW_OFFSET_PX;
+use crate::menu_view::menu_theme::menu_palette;
 
 /// The hard offset shadow of the current window, drawn behind every window along its right and bottom edges.
 pub fn paint_window_shadow(ui: &Ui) {
@@ -12,7 +12,7 @@ pub fn paint_window_shadow(ui: &Ui) {
     let bottom = at[1] + size[1];
     let offset = MENU_WINDOW_SHADOW_OFFSET_PX;
     let draw = ui.get_background_draw_list();
-    let color = ink(HARD_SHADOW);
+    let color = ink(menu_palette().hard_shadow);
     draw.add_rect(
         [right, at[1] + offset],
         [right + offset, bottom + offset],

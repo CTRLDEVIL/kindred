@@ -1,11 +1,11 @@
 use imgui::{Condition, Ui, WindowFlags};
-use kindred_ui_style::{INK, INK_MUTED};
 
 use crate::menu_view::MenuFont;
 use crate::menu_view::menu_sizes::{
     MENU_DOUBLE_RULE_HEIGHT_PX, MENU_HEADING_ROW_HEIGHT_PX, MENU_HEADING_SQUARE_SIDE_PX,
     MENU_HEADING_SQUARE_TO_TEXT_PX, MENU_HEADING_TO_BODY_GAP_PX, MENU_HEADING_TO_RULE_GAP_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{
     caps_size, paint_caps, paint_double_rule, paint_square, paint_window_shadow,
 };
@@ -49,7 +49,11 @@ fn panel_heading(ui: &Ui, title: &str) -> bool {
     let close_size = caps_size(ui, CLOSE_WORD, MenuFont::Caps);
     ui.set_cursor_pos([local[0] + width - close_size[0], local[1]]);
     let closed = ui.invisible_button("##panel-close", [close_size[0], MENU_HEADING_ROW_HEIGHT_PX]);
-    let close_ink = if ui.is_item_hovered() { INK } else { INK_MUTED };
+    let close_ink = if ui.is_item_hovered() {
+        menu_palette().ink
+    } else {
+        menu_palette().ink_muted
+    };
     ui.set_cursor_pos(after);
     let middle = at[1] + MENU_HEADING_ROW_HEIGHT_PX / 2.0;
     let draw = ui.get_window_draw_list();
@@ -57,7 +61,7 @@ fn panel_heading(ui: &Ui, title: &str) -> bool {
         &draw,
         [at[0] + MENU_HEADING_SQUARE_SIDE_PX / 2.0, middle],
         MENU_HEADING_SQUARE_SIDE_PX,
-        INK,
+        menu_palette().ink,
     );
     let title_size = caps_size(ui, title, MenuFont::Heading);
     paint_caps(
@@ -69,7 +73,7 @@ fn panel_heading(ui: &Ui, title: &str) -> bool {
         ],
         title,
         MenuFont::Heading,
-        INK,
+        menu_palette().ink,
     );
     paint_caps(
         ui,

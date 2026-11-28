@@ -1,5 +1,4 @@
 use imgui::{Condition, ItemHoveredFlags, Ui, WindowFlags};
-use kindred_ui_style::{INK, INK_MUTED, NOT_READY, READY};
 
 use crate::build_gate::GateError;
 use crate::diagnostics::{log_line, log_path};
@@ -12,6 +11,7 @@ use crate::menu_view::menu_sizes::{
     MENU_AREA_LIST_HEIGHT_PX, MENU_HEADING_TO_BODY_GAP_PX, MENU_SECTION_GAP_PX,
     MENU_WINDOW_POSITION_PX, MENU_WINDOW_SIZE_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{
     fact_line, field_line, fold_heading, line_buttons, menu_row, note_line, paint_window_shadow,
     sub_heading,
@@ -69,7 +69,7 @@ pub fn draw_menu_window<G: GameMenu>(
                 draw_section(ui, game, &mut draw_settings, gate_error, state, section);
                 draw_notes(ui, &section.notes);
                 if let Some(note) = &section.empty_note {
-                    note_line(ui, note, INK_MUTED);
+                    note_line(ui, note, menu_palette().ink_muted);
                 }
             }
         });
@@ -97,12 +97,17 @@ fn draw_section<G: GameMenu>(
             draw_settings(game, ui);
             ui.dummy([0.0, MENU_SECTION_GAP_PX]);
             if let Some(error) = gate_error {
-                fact_line(ui, BUILD_GATE_KEY, &format!("FAIL ({error})"), NOT_READY);
+                fact_line(
+                    ui,
+                    BUILD_GATE_KEY,
+                    &format!("FAIL ({error})"),
+                    menu_palette().not_ready,
+                );
             }
             for line in status_lines {
                 draw_status_line(ui, line);
             }
-            fact_line(ui, LOG_FILE_KEY, log_path(), INK_MUTED);
+            fact_line(ui, LOG_FILE_KEY, log_path(), menu_palette().ink_muted);
             ui.dummy([0.0, MENU_HEADING_TO_BODY_GAP_PX]);
             draw_panel_buttons(ui, state, panels);
         }
@@ -110,21 +115,25 @@ fn draw_section<G: GameMenu>(
 }
 
 fn draw_co_op(ui: &Ui, status: &CoOpStatus) {
-    let link_ink = if status.connected { READY } else { NOT_READY };
+    let link_ink = if status.connected {
+        menu_palette().ready
+    } else {
+        menu_palette().not_ready
+    };
     fact_line(ui, "link", &status.link, link_ink);
     for player in &status.players {
-        fact_line(ui, &player.name, &player.detail, INK);
+        fact_line(ui, &player.name, &player.detail, menu_palette().ink);
     }
     match status.ping_ms {
-        Some(ping) => fact_line(ui, "ping", &format!("{ping} ms"), INK),
-        None => fact_line(ui, "ping", "unknown", INK_MUTED),
+        Some(ping) => fact_line(ui, "ping", &format!("{ping} ms"), menu_palette().ink),
+        None => fact_line(ui, "ping", "unknown", menu_palette().ink_muted),
     }
 }
 
 fn draw_status_line(ui: &Ui, line: &str) {
     match line.split_once(": ") {
-        Some((key, value)) => fact_line(ui, key, value, INK),
-        None => note_line(ui, line, INK_MUTED),
+        Some((key, value)) => fact_line(ui, key, value, menu_palette().ink),
+        None => note_line(ui, line, menu_palette().ink_muted),
     }
 }
 
@@ -141,13 +150,13 @@ fn draw_teleport<G: GameMenu>(
         None => {}
     }
     if !state.teleport_message.is_empty() {
-        note_line(ui, &state.teleport_message, INK_MUTED);
+        note_line(ui, &state.teleport_message, menu_palette().ink_muted);
     }
     ui.dummy([0.0, MENU_HEADING_TO_BODY_GAP_PX]);
     sub_heading(ui, MAP_TELEPORTER_HEADING);
     match current {
-        Some(area) => fact_line(ui, "current", &area.name, INK),
-        None => fact_line(ui, "current", "unknown", INK_MUTED),
+        Some(area) => fact_line(ui, "current", &area.name, menu_palette().ink),
+        None => fact_line(ui, "current", "unknown", menu_palette().ink_muted),
     }
     if areas.is_empty() {
         return;
@@ -175,7 +184,7 @@ fn draw_teleport<G: GameMenu>(
     }
     let message = state.area_changes.message();
     if !message.is_empty() {
-        note_line(ui, &message, INK_MUTED);
+        note_line(ui, &message, menu_palette().ink_muted);
     }
 }
 
@@ -217,7 +226,7 @@ fn draw_story_jumps<G: GameMenu>(
         }
     }
     if !state.story_jump_message.is_empty() {
-        note_line(ui, &state.story_jump_message, INK_MUTED);
+        note_line(ui, &state.story_jump_message, menu_palette().ink_muted);
     }
 }
 
@@ -242,7 +251,7 @@ fn draw_fixes<G: GameMenu>(ui: &Ui, game: &G, state: &mut MenuState, fixes: &[Fi
         }
     }
     if !state.fix_message.is_empty() {
-        note_line(ui, &state.fix_message, INK_MUTED);
+        note_line(ui, &state.fix_message, menu_palette().ink_muted);
     }
 }
 
@@ -262,8 +271,8 @@ fn draw_panel_buttons(ui: &Ui, state: &mut MenuState, panels: &[ExtraPanel]) {
 fn draw_notes(ui: &Ui, notes: &[MenuNote]) {
     for note in notes {
         let color = match note.tone {
-            NoteTone::Plain => INK_MUTED,
-            NoteTone::Warn => NOT_READY,
+            NoteTone::Plain => menu_palette().ink_muted,
+            NoteTone::Warn => menu_palette().not_ready,
         };
         note_line(ui, &note.text, color);
     }

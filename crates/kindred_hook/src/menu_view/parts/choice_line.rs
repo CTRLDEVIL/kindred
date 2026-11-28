@@ -1,10 +1,10 @@
 use imgui::Ui;
-use kindred_ui_style::{INK, INK_MUTED};
 
 use crate::menu_view::menu_sizes::{
     MENU_CHOICE_GAP_PX, MENU_LABEL_LEFT_PX, MENU_LINE_HEIGHT_PX, MENU_ON_OFF_SQUARE_SIDE_PX,
     MENU_ON_OFF_TEXT_TO_SQUARE_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{caps_size, paint_caps, paint_open_square, paint_square};
 use crate::menu_view::{MenuFont, ink};
 
@@ -43,7 +43,11 @@ pub fn choice_line(
             picked = Some(index);
         }
         let chosen = current == Some(index);
-        let color = if chosen { INK } else { INK_MUTED };
+        let color = if chosen {
+            menu_palette().ink
+        } else {
+            menu_palette().ink_muted
+        };
         let draw = ui.get_window_draw_list();
         let size = caps_size(ui, choice, MenuFont::Caps);
         let word_left = at[0] + left;
@@ -72,7 +76,7 @@ pub fn choice_line(
             at[0] + MENU_LABEL_LEFT_PX,
             (middle - ui.text_line_height() / 2.0).round(),
         ],
-        ink(INK),
+        ink(menu_palette().ink),
         label,
     );
     picked

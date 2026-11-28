@@ -1,12 +1,10 @@
 use imgui::Ui;
-use kindred_ui_style::{
-    HARD_SHADOW, HATCH_LINE, HOVER_WASH, INK, INK_MUTED, INK_ON_SAND, INK_UNAVAILABLE, SAND,
-};
 
 use crate::menu_view::menu_sizes::{
     MENU_HARD_SHADOW_OFFSET_PX, MENU_LINE_BUTTON_GAP_PX, MENU_LINE_BUTTON_HEIGHT_PX,
     MENU_LINE_BUTTON_SIDE_PADDING_PX, MENU_LINE_BUTTONS_MARGIN_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{caps_size, paint_caps, paint_hatching};
 use crate::menu_view::{MenuFont, ink};
 
@@ -24,37 +22,45 @@ pub fn line_button(ui: &Ui, label: &str, held: bool, enabled: bool) -> bool {
     let max = [at[0] + width, at[1] + MENU_LINE_BUTTON_HEIGHT_PX];
     let draw = ui.get_window_draw_list();
     let label_ink = if !enabled {
-        paint_hatching(&draw, at, max, HATCH_LINE);
+        paint_hatching(&draw, at, max, menu_palette().hatch_line);
         draw.add_rect(
             [at[0] + 0.5, at[1] + 0.5],
             [max[0] - 0.5, max[1] - 0.5],
-            ink(INK_UNAVAILABLE),
+            ink(menu_palette().ink_unavailable),
         )
         .build();
-        INK_UNAVAILABLE
+        menu_palette().ink_unavailable
     } else if held {
         let offset = MENU_HARD_SHADOW_OFFSET_PX;
         draw.add_rect(
             [at[0] + offset, at[1] + offset],
             [max[0] + offset, max[1] + offset],
-            ink(HARD_SHADOW),
+            ink(menu_palette().hard_shadow),
         )
         .filled(true)
         .build();
-        draw.add_rect(at, max, ink(SAND)).filled(true).build();
-        INK_ON_SAND
+        draw.add_rect(at, max, ink(menu_palette().sand))
+            .filled(true)
+            .build();
+        menu_palette().ink_on_sand
     } else {
         if hovered {
-            draw.add_rect(at, max, ink(HOVER_WASH)).filled(true).build();
+            draw.add_rect(at, max, ink(menu_palette().hover_wash))
+                .filled(true)
+                .build();
         }
-        let border = if hovered { INK } else { INK_MUTED };
+        let border = if hovered {
+            menu_palette().ink
+        } else {
+            menu_palette().ink_muted
+        };
         draw.add_rect(
             [at[0] + 0.5, at[1] + 0.5],
             [max[0] - 0.5, max[1] - 0.5],
             ink(border),
         )
         .build();
-        INK
+        menu_palette().ink
     };
     let size = caps_size(ui, label, MenuFont::Caps);
     paint_caps(

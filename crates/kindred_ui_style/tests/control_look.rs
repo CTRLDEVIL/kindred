@@ -1,29 +1,7 @@
 use kindred_ui_style::{
-    ConsoleStrings, ControlLook, GameLook, GameMark, INK, INK_MUTED, INK_UNAVAILABLE,
-    OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace,
-    Theme, TitleFace,
+    ConsoleStrings, ControlLook, GameLook, GameMark, OPTION_BRANCH_LABEL_LEFT_PX,
+    OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette, SerifFace, Theme, TitleFace,
 };
-
-#[test]
-fn only_an_editable_switch_that_is_on_is_full_ink() {
-    assert_eq!(ControlLook::Editable.switch_ink(true), INK);
-    assert_eq!(ControlLook::Editable.switch_ink(false), INK_MUTED);
-    assert_eq!(ControlLook::ReadOnly.switch_ink(true), INK_MUTED);
-}
-
-#[test]
-fn an_unavailable_control_is_grey_whatever_its_state() {
-    assert_eq!(ControlLook::Unavailable.switch_ink(true), INK_UNAVAILABLE);
-    assert_eq!(ControlLook::Unavailable.amount_ink(), INK_UNAVAILABLE);
-    assert_eq!(ControlLook::Unavailable.label_ink(), INK_UNAVAILABLE);
-}
-
-#[test]
-fn a_read_only_label_stays_readable() {
-    assert_eq!(ControlLook::ReadOnly.label_ink(), INK);
-    assert_eq!(ControlLook::ReadOnly.amount_ink(), INK_MUTED);
-    assert!(!ControlLook::ReadOnly.editable());
-}
 
 #[test]
 fn nested_options_start_further_right() {
@@ -66,22 +44,22 @@ fn grey_palette() -> Palette {
 fn a_control_reads_its_inks_from_the_palette_it_is_given() {
     let palette = grey_palette();
     assert_eq!(
-        ControlLook::Editable.switch_ink_in(&palette, true),
+        ControlLook::Editable.switch_ink(&palette, true),
         palette.ink
     );
     assert_eq!(
-        ControlLook::Editable.switch_ink_in(&palette, false),
+        ControlLook::Editable.switch_ink(&palette, false),
         palette.ink_muted
     );
     assert_eq!(
-        ControlLook::ReadOnly.amount_ink_in(&palette),
+        ControlLook::ReadOnly.amount_ink(&palette),
         palette.ink_muted
     );
     assert_eq!(
-        ControlLook::Unavailable.label_ink_in(&palette),
+        ControlLook::Unavailable.label_ink(&palette),
         palette.ink_unavailable
     );
-    assert_eq!(ControlLook::ReadOnly.label_ink_in(&palette), palette.ink);
+    assert_eq!(ControlLook::ReadOnly.label_ink(&palette), palette.ink);
 }
 
 #[test]

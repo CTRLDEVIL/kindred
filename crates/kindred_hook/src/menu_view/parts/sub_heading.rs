@@ -1,8 +1,8 @@
 use imgui::Ui;
-use kindred_ui_style::INK_MUTED;
 
 use crate::menu_view::MenuFont;
 use crate::menu_view::menu_sizes::{MENU_LABEL_LEFT_PX, MENU_SUB_HEADING_HEIGHT_PX};
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{caps_size, paint_caps};
 
 /// A muted line of spaced capitals that names a group inside a section.
@@ -18,6 +18,6 @@ pub fn sub_heading(ui: &Ui, text: &str) {
         [at[0] + MENU_LABEL_LEFT_PX, top],
         text,
         MenuFont::Caps,
-        INK_MUTED,
+        menu_palette().ink_muted,
     );
 }

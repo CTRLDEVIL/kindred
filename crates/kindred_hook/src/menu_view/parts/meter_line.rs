@@ -1,11 +1,12 @@
 use imgui::{DrawListMut, MouseButton, Ui};
-use kindred_ui_style::{ControlLook, INK_UNAVAILABLE};
+use kindred_ui_style::ControlLook;
 
 use crate::menu_view::ink;
 use crate::menu_view::menu_sizes::{
     MENU_LABEL_LEFT_PX, MENU_LINE_HEIGHT_PX, MENU_METER_CELL_GAP_PX, MENU_METER_CELL_HEIGHT_PX,
     MENU_METER_CELL_WIDTH_PX, MENU_METER_LINE_HEIGHT_PX, MENU_METER_ROW_HEIGHT_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 
 /// How a meter turns the pointer into an amount: to the cell under it, as the launcher's meters do, or to
 /// the exact share of the meter's width.
@@ -63,7 +64,7 @@ pub fn meter_line(
     let text_top = |middle: f32| (middle - ui.text_line_height() / 2.0).round();
     draw.add_text(
         [meter_left, text_top(at[1] + MENU_LINE_HEIGHT_PX / 2.0)],
-        ink(look.label_ink()),
+        ink(look.label_ink(menu_palette())),
         label,
     );
     let meter_middle = meter_top + MENU_METER_ROW_HEIGHT_PX / 2.0;
@@ -71,7 +72,7 @@ pub fn meter_line(
     let amount_width = ui.calc_text_size(&amount)[0];
     draw.add_text(
         [at[0] + width - amount_width, text_top(meter_middle)],
-        ink(look.amount_ink()),
+        ink(look.amount_ink(menu_palette())),
         &amount,
     );
     let span = i64::from(max - min);
@@ -82,7 +83,7 @@ pub fn meter_line(
         [meter_left, meter_middle],
         cells,
         filled,
-        look.amount_ink(),
+        look.amount_ink(menu_palette()),
     );
     changed
 }
@@ -119,7 +120,7 @@ fn paint_cells(
             draw.add_rect(
                 [left + 0.5, top + 0.5],
                 [right - 0.5, bottom - 0.5],
-                ink(INK_UNAVAILABLE),
+                ink(menu_palette().ink_unavailable),
             )
             .build();
         }

@@ -1,10 +1,10 @@
 use imgui::{StyleVar, Ui};
-use kindred_ui_style::INK_MUTED;
 
 use crate::menu_view::menu_sizes::{
     MENU_FACT_KEY_WIDTH_PX, MENU_FIELD_HEIGHT_PX, MENU_FIELD_TEXT_TOP_PADDING_PX,
     MENU_LABEL_LEFT_PX, MENU_LINE_HEIGHT_PX,
 };
+use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{caps_size, paint_caps};
 use crate::menu_view::{MenuFont, ink};
 
@@ -27,7 +27,7 @@ pub fn field_line(ui: &Ui, key: &str, text: &mut String) -> bool {
         ],
         key,
         MenuFont::Caps,
-        INK_MUTED,
+        menu_palette().ink_muted,
     );
     let field_top = (MENU_LINE_HEIGHT_PX - MENU_FIELD_HEIGHT_PX) / 2.0;
     ui.set_cursor_pos([local[0] + MENU_FACT_KEY_WIDTH_PX, local[1] + field_top]);
@@ -47,7 +47,7 @@ pub fn field_line(ui: &Ui, key: &str, text: &mut String) -> bool {
         .add_line(
             [rule_left, rule_y],
             [rule_left + field_width, rule_y],
-            ink(INK_MUTED),
+            ink(menu_palette().ink_muted),
         )
         .build();
     ui.set_cursor_pos(after);

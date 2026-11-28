@@ -45,3 +45,4 @@ pub const MENU_FRAME_PADDING_PX: [f32; 2] = [4.0, 2.0];
 pub const MENU_ITEM_SPACING_PX: [f32; 2] = [6.0, 2.0];
 pub const MENU_ITEM_INNER_SPACING_PX: [f32; 2] = [6.0, 3.0];
 pub const MENU_WINDOW_SHADOW_OFFSET_PX: f32 = 4.0;
+pub const MENU_GROUND_ALPHA: u8 = 240;
