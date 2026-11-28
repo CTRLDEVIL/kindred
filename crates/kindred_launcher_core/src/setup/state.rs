@@ -61,6 +61,14 @@ impl SetupState {
         });
     }
 
+    pub fn record_remaining(&mut self, steps: &[SetupStep]) {
+        for step in steps {
+            if !self.is_recorded(step) {
+                self.record(step);
+            }
+        }
+    }
+
     pub fn forget(&mut self, step_id: &str) {
         self.done.retain(|done| done.id != step_id);
     }

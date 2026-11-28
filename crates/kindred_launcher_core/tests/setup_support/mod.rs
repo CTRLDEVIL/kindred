@@ -93,6 +93,7 @@ pub fn command_spec(id: &str, args: &[&str]) -> CommandSpec {
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
         env: Vec::new(),
         done_marker: None,
+        done_key: None,
         wrapper: CommandWrapper::None,
     }
 }

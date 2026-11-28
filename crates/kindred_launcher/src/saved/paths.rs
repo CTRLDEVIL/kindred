@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use kindred_launcher_core::config::{
     ConfigHome, cache_dir as cache_dir_of, config_dir as config_dir_of,
     config_path as config_path_of, data_dir as data_dir_of,
-    migrate_app_folders as migrate_app_folders_of, process_config_home as process_config_home_of,
+    main_config_path as main_config_path_of, migrate_app_folders as migrate_app_folders_of,
+    process_config_home as process_config_home_of,
 };
 use kindred_launcher_core::logs::logs_dir as logs_dir_of;
 
@@ -17,6 +18,10 @@ pub fn config_dir() -> Option<PathBuf> {
 
 pub fn config_path() -> Option<PathBuf> {
     config_path_of(identity())
+}
+
+pub fn main_config_path() -> Option<PathBuf> {
+    main_config_path_of(identity())
 }
 
 pub fn cache_dir() -> Option<PathBuf> {

@@ -89,6 +89,18 @@ impl SetupFlow {
         self.runner = Some(SetupRunner::start(self.steps.clone(), context));
     }
 
+    pub fn skip(&mut self) {
+        if self.runner.is_some() {
+            return;
+        }
+        for row in &mut self.rows {
+            row.state = StepState::Done;
+        }
+        self.clear_progress();
+        self.phase = SetupPhase::Completed;
+        self.launch_due = true;
+    }
+
     fn begin(&mut self) {
         self.cancel_requested = false;
         self.clear_progress();
