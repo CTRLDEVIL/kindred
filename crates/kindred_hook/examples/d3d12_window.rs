@@ -15,7 +15,7 @@ mod window {
         GetModuleHandleW, GetProcAddress, LoadLibraryW,
     };
     use hudhook::windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
-    use hudhook::windows::Win32::UI::Input::KeyboardAndMouse::VK_INSERT;
+    use hudhook::windows::Win32::UI::Input::KeyboardAndMouse::VK_F4;
     use hudhook::windows::Win32::UI::WindowsAndMessaging::*;
     use hudhook::windows::core::{Interface, PCSTR, PCWSTR, w};
 
@@ -24,9 +24,10 @@ mod window {
     const BUFFER_COUNT: u32 = 2;
     const FRAMES_PER_REPORT: u64 = 60;
     const HOTKEY_AFTER: Duration = Duration::from_secs(8);
+    const SECOND_HOTKEY_AFTER: Duration = Duration::from_secs(14);
     const PLAIN_RUN_TIME: Duration = Duration::from_secs(10);
     const HOOKED_RUN_TIME: Duration = Duration::from_secs(25);
-    const HOOK_CONFIG: &str = "renderer=dx12\nlog=kindred_hosted.log\n";
+    const HOOK_CONFIG: &str = "renderer=dx12\nlog=kindred_hosted.log\nhotkey=F4\nmute_xinput=1\n";
 
     const REPORT_LOG_PATH: &str = "d3d12_window.log";
 
@@ -242,11 +243,11 @@ mod window {
 
     fn send_hotkey(hwnd: HWND) {
         unsafe {
-            let key = WPARAM(VK_INSERT.0 as usize);
+            let key = WPARAM(VK_F4.0 as usize);
             let _ = PostMessageW(Some(hwnd), WM_KEYDOWN, key, LPARAM(0x0152_0001));
             let _ = PostMessageW(Some(hwnd), WM_KEYUP, key, LPARAM(0xC152_0001u32 as isize));
         }
-        report("posted Insert to the window");
+        report("posted F4 to the window");
     }
 
     pub fn run() {
@@ -259,6 +260,7 @@ mod window {
         let started = Instant::now();
         let mut frame_number = 0_u64;
         let mut hotkey_sent = false;
+        let mut second_hotkey_sent = false;
         let mut message = MSG::default();
         'frames: loop {
             unsafe {
@@ -278,6 +280,11 @@ mod window {
             if hook_dll.is_some() && !hotkey_sent && started.elapsed() > HOTKEY_AFTER {
                 send_hotkey(hwnd);
                 hotkey_sent = true;
+            }
+            if hook_dll.is_some() && !second_hotkey_sent && started.elapsed() > SECOND_HOTKEY_AFTER
+            {
+                send_hotkey(hwnd);
+                second_hotkey_sent = true;
             }
             let run_time = if hook_dll.is_some() {
                 HOOKED_RUN_TIME

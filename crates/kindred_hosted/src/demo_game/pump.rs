@@ -1,3 +1,4 @@
+use kindred_hook::diagnostics::log_line;
 use kindred_hook::panels::{PanelValue, ToGameEvent, panel_hub};
 
 use crate::demo_game::DemoGame;
@@ -10,14 +11,19 @@ impl DemoGame {
     pub(super) fn pump_panels(&mut self) {
         let hub = panel_hub();
         for event in hub.take_events() {
-            let ToGameEvent::Invoke(invoke) = event else {
-                continue;
+            let invoke = match event {
+                ToGameEvent::Invoke(invoke) => invoke,
+                ToGameEvent::PanelOpen(open) => {
+                    log_line(&format!("demo game: PanelOpen({open})"));
+                    continue;
+                }
+                _ => continue,
             };
             let action = describe_action(invoke.item_id, &invoke.value);
             hub.reply(invoke.request_id, true, ACTION_OK_MESSAGE);
             hub.push_values(vec![(ITEM_LAST_ACTION, PanelValue::Text(action))]);
         }
-        if self.frames % FRAMES_PER_READOUT == 0 {
+        if self.frames.is_multiple_of(FRAMES_PER_READOUT) {
             hub.push_values(vec![(
                 ITEM_FRAMES,
                 PanelValue::Text(self.frames.to_string()),

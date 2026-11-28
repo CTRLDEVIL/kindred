@@ -4,6 +4,8 @@ mod overlay_game;
 mod render_loop;
 pub mod style;
 pub mod swapchain_window;
+mod win32_cursor;
+mod xinput_hook;
 
 pub use install::{OverlayConfig, install_hosted, install_when_renderer_ready};
 pub use overlay_game::OverlayGame;

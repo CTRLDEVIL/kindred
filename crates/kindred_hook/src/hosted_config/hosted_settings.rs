@@ -1,9 +1,11 @@
 use crate::hosted_config::RendererChoice;
+use crate::overlay_input::{InputOptions, OverlayHotkey};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HostedSettings {
     pub renderer: RendererChoice,
     pub log_path: Option<String>,
+    pub input: InputOptions,
 }
 
 impl HostedSettings {
@@ -17,6 +19,8 @@ impl HostedSettings {
             match key.trim() {
                 "renderer" => settings.renderer = parse_renderer(value.trim())?,
                 "log" => settings.log_path = Some(value.trim().to_owned()),
+                "hotkey" => settings.input.hotkey = OverlayHotkey::parse(value.trim())?,
+                "mute_xinput" => settings.input.mute_xinput = parse_flag(value.trim())?,
                 other => return Err(format!("unknown config key: {other}")),
             }
         }
@@ -30,5 +34,13 @@ fn parse_renderer(value: &str) -> Result<RendererChoice, String> {
         "dx11" => Ok(RendererChoice::Dx11),
         "dx12" => Ok(RendererChoice::Dx12),
         other => Err(format!("unknown renderer: {other}")),
+    }
+}
+
+fn parse_flag(value: &str) -> Result<bool, String> {
+    match value {
+        "1" => Ok(true),
+        "0" => Ok(false),
+        other => Err(format!("flag must be 0 or 1: {other}")),
     }
 }

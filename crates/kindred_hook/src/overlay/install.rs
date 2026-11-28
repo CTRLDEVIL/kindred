@@ -9,9 +9,11 @@ use crate::diagnostics::log_line;
 use crate::hosted_config::RendererChoice;
 use crate::menu_view::set_menu_theme;
 use crate::overlay::render_loop::MenuOverlay;
+use crate::overlay::xinput_hook;
 use crate::overlay::{
     OverlayGame, RENDERER_POLL_ATTEMPTS, RENDERER_POLL_INTERVAL_MS, SETTLE_AFTER_RENDERER_LOADED_MS,
 };
+use crate::overlay_input::InputOptions;
 
 pub struct OverlayConfig<G> {
     pub supported_builds: &'static [PeIdentity],
@@ -37,12 +39,14 @@ pub fn install_when_renderer_ready<G: OverlayGame>(config: &OverlayConfig<G>) {
         (config.on_build_verified)(build);
     }
     let game = (config.make_game)(&gate);
-    apply_hooks::<ImguiDx11Hooks, G>(game, Some(gate), "DX11");
+    let input = game.input_options();
+    apply_hooks::<ImguiDx11Hooks, G>(game, Some(gate), input, "DX11");
 }
 
 pub fn install_hosted<G: OverlayGame>(
     renderer: RendererChoice,
     supported_builds: Option<&'static [PeIdentity]>,
+    input: InputOptions,
     make_game: fn() -> G,
 ) {
     let Some(use_dx12) = wait_for_chosen_renderer(renderer) else {
@@ -55,20 +59,24 @@ pub fn install_hosted<G: OverlayGame>(
     }
     let game = make_game();
     if use_dx12 {
-        apply_hooks::<ImguiDx12Hooks, G>(game, gate, "DX12");
+        apply_hooks::<ImguiDx12Hooks, G>(game, gate, input, "DX12");
     } else {
-        apply_hooks::<ImguiDx11Hooks, G>(game, gate, "DX11");
+        apply_hooks::<ImguiDx11Hooks, G>(game, gate, input, "DX11");
     }
 }
 
 fn apply_hooks<H: Hooks + 'static, G: OverlayGame>(
     game: G,
     gate: Option<Result<VerifiedBuild, GateError>>,
+    input: InputOptions,
     label: &str,
 ) {
     set_menu_theme(game.theme());
+    if input.mute_xinput {
+        xinput_hook::install_when_loaded();
+    }
     let applied = Hudhook::builder()
-        .with::<H>(MenuOverlay::new(game, gate))
+        .with::<H>(MenuOverlay::new(game, gate, input))
         .build()
         .apply();
     match applied {

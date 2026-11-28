@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use hudhook::imgui::{Context, Io, Key, Ui};
+use hudhook::imgui::{Context, Io, Ui};
 use hudhook::windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use hudhook::{BeforeWndProc, ImguiRenderLoop, MessageFilter, RenderContext};
 
@@ -16,9 +16,10 @@ use crate::overlay::OverlayGame;
 use crate::overlay::extra_panels::draw_extra_panels;
 use crate::overlay::style::apply_shared_style;
 use crate::overlay::swapchain_window;
+use crate::overlay::win32_cursor::Win32Cursor;
+use crate::overlay_input::{CursorPolicy, InputOptions, set_xinput_muted};
 use crate::panels::{ToOverlayEvent, panel_hub};
 
-const TOGGLE_KEY: Key = Key::Insert;
 const WM_MOUSEMOVE: u32 = 0x0200;
 const WM_MOUSELAST: u32 = 0x0209;
 const PANELS_ALONE_POSITION_PX: [f32; 2] = [16.0, 16.0];
@@ -33,10 +34,16 @@ pub(super) struct MenuOverlay<G> {
     panel_view: PanelView,
     logged_first_panel_draw: bool,
     hud_guard: HudGuard,
+    input: InputOptions,
+    cursor: CursorPolicy,
 }
 
 impl<G: OverlayGame> MenuOverlay<G> {
-    pub(super) fn new(game: G, gate: Option<Result<VerifiedBuild, GateError>>) -> Self {
+    pub(super) fn new(
+        game: G,
+        gate: Option<Result<VerifiedBuild, GateError>>,
+        input: InputOptions,
+    ) -> Self {
         Self {
             visible: false,
             cursor_mode: AtomicBool::new(false),
@@ -46,7 +53,27 @@ impl<G: OverlayGame> MenuOverlay<G> {
             panel_view: PanelView::new(PanelLayout::Tabs),
             logged_first_panel_draw: false,
             hud_guard: HudGuard::default(),
+            input,
+            cursor: CursorPolicy::default(),
         }
+    }
+
+    fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+        panel_hub().set_panel_open(visible);
+        if visible {
+            self.cursor.open(&mut Win32Cursor);
+        } else {
+            self.cursor.close(&mut Win32Cursor);
+        }
+        if self.input.mute_xinput {
+            set_xinput_muted(visible);
+        }
+        log_line(&format!(
+            "overlay: {} (hotkey {})",
+            if visible { "open" } else { "closed" },
+            self.input.hotkey.name()
+        ));
     }
 }
 
@@ -59,13 +86,13 @@ impl<G: OverlayGame> ImguiRenderLoop for MenuOverlay<G> {
     fn before_render<'a>(&'a mut self, context: &mut Context, _render: &'a mut dyn RenderContext) {
         let taking_mouse = self.game.prepare_input(context.io_mut(), self.visible);
         self.cursor_mode.store(taking_mouse, Ordering::Relaxed);
+        self.cursor.keep_released(&mut Win32Cursor);
     }
 
     fn render(&mut self, ui: &mut Ui) {
         self.game.on_frame(ui);
-        if ui.is_key_pressed_no_repeat(TOGGLE_KEY) {
-            self.visible = !self.visible;
-            panel_hub().set_panel_open(self.visible);
+        if ui.is_key_pressed_no_repeat(self.input.hotkey.key()) {
+            self.set_visible(!self.visible);
         }
         let panel_events = panel_hub().take_overlay_events();
         if panel_events

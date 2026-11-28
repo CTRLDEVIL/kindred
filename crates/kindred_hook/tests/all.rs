@@ -22,6 +22,8 @@ mod log_stamp;
 mod menu_model;
 #[path = "net_worker.rs"]
 mod net_worker;
+#[path = "overlay_input.rs"]
+mod overlay_input;
 #[path = "page_protection.rs"]
 mod page_protection;
 #[path = "panel_hub.rs"]
