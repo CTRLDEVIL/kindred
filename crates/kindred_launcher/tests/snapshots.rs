@@ -347,6 +347,7 @@ fn setup_command_step(id: &str, title: &str) -> SetupStep {
         args: Vec::new(),
         env: Vec::new(),
         done_marker: None,
+        done_key: None,
         wrapper: CommandWrapper::None,
     })
 }

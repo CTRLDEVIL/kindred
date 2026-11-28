@@ -8,8 +8,10 @@ use kindred_launcher_core::self_check::{CheckSection, SelfCheckReport, add_launc
 use crate::game_setup::StepState;
 use crate::launcher::{Launcher, Session};
 use crate::prerequisites::ItemStatus;
-use crate::saved::{SavedConfig, config_path};
+use crate::saved::{SavedConfig, main_config_path};
 use crate::setup::LauncherConfig;
+
+const FINGERPRINT_SHOWN_CHARS: usize = 16;
 
 impl<S: Session> Launcher<S> {
     pub fn self_check(&self) -> SelfCheckReport {
@@ -67,21 +69,31 @@ impl<S: Session> Launcher<S> {
     }
 
     fn add_setup_lines(&self, section: &mut CheckSection) {
-        for row in self.game_setup.rows() {
+        let steps = self.game_setup.steps();
+        for (row, step) in self.game_setup.rows().iter().zip(steps) {
             let (text, ok) = match &row.state {
                 StepState::Done => ("done".to_owned(), true),
                 StepState::Running => ("running".to_owned(), false),
                 StepState::Waiting => ("waiting".to_owned(), false),
                 StepState::Failed(error) => (format!("failed: {error}"), false),
             };
-            section.line(&row.title, text, ok);
+            let fingerprint: String = step
+                .fingerprint()
+                .chars()
+                .take(FINGERPRINT_SHOWN_CHARS)
+                .collect();
+            section.line(
+                &row.title,
+                format!("{text} (fingerprint {fingerprint})"),
+                ok,
+            );
         }
     }
 }
 
 pub fn run_self_check<S: Session>(config: &LauncherConfig<S>) -> i32 {
     config.install();
-    let saved = config_path()
+    let saved = main_config_path()
         .map(|path| SavedConfig::load(&path))
         .unwrap_or_default();
     let mut launcher = Launcher::from_parts(config, saved, None);

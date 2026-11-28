@@ -56,6 +56,7 @@ fn warm_step(args: &[&str]) -> SetupStep {
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),
         env: Vec::new(),
         done_marker: None,
+        done_key: None,
         wrapper: CommandWrapper::None,
     })
 }

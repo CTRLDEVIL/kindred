@@ -1,6 +1,8 @@
+use std::path::Path;
+
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::profile::LaunchMethod;
-use kindred_launcher_core::setup::{SetupContext, SetupState, SetupStep};
+use kindred_launcher_core::setup::{SETUP_STATE_FILE_NAME, SetupContext, SetupState, SetupStep};
 
 use kindred_launcher_core::wine_path::home_text;
 
@@ -34,12 +36,16 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn refresh_setup(&mut self) {
-        let saved = match (&self.game, self.setup_work_dir()) {
-            (Some(game), Some(work_dir)) => SetupState::load(
-                &work_dir.join(kindred_launcher_core::setup::SETUP_STATE_FILE_NAME),
-                &game.game_dir,
-            ),
-            _ => SetupState::empty(std::path::Path::new("")),
+        let work_dir = self.setup_work_dir();
+        self.refresh_setup_in(work_dir.as_deref());
+    }
+
+    pub fn refresh_setup_in(&mut self, work_dir: Option<&Path>) {
+        let saved = match (&self.game, work_dir) {
+            (Some(game), Some(work_dir)) => {
+                SetupState::load(&work_dir.join(SETUP_STATE_FILE_NAME), &game.game_dir)
+            }
+            _ => SetupState::empty(Path::new("")),
         };
         self.game_setup
             .replace(self.profile.setup(&self.settings), &saved);
@@ -64,6 +70,34 @@ impl<S: Session> Launcher<S> {
         };
         self.log.push("setting up...".to_owned());
         self.game_setup.start(context);
+    }
+
+    pub fn setup_can_skip(&self) -> bool {
+        self.profile.allow_skip_setup() && self.setup_can_start()
+    }
+
+    pub fn skip_setup(&mut self) {
+        if let Some(work_dir) = self.setup_work_dir() {
+            self.skip_setup_in(&work_dir);
+        }
+    }
+
+    pub fn skip_setup_in(&mut self, work_dir: &Path) {
+        if !self.profile.allow_skip_setup() || self.game_setup.running() {
+            return;
+        }
+        let Some(game) = &self.game else {
+            return;
+        };
+        let path = work_dir.join(SETUP_STATE_FILE_NAME);
+        let mut state = SetupState::load(&path, &game.game_dir);
+        state.record_remaining(self.game_setup.steps());
+        if let Err(error) = state.save(&path) {
+            self.log.push(format!("could not skip setup: {error}"));
+            return;
+        }
+        self.log.push("setup skipped".to_owned());
+        self.game_setup.skip();
     }
 
     pub fn cancel_setup(&mut self) {

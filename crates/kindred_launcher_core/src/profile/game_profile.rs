@@ -56,6 +56,10 @@ pub trait GameProfile: Debug + Sync {
         Vec::new()
     }
 
+    fn allow_skip_setup(&self) -> bool {
+        false
+    }
+
     fn setup(&self, _settings: &Settings) -> Vec<SetupStep> {
         Vec::new()
     }

@@ -1,7 +1,9 @@
 use eframe::egui::{Align, Label, Layout, RichText, Ui, vec2};
+use kindred_launcher_core::GameProfile;
 
 use crate::game_setup::{
-    CANCEL_LABEL, RESUME_LABEL, RETRY_LABEL, SET_UP_AND_PLAY_LABEL, SetupPhase, StepRow, StepState,
+    CANCEL_LABEL, RESUME_LABEL, RETRY_LABEL, SET_UP_AND_PLAY_LABEL, SKIP_SETUP_LABEL, SetupPhase,
+    StepRow, StepState,
 };
 use crate::launcher::{Launcher, Session};
 use crate::palette::{ink, ink_muted, not_ready, ready};
@@ -31,6 +33,7 @@ const REPAINT_MILLISECONDS: u64 = 100;
 enum PageAction {
     None,
     Start,
+    Skip,
     Cancel,
 }
 
@@ -66,8 +69,21 @@ pub fn draw_setup_page<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     if pressed != PageAction::None {
         action = pressed;
     }
+    if launcher.profile.allow_skip_setup() && !launcher.game_setup.running() {
+        ui.add_space(ROW_GAP_PX);
+        let skipped = ui
+            .horizontal(|ui| {
+                ui.add_space(TEXT_LEFT_PX);
+                text_control(ui, SKIP_SETUP_LABEL, launcher.setup_can_skip()).clicked()
+            })
+            .inner;
+        if skipped {
+            action = PageAction::Skip;
+        }
+    }
     match action {
         PageAction::Start => launcher.start_setup(),
+        PageAction::Skip => launcher.skip_setup(),
         PageAction::Cancel => launcher.cancel_setup(),
         PageAction::None => {}
     }

@@ -16,6 +16,7 @@ use kindred_launcher_core::install::ModStatus;
 use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod};
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField};
+use kindred_launcher_core::setup::{CommandSpec, CommandWrapper, SetupStep};
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::BuildInputs;
 use kindred_wire::EnvPrefixes;
@@ -43,14 +44,32 @@ const CUSTOM_SOLO_GAME_NAME: &str = "Solo Custom";
 pub static SOLO_GAME: SoloGame = SoloGame {
     custom: false,
     fields: false,
+    steps: false,
+    skippable: false,
 };
 pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame {
     custom: true,
     fields: false,
+    steps: false,
+    skippable: false,
 };
 pub static FIELDED_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
     fields: true,
+    steps: false,
+    skippable: false,
+};
+pub static STEPS_SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: false,
+    steps: true,
+    skippable: false,
+};
+pub static SKIPPABLE_SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: false,
+    steps: true,
+    skippable: true,
 };
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
@@ -86,6 +105,8 @@ pub static SOLO_APP: AppIdentity = AppIdentity {
 pub struct SoloGame {
     pub custom: bool,
     pub fields: bool,
+    pub steps: bool,
+    pub skippable: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +118,26 @@ pub struct SoloSettings {
 pub struct SoloSession;
 
 impl GameProfile for SoloGame {
+    fn allow_skip_setup(&self) -> bool {
+        self.skippable
+    }
+
+    fn setup(&self, _settings: &Settings) -> Vec<SetupStep> {
+        if !self.steps {
+            return Vec::new();
+        }
+        vec![SetupStep::RunCommand(CommandSpec {
+            id: "warm".to_owned(),
+            title: "Warm up".to_owned(),
+            program: "none".to_owned(),
+            args: Vec::new(),
+            env: Vec::new(),
+            done_marker: None,
+            done_key: None,
+            wrapper: CommandWrapper::None,
+        })]
+    }
+
     fn game_id(&self) -> &'static str {
         if self.fields {
             FIELDED_GAME_ID

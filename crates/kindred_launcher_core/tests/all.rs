@@ -28,6 +28,8 @@ mod scratch;
 mod self_check;
 #[path = "setup_command.rs"]
 mod setup_command;
+#[path = "setup_fingerprint.rs"]
+mod setup_fingerprint;
 #[path = "setup_release.rs"]
 mod setup_release;
 #[path = "setup_runner.rs"]

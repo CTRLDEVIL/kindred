@@ -1,6 +1,5 @@
-use sha2::{Digest, Sha256};
-
 use crate::prerequisites::Prerequisite;
+use crate::setup::fingerprint::fingerprint_of;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedFile {
@@ -43,6 +42,7 @@ pub struct CommandSpec {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub done_marker: Option<String>,
+    pub done_key: Option<String>,
     pub wrapper: CommandWrapper,
 }
 
@@ -81,9 +81,6 @@ impl SetupStep {
     }
 
     pub fn fingerprint(&self) -> String {
-        Sha256::digest(format!("{self:?}").as_bytes())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        fingerprint_of(self)
     }
 }

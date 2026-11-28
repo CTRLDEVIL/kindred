@@ -62,6 +62,24 @@ fn main() {
             std::fs::write(marker, b"done").expect("marker writes");
             emit(r#"{"event":"done"}"#);
         }
+        "fingerprint" => {
+            let env: std::collections::HashMap<String, String> = (0..24)
+                .map(|index| (format!("KEY_{index}"), format!("value {index}")))
+                .collect();
+            let step = kindred_launcher_core::setup::SetupStep::RunCommand(
+                kindred_launcher_core::setup::CommandSpec {
+                    id: "warm".to_owned(),
+                    title: "Warm up".to_owned(),
+                    program: "umu-run".to_owned(),
+                    args: vec!["--flag".to_owned()],
+                    env: env.into_iter().collect(),
+                    done_marker: Some("marker".to_owned()),
+                    done_key: None,
+                    wrapper: kindred_launcher_core::setup::CommandWrapper::Inherit,
+                },
+            );
+            emit(&format!("fingerprint {}", step.fingerprint()));
+        }
         other => {
             emit(&format!(
                 r#"{{"event":"error","message":"unknown mode {other}"}}"#

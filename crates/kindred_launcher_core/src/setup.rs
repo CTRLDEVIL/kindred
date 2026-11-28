@@ -2,6 +2,7 @@ mod child;
 mod context;
 mod error;
 mod event;
+mod fingerprint;
 mod hash_cache;
 mod protocol;
 mod release;

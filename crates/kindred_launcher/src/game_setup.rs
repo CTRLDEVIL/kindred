@@ -11,6 +11,7 @@ pub use view::draw_setup_page;
 pub use words::step_word;
 
 pub const SET_UP_AND_PLAY_LABEL: &str = "Set up and play";
+pub const SKIP_SETUP_LABEL: &str = "Skip setup";
 pub const RESUME_LABEL: &str = "Resume";
 pub const RETRY_LABEL: &str = "Retry";
 pub const CANCEL_LABEL: &str = "Cancel";
