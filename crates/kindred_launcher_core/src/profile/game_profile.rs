@@ -6,7 +6,7 @@ use kindred_wire::EnvPrefixes;
 
 use crate::banner_art::{ArtFocus, BannerFacts};
 use crate::prerequisites::Prerequisite;
-use crate::profile::LaunchMethod;
+use crate::profile::{GamePayload, LaunchMethod};
 use crate::settings::{SettingField, Settings};
 use crate::setup::SetupStep;
 
@@ -54,6 +54,10 @@ pub trait GameProfile: Debug + Sync {
 
     fn settings(&self) -> Vec<SettingField> {
         Vec::new()
+    }
+
+    fn game_payload(&self) -> Option<GamePayload> {
+        None
     }
 
     fn allow_skip_setup(&self) -> bool {

@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::profile::GameProfile;
 
 use crate::update::{
-    AvailableUpdate, OLD_HOOK_DLL_SUFFIX, STAGING_DIR_NAME, UpdateError, download_verified,
+    AvailableUpdate, OLD_HOOK_DLL_SUFFIX, PayloadTarget, STAGING_DIR_NAME, UpdateError,
+    download_verified, stage_game_payload,
 };
 
 pub fn apply_update(
@@ -11,13 +12,7 @@ pub fn apply_update(
     current_exe: &Path,
     games: &[&'static dyn GameProfile],
 ) -> Result<(), UpdateError> {
-    let exe_dir = current_exe
-        .parent()
-        .ok_or_else(|| UpdateError::Io("the launcher has no folder".to_owned()))?;
-    let staging = exe_dir.join(STAGING_DIR_NAME);
-    let result = replace_from_staging(update, exe_dir, &staging, games);
-    let _ = std::fs::remove_dir_all(&staging);
-    result
+    apply_update_with_payload(update, current_exe, games, &[], &|_| false).map(|_| ())
 }
 
 pub fn apply_hook_update(
@@ -25,13 +20,31 @@ pub fn apply_hook_update(
     current_exe: &Path,
     games: &[&'static dyn GameProfile],
 ) -> Result<(), UpdateError> {
-    let exe_dir = current_exe
-        .parent()
-        .ok_or_else(|| UpdateError::Io("the launcher has no folder".to_owned()))?;
-    let staging = exe_dir.join(STAGING_DIR_NAME);
-    let result = replace_hook_from_staging(update, exe_dir, &staging, games);
-    let _ = std::fs::remove_dir_all(&staging);
-    result
+    apply_hook_update_with_payload(update, current_exe, games, &[], &|_| false).map(|_| ())
+}
+
+pub fn apply_update_with_payload(
+    update: &AvailableUpdate,
+    current_exe: &Path,
+    games: &[&'static dyn GameProfile],
+    payload: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> Result<Vec<String>, UpdateError> {
+    in_staging(current_exe, |exe_dir, staging| {
+        replace_from_staging(update, exe_dir, staging, games, payload, is_running, true)
+    })
+}
+
+pub fn apply_hook_update_with_payload(
+    update: &AvailableUpdate,
+    current_exe: &Path,
+    games: &[&'static dyn GameProfile],
+    payload: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> Result<Vec<String>, UpdateError> {
+    in_staging(current_exe, |exe_dir, staging| {
+        replace_from_staging(update, exe_dir, staging, games, payload, is_running, false)
+    })
 }
 
 pub fn swap_in_hook_dll(staged: &Path, destination: &Path) -> Result<Option<PathBuf>, UpdateError> {
@@ -53,44 +66,83 @@ pub fn restore_hook_dll(backup: &Path, destination: &Path) {
     let _ = std::fs::rename(backup, destination);
 }
 
+fn in_staging(
+    current_exe: &Path,
+    work: impl FnOnce(&Path, &Path) -> Result<Vec<String>, UpdateError>,
+) -> Result<Vec<String>, UpdateError> {
+    let exe_dir = current_exe
+        .parent()
+        .ok_or_else(|| UpdateError::Io("the launcher has no folder".to_owned()))?;
+    let staging = exe_dir.join(STAGING_DIR_NAME);
+    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::create_dir_all(&staging)?;
+    let result = work(exe_dir, &staging);
+    let _ = std::fs::remove_dir_all(&staging);
+    result
+}
+
 fn replace_from_staging(
     update: &AvailableUpdate,
     exe_dir: &Path,
     staging: &Path,
     games: &[&'static dyn GameProfile],
-) -> Result<(), UpdateError> {
-    let _ = std::fs::remove_dir_all(staging);
-    std::fs::create_dir_all(staging)?;
+    payload: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+    replace_launcher: bool,
+) -> Result<Vec<String>, UpdateError> {
     let staged_hooks = download_hooks(update, staging, games)?;
+    let staged_payload = stage_game_payload(update, payload, is_running)?;
+    if staged_hooks.is_empty() && staged_payload.is_empty() {
+        return Err(UpdateError::MissingFile(
+            "hook dll or game files for a game this launcher knows".to_owned(),
+        ));
+    }
     let staged_launcher = staging.join(&update.plan.launcher.name);
-    download_verified(
-        &update.file_url(&update.plan.launcher.name),
-        &update.plan.launcher,
-        &staged_launcher,
-        &update.user_agent,
-    )?;
-    make_executable(&staged_launcher)?;
-    let swapped = swap_in_hooks(&staged_hooks, exe_dir)?;
-    if let Err(error) = self_replace::self_replace(&staged_launcher) {
-        undo_swaps(&swapped);
+    if replace_launcher {
+        let downloaded = download_verified(
+            &update.file_url(&update.plan.launcher.name),
+            &update.plan.launcher,
+            &staged_launcher,
+            &update.user_agent,
+        )
+        .and_then(|()| make_executable(&staged_launcher));
+        if let Err(error) = downloaded {
+            staged_payload.discard();
+            return Err(error);
+        }
+    }
+    if let Some(target) = payload.iter().find(|target| is_running(target))
+        && !staged_payload.is_empty()
+    {
+        staged_payload.discard();
+        return Err(UpdateError::GameRunning(target.display_name.clone()));
+    }
+    let swapped_hooks = match swap_in_hooks(&staged_hooks, exe_dir) {
+        Ok(swapped) => swapped,
+        Err(error) => {
+            staged_payload.discard();
+            return Err(error);
+        }
+    };
+    let swapped_payload = match staged_payload.swap_in() {
+        Ok(swapped) => swapped,
+        Err(error) => {
+            undo_swaps(&swapped_hooks);
+            return Err(error);
+        }
+    };
+    if replace_launcher && let Err(error) = self_replace::self_replace(&staged_launcher) {
+        swapped_payload.undo();
+        undo_swaps(&swapped_hooks);
         return Err(UpdateError::Io(error.to_string()));
     }
-    drop_backups(swapped);
-    Ok(())
-}
-
-fn replace_hook_from_staging(
-    update: &AvailableUpdate,
-    exe_dir: &Path,
-    staging: &Path,
-    games: &[&'static dyn GameProfile],
-) -> Result<(), UpdateError> {
-    let _ = std::fs::remove_dir_all(staging);
-    std::fs::create_dir_all(staging)?;
-    let staged_hooks = download_hooks(update, staging, games)?;
-    let swapped = swap_in_hooks(&staged_hooks, exe_dir)?;
-    drop_backups(swapped);
-    Ok(())
+    let mut lines = Vec::new();
+    if !staged_hooks.is_empty() {
+        lines.push("downloaded and verified the new hook dll".to_owned());
+    }
+    lines.extend(swapped_payload.commit());
+    drop_backups(swapped_hooks);
+    Ok(lines)
 }
 
 fn download_hooks(
@@ -111,11 +163,6 @@ fn download_hooks(
             &update.user_agent,
         )?;
         staged.push((profile.hook_dll_name(), staged_path));
-    }
-    if staged.is_empty() {
-        return Err(UpdateError::MissingFile(
-            "hook dll for a game this launcher knows".to_owned(),
-        ));
     }
     Ok(staged)
 }

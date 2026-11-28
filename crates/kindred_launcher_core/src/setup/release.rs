@@ -11,7 +11,9 @@ use crate::setup::{
     HashCache, PART_SUFFIX, RELEASE_RECORD_FILE_NAME, ReleaseSource, ReleaseSpec, Reporter,
     SetupContext, SetupError, ZIP_SUFFIX,
 };
-use crate::update::{FileKind, ManifestFile, parse_manifest, verify_manifest_signature};
+use crate::update::{
+    FileKind, ManifestFile, is_github_source, parse_manifest, verify_manifest_signature,
+};
 
 const RELEASE_STAGE_ID: &str = "release";
 const FILES_UNIT: &str = "files";
@@ -174,7 +176,7 @@ pub fn release_is_installed(
 }
 
 fn check_spec(spec: &ReleaseSpec) -> Result<(), SetupError> {
-    if !is_https_or_loopback(&spec.manifest_url) {
+    if !is_https_or_loopback(&spec.manifest_url) && !is_github_source(&spec.manifest_url) {
         return Err(SetupError::bad_step(
             &spec.id,
             "the manifest url must be https",

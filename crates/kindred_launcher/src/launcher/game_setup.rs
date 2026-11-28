@@ -61,7 +61,10 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn setup_can_start(&self) -> bool {
-        !self.game_setup.running() && self.game.is_some() && self.setup_work_dir().is_some()
+        !self.game_setup.running()
+            && !self.updater.bootstrapping()
+            && self.game.is_some()
+            && self.setup_work_dir().is_some()
     }
 
     pub fn start_setup(&mut self) {

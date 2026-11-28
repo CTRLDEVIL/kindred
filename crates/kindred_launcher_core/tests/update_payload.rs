@@ -1,0 +1,237 @@
+use std::path::Path;
+
+use kindred_launcher_core::profile::PayloadPlace;
+use kindred_launcher_core::update::{
+    AvailableUpdate, PayloadTarget, UpdateError, UpdateSource, apply_hook_update_with_payload,
+    fetch_release, install_game_payload,
+};
+
+use crate::scratch::fresh_dir;
+use crate::setup_support::serve;
+use crate::update_support::{
+    HOOK_DLL, OVERLAY_DLL, PAYLOAD_GAME, PAYLOAD_GAME_ID, PAYLOAD_GAMES, PayloadGame, ReleaseFile,
+    TOOL_EXE, manifest_with, release_key, release_routes,
+};
+
+fn payload_files() -> Vec<ReleaseFile> {
+    vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new(HOOK_DLL, "hook", b"new hook"),
+        ReleaseFile::new(TOOL_EXE, "binary", b"new tool"),
+        ReleaseFile::new(OVERLAY_DLL, "binary", b"new overlay"),
+    ]
+}
+
+fn release_from(files: &[ReleaseFile]) -> AvailableUpdate {
+    let manifest = manifest_with("bbbbbbb", files, "");
+    let base = serve(release_routes("/r/", &manifest, files));
+    fetch_release(
+        &UpdateSource::ManifestUrl(format!("{base}/r/manifest.json")),
+        &release_key(),
+        std::env::consts::OS,
+        PAYLOAD_GAME_ID,
+        "kindred-test",
+    )
+    .expect("the release is fetched")
+}
+
+fn target_in(dir: &Path) -> PayloadTarget {
+    PayloadTarget::for_profile(&PAYLOAD_GAME, Path::new("/launcher"), None, Some(dir))
+        .expect("the game declares a payload")
+}
+
+fn read(path: &Path) -> Vec<u8> {
+    std::fs::read(path).expect("file reads")
+}
+
+fn leftovers(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .expect("dir lists")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".new") || name.ends_with(".old"))
+        .collect()
+}
+
+#[test]
+fn the_payload_resolves_to_its_declared_place() {
+    let in_game = PayloadGame {
+        place: PayloadPlace::InGameFolder("bin"),
+    };
+    assert_eq!(
+        PayloadTarget::for_profile(&in_game, Path::new("/l"), None, Some(Path::new("/w"))),
+        None
+    );
+    let target = PayloadTarget::for_profile(&in_game, Path::new("/l"), Some(Path::new("/g")), None)
+        .expect("the game folder is known");
+    assert_eq!(target.dir, Path::new("/g").join("bin"));
+    assert_eq!(target.file_names, vec![TOOL_EXE, OVERLAY_DLL]);
+    assert!(target.running_exe_names.contains(&TOOL_EXE.to_owned()));
+    assert!(
+        target
+            .running_exe_names
+            .contains(&"payload_game.exe".to_owned())
+    );
+    let next_to = PayloadGame {
+        place: PayloadPlace::NextToLauncher,
+    };
+    let target = PayloadTarget::for_profile(&next_to, Path::new("/l"), None, None)
+        .expect("the launcher folder is always known");
+    assert_eq!(target.dir, Path::new("/l"));
+}
+
+#[test]
+fn a_fresh_install_bootstraps_the_payload_into_an_empty_folder() {
+    let dir = fresh_dir("payload_bootstrap").join("tools");
+    let target = target_in(&dir);
+    assert_eq!(target.missing_files(), vec![TOOL_EXE, OVERLAY_DLL]);
+    let release = release_from(&payload_files());
+    let lines = install_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("the payload installs");
+    assert!(target.is_complete());
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+    assert_eq!(lines.len(), 2);
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn an_update_swaps_the_old_payload_for_the_new_one() {
+    let dir = fresh_dir("payload_swap");
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    std::fs::write(dir.join(OVERLAY_DLL), b"old overlay").expect("old overlay writes");
+    let release = release_from(&payload_files());
+    install_game_payload(&release, &[target_in(&dir)], &|_| false).expect("the payload installs");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn a_file_with_a_bad_hash_leaves_every_old_file_in_place() {
+    let dir = fresh_dir("payload_bad_hash");
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    std::fs::write(dir.join(OVERLAY_DLL), b"old overlay").expect("old overlay writes");
+    let mut files = payload_files();
+    files[3].served = b"evil overlay".to_vec();
+    let release = release_from(&files);
+    let error = install_game_payload(&release, &[target_in(&dir)], &|_| false)
+        .expect_err("the bad overlay is refused");
+    assert!(matches!(error, UpdateError::StaleCopy(_)), "{error}");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"old tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"old overlay");
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn nothing_is_swapped_while_the_game_runs() {
+    let dir = fresh_dir("payload_running");
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    let release = release_from(&payload_files());
+    let error = install_game_payload(&release, &[target_in(&dir)], &|_| true)
+        .expect_err("a running game blocks the swap");
+    assert!(matches!(error, UpdateError::GameRunning(_)), "{error}");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"old tool");
+    assert!(!dir.join(OVERLAY_DLL).exists());
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn a_game_that_starts_during_the_download_still_blocks_the_swap() {
+    let dir = fresh_dir("payload_started_during");
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    let release = release_from(&payload_files());
+    let calls = std::cell::Cell::new(0);
+    let error = install_game_payload(&release, &[target_in(&dir)], &|_| {
+        calls.set(calls.get() + 1);
+        calls.get() > 1
+    })
+    .expect_err("the second check sees the game");
+    assert!(matches!(error, UpdateError::GameRunning(_)), "{error}");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"old tool");
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn a_release_without_this_games_files_leaves_them_alone() {
+    let dir = fresh_dir("payload_absent");
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    let files = vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new(HOOK_DLL, "hook", b"new hook"),
+    ];
+    let release = release_from(&files);
+    let lines = install_game_payload(&release, &[target_in(&dir)], &|_| false)
+        .expect("nothing to do is fine");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"old tool");
+    assert!(lines[0].contains("left as they are"), "{lines:?}");
+}
+
+#[test]
+fn a_release_missing_one_declared_file_is_refused() {
+    let dir = fresh_dir("payload_one_missing");
+    let files = vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new(TOOL_EXE, "binary", b"new tool"),
+    ];
+    let release = release_from(&files);
+    let error = install_game_payload(&release, &[target_in(&dir)], &|_| false)
+        .expect_err("the overlay is missing");
+    assert!(matches!(error, UpdateError::MissingFile(_)), "{error}");
+    assert!(!dir.join(TOOL_EXE).exists());
+}
+
+#[test]
+fn a_release_with_game_files_and_no_hook_is_a_valid_update() {
+    let files = vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new(TOOL_EXE, "binary", b"new tool"),
+        ReleaseFile::new(OVERLAY_DLL, "binary", b"new overlay"),
+    ];
+    let release = release_from(&files);
+    assert!(release.plan.hooks.is_empty());
+    assert!(release.plan.has_game_files_for(PAYLOAD_GAME_ID));
+}
+
+#[test]
+fn the_self_update_swaps_the_hook_and_the_payload_together() {
+    let root = fresh_dir("payload_with_hook");
+    let launcher_dir = root.join("launcher");
+    let tools = root.join("tools");
+    std::fs::create_dir_all(&launcher_dir).expect("launcher dir creates");
+    std::fs::write(launcher_dir.join(HOOK_DLL), b"old hook").expect("old hook writes");
+    let release = release_from(&payload_files());
+    let lines = apply_hook_update_with_payload(
+        &release,
+        &launcher_dir.join("launcher.bin"),
+        &PAYLOAD_GAMES,
+        &[target_in(&tools)],
+        &|_| false,
+    )
+    .expect("the update applies");
+    assert_eq!(read(&launcher_dir.join(HOOK_DLL)), b"new hook");
+    assert_eq!(read(&tools.join(TOOL_EXE)), b"new tool");
+    assert!(lines.iter().any(|line| line.contains("hook")), "{lines:?}");
+    assert!(leftovers(&launcher_dir).is_empty());
+}
+
+#[test]
+fn a_bad_payload_file_keeps_the_old_hook_too() {
+    let root = fresh_dir("payload_rolls_back_hook");
+    let launcher_dir = root.join("launcher");
+    std::fs::create_dir_all(&launcher_dir).expect("launcher dir creates");
+    std::fs::write(launcher_dir.join(HOOK_DLL), b"old hook").expect("old hook writes");
+    let mut files = payload_files();
+    files[2].served = b"evil tool".to_vec();
+    let release = release_from(&files);
+    apply_hook_update_with_payload(
+        &release,
+        &launcher_dir.join("launcher.bin"),
+        &PAYLOAD_GAMES,
+        &[target_in(&root.join("tools"))],
+        &|_| false,
+    )
+    .expect_err("the bad tool is refused");
+    assert_eq!(read(&launcher_dir.join(HOOK_DLL)), b"old hook");
+    assert!(!root.join("tools").join(TOOL_EXE).exists());
+}
