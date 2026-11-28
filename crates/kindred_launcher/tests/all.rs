@@ -1,3 +1,4 @@
+mod custom_game;
 mod dev_args;
 mod home;
 mod lobby;

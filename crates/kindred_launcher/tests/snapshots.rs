@@ -3,7 +3,7 @@ use std::path::Path;
 use eframe::egui::vec2;
 use egui_kittest::Harness;
 use egui_kittest::wgpu::WgpuTestRenderer;
-use kindred_launcher::launcher::Screen;
+use kindred_launcher::launcher::{Launcher, Screen};
 use kindred_launcher::pages::draw;
 use kindred_launcher::style::apply_launcher_look;
 use kindred_launcher::two_copies::draw_stop_games_button;
@@ -11,7 +11,7 @@ use kindred_launcher::two_copies::draw_stop_games_button;
 #[path = "one_game.rs"]
 mod one_game;
 
-use one_game::solo_launcher;
+use one_game::{SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
 const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
@@ -20,6 +20,13 @@ const SNAPSHOT_FOLDER: &str = "launcher-snapshots";
 #[test]
 fn the_one_game_home_renders() {
     render_screen(Screen::Home, "solo-home");
+}
+
+#[test]
+fn the_custom_launch_home_renders() {
+    let mut launcher = custom_solo_launcher();
+    launcher.screen = Screen::Home;
+    render_launcher(launcher, "solo-custom-home");
 }
 
 #[test]
@@ -62,6 +69,10 @@ fn the_stop_games_button_renders() {
 fn render_screen(screen: Screen, name: &str) {
     let mut launcher = solo_launcher();
     launcher.screen = screen;
+    render_launcher(launcher, name);
+}
+
+fn render_launcher(launcher: Launcher<SoloSession>, name: &str) {
     let mut harness = Harness::builder()
         .with_size(vec2(WINDOW_SIZE_PX.0 as f32, WINDOW_SIZE_PX.1 as f32))
         .with_accessibility_check(false)
