@@ -3,6 +3,7 @@ pub mod build_gate;
 pub mod crash_report;
 pub mod diagnostics;
 pub mod hook_env;
+pub mod hook_marker;
 pub mod hosted_config;
 pub mod hud_guard;
 pub mod line_budget;

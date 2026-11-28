@@ -12,6 +12,8 @@ mod log_upload;
 mod made_up_game;
 #[path = "motion.rs"]
 mod motion;
+#[path = "own_dll.rs"]
+mod own_dll;
 #[path = "platform_launch.rs"]
 mod platform_launch;
 #[path = "prerequisites.rs"]
