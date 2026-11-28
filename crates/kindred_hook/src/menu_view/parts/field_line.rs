@@ -11,6 +11,10 @@ use crate::menu_view::{MenuFont, ink};
 /// An editable text on an underline, keyed like a fact: the key in spaced capitals at the left, no box, the
 /// muted rule under the text. Returns true when the text changed.
 pub fn field_line(ui: &Ui, key: &str, text: &mut String) -> bool {
+    field_line_core(ui, key, text, false)
+}
+
+pub(super) fn field_line_core(ui: &Ui, key: &str, text: &mut String, enter_submits: bool) -> bool {
     let at = ui.cursor_screen_pos();
     let local = ui.cursor_pos();
     let width = ui.content_region_avail()[0];
@@ -39,7 +43,9 @@ pub fn field_line(ui: &Ui, key: &str, text: &mut String) -> bool {
             MENU_FIELD_TEXT_TOP_PADDING_PX,
         ]));
         ui.set_next_item_width(field_width);
-        ui.input_text(format!("##field-{key}"), text).build()
+        ui.input_text(format!("##field-{key}"), text)
+            .enter_returns_true(enter_submits)
+            .build()
     };
     let rule_y = at[1] + field_top + MENU_FIELD_HEIGHT_PX - 0.5;
     let rule_left = at[0] + MENU_FACT_KEY_WIDTH_PX;

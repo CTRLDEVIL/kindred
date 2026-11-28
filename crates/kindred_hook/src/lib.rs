@@ -12,6 +12,7 @@ pub mod memory;
 pub mod menu;
 pub mod menu_view;
 pub mod net;
+pub mod panels;
 pub mod relay;
 pub mod stall_watch;
 

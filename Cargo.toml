@@ -49,6 +49,7 @@ toml = { version = "1", default-features = false, features = ["parse", "serde"] 
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 kindred_wire = { path = "crates/kindred_wire" }
+kindred_panel_wire = { path = "crates/kindred_panel_wire" }
 kindred_net = { path = "crates/kindred_net", default-features = false }
 kindred_ui_style = { path = "crates/kindred_ui_style" }
 kindred_hook = { path = "crates/kindred_hook" }

@@ -24,6 +24,10 @@ mod menu_model;
 mod net_worker;
 #[path = "page_protection.rs"]
 mod page_protection;
+#[path = "panel_hub.rs"]
+mod panel_hub;
+#[path = "panel_view.rs"]
+mod panel_view;
 #[path = "pe_identity.rs"]
 mod pe_identity;
 #[path = "relay_inbox.rs"]
@@ -43,7 +47,10 @@ fn every_test_file_is_part_of_the_suite() {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter_map(|name| name.strip_suffix(".rs").map(str::to_owned))
         .filter(|name| {
-            name != "all" && name != "menu_snapshots" && !suite.contains(&format!("mod {name};"))
+            name != "all"
+                && name != "menu_snapshots"
+                && name != "panel_snapshots"
+                && !suite.contains(&format!("mod {name};"))
         })
         .collect();
     assert!(

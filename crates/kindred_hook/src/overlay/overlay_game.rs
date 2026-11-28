@@ -9,6 +9,10 @@ pub trait OverlayGame: GameMenu + Send + Sync + 'static {
         &KINDRED_THEME
     }
 
+    fn shows_game_menu(&self) -> bool {
+        true
+    }
+
     fn initialize(&mut self, context: &mut Context, render: &mut dyn RenderContext);
 
     fn prepare_input(&mut self, io: &mut Io, menu_visible: bool) -> bool;

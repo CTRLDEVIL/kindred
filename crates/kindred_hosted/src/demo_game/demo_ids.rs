@@ -1,0 +1,15 @@
+pub(super) const PAGE_BASICS: u32 = 1;
+pub(super) const PAGE_VEHICLES: u32 = 2;
+pub(super) const ITEM_BASICS_HEADING: u32 = 10;
+pub(super) const ITEM_GOD_MODE: u32 = 11;
+pub(super) const ITEM_HEAL: u32 = 12;
+pub(super) const ITEM_SPEED: u32 = 13;
+pub(super) const ITEM_GRAVITY: u32 = 14;
+pub(super) const ITEM_WEATHER: u32 = 15;
+pub(super) const ITEM_NAME: u32 = 16;
+pub(super) const ITEM_SEPARATOR: u32 = 17;
+pub(super) const ITEM_FRAMES: u32 = 18;
+pub(super) const ITEM_LAST_ACTION: u32 = 19;
+pub(super) const ITEM_VEHICLES: u32 = 20;
+pub(super) const VEHICLE_COUNT: u32 = 60;
+pub(super) const SCHEMA_REVISION: u32 = 1;
