@@ -113,7 +113,7 @@ fn an_ended_copy_says_how_long_it_ran_and_its_last_words() {
     };
     assert_eq!(
         ended.describe(),
-        "exited after 2 s (killed): X Error of failed request: BadValue"
+        "Exited after 2 s (killed): X Error of failed request: BadValue"
     );
 }
 

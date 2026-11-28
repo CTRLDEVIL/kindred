@@ -19,10 +19,10 @@ const START_LABEL: &str = "Start";
 const LEAVE_LABEL: &str = "Leave";
 const OWN_SEAT_TEXT: &str = "you";
 const PARTNER_SEAT_TEXT: &str = "partner";
-const NO_SAVES_TEXT: &str = "No saves were found; the game will open at its main menu.";
-const PAIR_NOTE: &str = "Both copies were started by the dev action.";
-const HOST_SAVE_NOTE: &str = "The host chooses the save.";
-const GUEST_WAIT_NOTE: &str = "The host starts the game; yours follows by itself.";
+const NO_SAVES_TEXT: &str = "No saves";
+const PAIR_NOTE: &str = "Dev pair";
+const HOST_SAVE_NOTE: &str = "Host picks";
+const GUEST_WAIT_NOTE: &str = "Waiting for host";
 
 pub fn draw_lobby_page<S: LobbyGame>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let Some(view) = S::link_view(launcher) else {

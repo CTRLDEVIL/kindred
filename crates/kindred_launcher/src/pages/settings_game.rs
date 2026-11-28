@@ -21,7 +21,7 @@ const FACTS_TOP_GAP_PX: f32 = 8.0;
 const BUTTONS_TOP_GAP_PX: f32 = 16.0;
 const BUTTON_GAP_PX: f32 = 14.0;
 const BUTTONS_LEFT_PX: f32 = 12.0;
-const FOLDER_HINT: &str = "Type the game folder";
+const FOLDER_HINT: &str = "Game folder";
 const FOLDER_EDITOR_SALT: &str = "settings-folder-editor";
 const BUILD_PATH_MAX_CHARS: usize = 52;
 const BUILD_PATH_HEAD_CHARS: usize = 16;
@@ -66,19 +66,14 @@ fn draw_folder<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, editing: boo
             });
         }
         (Some(dir), false) => {
-            let note = format!("No game executable in {}", dir.display());
+            let note = format!("No game in {}", dir.display());
             fact_line(ui, "Folder", not_ready(), |ui| {
                 fact_text(ui, note, small_font(), not_ready());
             });
         }
         (None, _) => {
             fact_line(ui, "Folder", not_ready(), |ui| {
-                fact_text(
-                    ui,
-                    "Not found: type the folder and press Apply",
-                    body_font(),
-                    not_ready(),
-                );
+                fact_text(ui, "Not found: type the folder", body_font(), not_ready());
             });
         }
     }
@@ -183,10 +178,7 @@ fn draw_mod_facts<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             UpdateState::Checking | UpdateState::Updating
         );
         let (text, state) = if launcher.busy() || updating {
-            (
-                format!("Updating to build {ready}"),
-                UpdateLineState::Running,
-            )
+            (format!("Updating to {ready}"), UpdateLineState::Running)
         } else if launcher.game.is_some() && launcher.profile.supports_install() {
             (format!("Build {ready} ready"), UpdateLineState::Offered)
         } else {
@@ -211,10 +203,7 @@ fn draw_mod_facts<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let (build_text, build_ink) = match &launcher.dll_source {
         Some(path) => (middle_cut(&home_as_tilde(path)), ink()),
         None => (
-            format!(
-                "No {} next to the launcher",
-                launcher.profile.hook_dll_name()
-            ),
+            format!("No {} beside launcher", launcher.profile.hook_dll_name()),
             not_ready(),
         ),
     };
@@ -246,10 +235,7 @@ fn mod_line<S: Session>(launcher: &Launcher<S>) -> (String, Color32) {
         ModStatus::Current => (with_build("Installed", build), ink()),
         ModStatus::Outdated => (with_build("Installed, older", build), not_ready()),
         ModStatus::Foreign => (
-            format!(
-                "A different {} is in the game folder",
-                launcher.profile.loader_dll_name()
-            ),
+            format!("Other {} in folder", launcher.profile.loader_dll_name()),
             not_ready(),
         ),
     }
@@ -281,10 +267,10 @@ fn ready_build<S: Session>(launcher: &Launcher<S>) -> Option<&str> {
 fn process_line<S: Session>(launcher: &Launcher<S>) -> (&'static str, Color32) {
     let own = S::own_game_state(launcher);
     match (own.running, own.linked, launcher.any_game_running) {
-        (true, true, _) => ("Running, linked to the launcher", ink()),
-        (true, false, _) => ("Running, not linked yet", not_ready()),
-        (false, _, true) => ("Another copy of the game is running", not_ready()),
-        (false, _, false) => ("Not running", ink_muted()),
+        (true, true, _) => ("Linked", ink()),
+        (true, false, _) => ("Running, not linked", not_ready()),
+        (false, _, true) => ("Another copy running", not_ready()),
+        (false, _, false) => ("Stopped", ink_muted()),
     }
 }
 
@@ -303,8 +289,8 @@ fn draw_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, found: bool
     );
     // An offered update is its own line among the facts; the button installs or reinstalls.
     let install_label = match launcher.mod_status {
-        ModStatus::NotInstalled | ModStatus::Foreign => "Install the mod",
-        ModStatus::Outdated | ModStatus::Current => "Reinstall the mod",
+        ModStatus::NotInstalled | ModStatus::Foreign => "Install",
+        ModStatus::Outdated | ModStatus::Current => "Reinstall",
     };
     let mut toggle_editor = false;
     ui.horizontal_wrapped(|ui| {

@@ -51,7 +51,7 @@ pub trait LobbyGame: Session {
     fn launch(launcher: &mut Launcher<Self>, request: &LaunchRequest) -> Result<(), String>;
 
     fn started_note(_launcher: &Launcher<Self>, _request: &LaunchRequest) -> String {
-        "Asked Steam to start your game.".to_owned()
+        "Starting…".to_owned()
     }
 
     fn prepare_guest_save(
