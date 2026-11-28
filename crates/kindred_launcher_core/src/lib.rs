@@ -6,6 +6,7 @@ pub mod install;
 pub mod log_upload;
 pub mod logs;
 pub mod motion;
+pub mod prerequisites;
 pub mod profile;
 pub mod proton;
 pub mod scale;

@@ -8,6 +8,8 @@ mod log_upload;
 mod made_up_game;
 #[path = "motion.rs"]
 mod motion;
+#[path = "prerequisites.rs"]
+mod prerequisites;
 #[path = "proton.rs"]
 mod proton;
 #[path = "scratch/mod.rs"]
