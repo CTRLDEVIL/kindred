@@ -1,5 +1,6 @@
 pub mod home;
 pub mod launcher;
+pub mod lobby;
 pub mod motion;
 pub mod pages;
 pub mod palette;
