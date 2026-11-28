@@ -9,23 +9,6 @@ use crate::parts::{LINE_BUTTON_HEIGHT_PX, LineTone, line_button};
 const BUTTON_SIDE_PADDING_PX: f32 = 20.0;
 const STOP_GAMES_LABEL: &str = "Stop games";
 
-pub fn draw_stop_games_button<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
-    if !launcher.games_stoppable() {
-        return;
-    }
-    let button = line_button(
-        ui,
-        STOP_GAMES_LABEL,
-        LineTone::Warm,
-        LINE_BUTTON_HEIGHT_PX,
-        Some(BUTTON_SIDE_PADDING_PX),
-        true,
-    );
-    if button.clicked() {
-        launcher.stop_games();
-    }
-}
-
 impl<S: Session> Launcher<S> {
     pub fn games_stoppable(&self) -> bool {
         self.two_copies.games_started
@@ -69,5 +52,22 @@ impl<S: Session> Launcher<S> {
         } else {
             std::thread::spawn(move || stop_prefix_processes(&compat_dir, exe_names));
         }
+    }
+}
+
+pub fn draw_stop_games_button<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    if !launcher.games_stoppable() {
+        return;
+    }
+    let button = line_button(
+        ui,
+        STOP_GAMES_LABEL,
+        LineTone::Warm,
+        LINE_BUTTON_HEIGHT_PX,
+        Some(BUTTON_SIDE_PADDING_PX),
+        true,
+    );
+    if button.clicked() {
+        launcher.stop_games();
     }
 }
