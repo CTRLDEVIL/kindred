@@ -1,3 +1,4 @@
+mod auto;
 mod entries;
 mod game;
 mod page;

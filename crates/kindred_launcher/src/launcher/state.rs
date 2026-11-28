@@ -10,7 +10,8 @@ use kindred_launcher_core::steam::GameInstall;
 
 use crate::home::{BannerArtStore, GameCard, build_card};
 use crate::launcher::{
-    ActionReport, LogUploader, Screen, Session, Updater, ledger_path, run_install, run_uninstall,
+    ActionReport, DevArgs, LogUploader, Screen, Session, Updater, ledger_path, run_install,
+    run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::saved::{SavedConfig, config_path, data_dir, logs_dir, process_config_home};
@@ -42,6 +43,7 @@ pub struct Launcher<S: Session> {
     pub log_writer: Option<LogWriter>,
     pub log_written: usize,
     pub two_copies: TwoCopies,
+    pub dev: DevArgs,
     pub lobby: LobbyState,
     pub session: S,
 }
@@ -93,6 +95,7 @@ impl<S: Session> Launcher<S> {
             log_writer,
             log_written: 0,
             two_copies: TwoCopies::default(),
+            dev: DevArgs::default(),
             lobby: LobbyState::default(),
             session,
         }

@@ -1,6 +1,7 @@
 use kindred_wire::{LobbyCharacter, LobbyPayload, LobbyReady, LobbySave, LobbyStart};
 
 use crate::launcher::Launcher;
+use crate::lobby::auto::{auto_pick_save, auto_ready, auto_start};
 use crate::lobby::{LaunchRequest, LobbyGame, LobbyLinkView};
 use crate::two_copies::CopyRole;
 
@@ -39,8 +40,11 @@ pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
             receive(launcher, &view, payload);
         }
     }
+    auto_pick_save(launcher, view.role);
     settle_defaults(launcher, view.role);
+    auto_ready(launcher, view.role);
     send_changes(launcher, view.role);
+    auto_start(launcher, view.role);
 }
 
 pub fn press_ready<S: LobbyGame>(launcher: &mut Launcher<S>, ready: bool) {

@@ -95,4 +95,23 @@ pub trait Session: Sized + 'static {
     }
 
     fn two_copies_started(_launcher: &mut Launcher<Self>, _forms: &mut Self::Forms) {}
+
+    fn second_launcher_pair() -> bool {
+        false
+    }
+
+    fn dev_host(
+        _launcher: &mut Launcher<Self>,
+        _forms: &mut Self::Forms,
+    ) -> Result<String, String> {
+        Err("this game cannot host a pair of launchers".to_owned())
+    }
+
+    fn dev_join(
+        _launcher: &mut Launcher<Self>,
+        _forms: &mut Self::Forms,
+        _ticket: &str,
+    ) -> Result<(), String> {
+        Err("this game cannot join from the command line".to_owned())
+    }
 }

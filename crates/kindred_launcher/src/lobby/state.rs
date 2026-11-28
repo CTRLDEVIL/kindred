@@ -128,6 +128,14 @@ impl LobbyState {
         can_start && self.own_seat.is_some() && save_ok && self.seats_distinct()
     }
 
+    pub fn auto_ready_wanted(&self, role: CopyRole, can_start: bool) -> bool {
+        self.partner_present
+            && self.partner_seat.is_some()
+            && !self.own_ready
+            && !self.started
+            && self.ready_allowed(role, can_start)
+    }
+
     pub fn start_allowed(&self, role: CopyRole, can_start: bool) -> bool {
         role == CopyRole::Host
             && self.partner_present

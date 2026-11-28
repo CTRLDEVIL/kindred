@@ -1,9 +1,9 @@
 use eframe::egui;
 use kindred_launcher_core::LauncherScale;
 
-use crate::launcher::{Launcher, RestartRequest, Session, UpdateState};
+use crate::launcher::{DevArgs, Launcher, RestartRequest, Session, UpdateState};
 use crate::pages::draw;
-use crate::setup::LauncherConfig;
+use crate::setup::{LauncherConfig, dev_build};
 use crate::window::{WINDOW_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_WIDTH};
 
 const EVENT_REPAINT_MILLIS: u64 = 250;
@@ -23,7 +23,11 @@ impl<S: Session> LauncherApp<S> {
         if let Some(short) = restart.updated_to.clone() {
             launcher.updater.state = UpdateState::Updated(short);
         }
-        let forms = S::new_forms(&mut launcher, &restart);
+        let mut forms = S::new_forms(&mut launcher, &restart);
+        if dev_build() {
+            launcher.dev = DevArgs::from_arguments(&arguments);
+            join_from_arguments(&mut launcher, &mut forms);
+        }
         let applied_scale = launcher.config.scale;
         Self {
             launcher,
@@ -81,6 +85,17 @@ impl<S: Session> eframe::App for LauncherApp<S> {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.launcher.stop_two_copies();
         S::on_exit(&mut self.launcher, &mut self.forms);
+    }
+}
+
+fn join_from_arguments<S: Session>(launcher: &mut Launcher<S>, forms: &mut S::Forms) {
+    let Some(ticket) = launcher.dev.join.take() else {
+        return;
+    };
+    if let Err(error) = S::dev_join(launcher, forms, &ticket) {
+        launcher
+            .log
+            .push(format!("could not join from the command line: {error}"));
     }
 }
 

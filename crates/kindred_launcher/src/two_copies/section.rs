@@ -28,7 +28,12 @@ pub fn draw_two_copies_section<S: Session>(
         Some(BUTTON_SIDE_PADDING_PX),
         enabled,
     );
-    if button.clicked() && launcher.start_two_copies() {
+    if !button.clicked() {
+        return;
+    }
+    if S::second_launcher_pair() {
+        launcher.start_pair_with_second_launcher(forms);
+    } else if launcher.start_two_copies() {
         S::two_copies_started(launcher, forms);
     }
 }

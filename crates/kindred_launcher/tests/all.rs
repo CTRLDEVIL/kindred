@@ -1,3 +1,4 @@
+mod dev_args;
 mod home;
 mod lobby;
 mod one_game;

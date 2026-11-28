@@ -1,3 +1,5 @@
+use std::process::Child;
+
 use kindred_launcher_core::second_copy::{CopyCommand, SecondCopy};
 
 pub struct GuestPlan {
@@ -11,6 +13,7 @@ pub struct GuestPlan {
 pub struct TwoCopies {
     pub copies: Vec<SecondCopy>,
     pub guest: Option<GuestPlan>,
+    pub second_launcher: Option<Child>,
 }
 
 impl GuestPlan {

@@ -1,4 +1,5 @@
 mod actions;
+mod dev_args;
 mod restart;
 mod role;
 mod screen;
@@ -8,6 +9,7 @@ mod updates;
 mod upload;
 
 pub use actions::{ActionReport, ledger_path, run_install, run_uninstall};
+pub use dev_args::DevArgs;
 pub use restart::{
     RESTART_TAB_ARGUMENT, RESTART_TAB_LOGS, RESTART_TAB_SETTINGS, RESTART_UPDATED_ARGUMENT,
     RestartRequest,

@@ -93,8 +93,47 @@ impl<S: Session> Launcher<S> {
         }
     }
 
+    pub fn start_dev_copy(
+        &mut self,
+        role: CopyRole,
+        port: u16,
+        name: &str,
+        dynamic_args: &[String],
+    ) -> Result<(), String> {
+        let spec =
+            S::two_copies_spec().ok_or_else(|| "this game has no copy settings".to_owned())?;
+        let game = self
+            .game
+            .clone()
+            .filter(|game| game.exe_present())
+            .ok_or_else(|| "the game was not found".to_owned())?;
+        let (label, suffix, args, envs) = match role {
+            CopyRole::Host => (
+                "host",
+                HOST_LAUNCHER_LOG_SUFFIX,
+                spec.host_args,
+                spec.host_envs,
+            ),
+            CopyRole::Guest => (
+                "guest",
+                GUEST_LAUNCHER_LOG_SUFFIX,
+                spec.guest_args,
+                spec.guest_envs,
+            ),
+        };
+        let command = copy_command_for(&game, port, name, label, args, envs, dynamic_args)?;
+        let copy = start_second_copy_logged(&command, identity(), &launcher_log_name(suffix))?;
+        self.note(&format!("{label} game started: {}", copy.command_line));
+        self.two_copies.copies.push(copy);
+        Ok(())
+    }
+
     pub fn stop_two_copies(&mut self) {
         self.two_copies.guest = None;
+        if let Some(mut child) = self.two_copies.second_launcher.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
         for copy in self.two_copies.copies.drain(..) {
             copy.kill_tree();
         }
@@ -123,7 +162,7 @@ impl<S: Session> Launcher<S> {
         Ok(())
     }
 
-    fn note(&mut self, text: &str) {
+    pub(super) fn note(&mut self, text: &str) {
         self.log.push(format!("{LOG_PREFIX}{text}"));
     }
 
