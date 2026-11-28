@@ -24,6 +24,7 @@ const SERVER_HINT: &str = "host:port";
 const STATE_TOP_GAP_PX: f32 = 10.0;
 const UPDATE_LINE_INSET_PX: f32 = 12.0;
 const UPDATE_LINE_WIDTH_PX: f32 = 384.0;
+const NO_UPDATE_SOURCE_TEXT: &str = "From git: pull and rebuild";
 
 pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     section_heading(ui, "Updates", None);
@@ -48,6 +49,16 @@ pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launc
         (ink(), ink()),
     );
     let has_server = launcher.update_url().is_some();
+    if !has_server && !identity().has_release_updates() {
+        value_line(
+            ui,
+            "Updates",
+            NO_UPDATE_SOURCE_TEXT,
+            ValueLettering::Body,
+            (ink(), ink()),
+        );
+        return;
+    }
     let server_look = if has_server {
         ControlLook::Editable
     } else {

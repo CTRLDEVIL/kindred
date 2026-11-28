@@ -79,3 +79,10 @@ fn the_label_names_the_channel_and_the_version_or_the_commit() {
     let dev = resolve_build_config(BuildInputs::default(), RELEASE_UPDATE_URL, DEV_KEY);
     assert_eq!(channel_label(&dev, "0123456789abcdef"), "dev 0123456");
 }
+
+#[test]
+fn a_release_build_with_no_release_url_has_no_update_source() {
+    let config = resolve_build_config(release_inputs(), "  ", DEV_KEY);
+    assert_eq!(config.channel, Channel::Release);
+    assert_eq!(config.update_url, None);
+}

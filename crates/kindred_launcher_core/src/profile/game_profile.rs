@@ -36,6 +36,10 @@ pub trait GameProfile: Debug + Sync {
         true
     }
 
+    fn uses_steam(&self) -> bool {
+        true
+    }
+
     fn loader_dll_stem(&self) -> &'static str {
         let name = self.loader_dll_name();
         name.strip_suffix(DLL_SUFFIX).unwrap_or(name)

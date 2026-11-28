@@ -158,3 +158,78 @@ fn a_game_with_two_exes_is_present_when_either_exe_is_there() {
     std::fs::write(found.game_dir.join("MadeUp.exe"), b"x").unwrap();
     assert_eq!(found.exe_path(), found.game_dir.join("MadeUp.exe"));
 }
+
+#[derive(Debug)]
+struct NoSteamGame;
+
+static NO_STEAM_GAME: NoSteamGame = NoSteamGame;
+
+impl GameProfile for NoSteamGame {
+    fn game_id(&self) -> &'static str {
+        MADE_UP_GAME.game_id()
+    }
+
+    fn display_name(&self) -> &'static str {
+        MADE_UP_GAME.display_name()
+    }
+
+    fn steam_app_id(&self) -> &'static str {
+        MADE_UP_GAME.steam_app_id()
+    }
+
+    fn install_folder_name(&self) -> &'static str {
+        GAME_FOLDER
+    }
+
+    fn exe_names(&self) -> &'static [&'static str] {
+        MADE_UP_GAME.exe_names()
+    }
+
+    fn supported_exe_builds(&self) -> &'static [kindred_hook::build_gate::PeIdentity] {
+        &[]
+    }
+
+    fn loader_dll_name(&self) -> &'static str {
+        MADE_UP_GAME.loader_dll_name()
+    }
+
+    fn hook_dll_name(&self) -> &'static str {
+        MADE_UP_GAME.hook_dll_name()
+    }
+
+    fn env_prefixes(&self) -> kindred_wire::EnvPrefixes {
+        MADE_UP_GAME.env_prefixes()
+    }
+
+    fn link_files(&self) -> kindred_hook::net::LinkFiles {
+        MADE_UP_GAME.link_files()
+    }
+
+    fn uses_steam(&self) -> bool {
+        false
+    }
+
+    fn supports_install(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_game_without_steam_is_never_searched_for_in_a_library() {
+    let base = fresh_dir("no_steam");
+    let steam_root = base.join("Steam");
+    write_library_list(&steam_root, &[&steam_root]);
+    write_manifest(&NO_STEAM_GAME, &steam_root);
+    assert!(find_game(&NO_STEAM_GAME, &[steam_root]).is_none());
+}
+
+#[test]
+fn a_game_without_steam_is_taken_from_the_picked_folder_with_no_prefix() {
+    let base = fresh_dir("no_steam_picked");
+    let game_dir = base.join("games/mine");
+    std::fs::create_dir_all(base.join("games/compatdata/424242/pfx")).unwrap();
+    std::fs::create_dir_all(&game_dir).unwrap();
+    let found = install_from_game_dir(&NO_STEAM_GAME, &game_dir);
+    assert_eq!(found.game_dir, game_dir);
+    assert_eq!(found.proton_prefix, None);
+}

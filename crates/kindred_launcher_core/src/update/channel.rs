@@ -35,7 +35,9 @@ pub fn resolve_build_config(
         return BuildConfig {
             channel: Channel::Release,
             version,
-            update_url: Some(release_update_url.to_owned()),
+            update_url: Some(release_update_url.trim())
+                .filter(|url| !url.is_empty())
+                .map(str::to_owned),
             log_token: None,
             public_key_hex: inputs
                 .release_public_key_hex
