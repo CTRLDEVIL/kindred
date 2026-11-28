@@ -6,6 +6,8 @@ pub enum PrerequisiteError {
     BadManifest(String, String),
     #[error("could not download {0}: {1}")]
     Network(String, String),
+    #[error("{0} was cancelled")]
+    Cancelled(String),
     #[error("{0} does not match its pinned hash or size")]
     HashMismatch(String),
     #[error("{archive} has no member {member}")]

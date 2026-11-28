@@ -2423,6 +2423,7 @@ dependencies = [
  "kindred_ui_style",
  "kindred_wire",
  "serde",
+ "sha2 0.10.9",
  "toml",
 ]
 

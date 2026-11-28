@@ -1,5 +1,6 @@
 mod actions;
 mod dev_args;
+mod fetching;
 mod restart;
 mod role;
 mod screen;

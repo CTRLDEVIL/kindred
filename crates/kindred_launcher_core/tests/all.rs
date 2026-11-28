@@ -10,6 +10,8 @@ mod log_upload;
 mod made_up_game;
 #[path = "motion.rs"]
 mod motion;
+#[path = "platform_launch.rs"]
+mod platform_launch;
 #[path = "prerequisites.rs"]
 mod prerequisites;
 #[path = "proton.rs"]

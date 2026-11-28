@@ -1,5 +1,6 @@
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -9,11 +10,31 @@ use crate::prerequisites::{DOWNLOAD_TIMEOUT_SECONDS, PrerequisiteError};
 const COPY_CHUNK_BYTES: usize = 64 * 1024;
 
 pub fn copy_verified(
+    reader: impl Read,
+    destination: &Path,
+    name: &str,
+    expected_sha256: &str,
+    expected_size: Option<u64>,
+    on_progress: &mut dyn FnMut(u64),
+) -> Result<(), PrerequisiteError> {
+    copy_verified_unless_cancelled(
+        reader,
+        destination,
+        name,
+        expected_sha256,
+        expected_size,
+        &AtomicBool::new(false),
+        on_progress,
+    )
+}
+
+pub(super) fn copy_verified_unless_cancelled(
     mut reader: impl Read,
     destination: &Path,
     name: &str,
     expected_sha256: &str,
     expected_size: Option<u64>,
+    cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(u64),
 ) -> Result<(), PrerequisiteError> {
     let io_error = |error: std::io::Error| {
@@ -24,6 +45,9 @@ pub fn copy_verified(
     let mut chunk = vec![0u8; COPY_CHUNK_BYTES];
     let mut written: u64 = 0;
     let copied = loop {
+        if cancel.load(Ordering::Relaxed) {
+            break Err(PrerequisiteError::Cancelled(name.to_string()));
+        }
         let read = match reader.read(&mut chunk) {
             Ok(read) => read,
             Err(error) => {

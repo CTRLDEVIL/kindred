@@ -3,6 +3,7 @@ mod home;
 mod logs;
 mod settings;
 mod settings_game;
+mod settings_prerequisites;
 mod settings_updates;
 mod settings_window;
 mod shell;

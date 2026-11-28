@@ -14,6 +14,7 @@ use crate::launcher::{
     run_uninstall,
 };
 use crate::lobby::LobbyState;
+use crate::prerequisites::PrerequisiteStep;
 use crate::saved::{SavedConfig, config_path, data_dir, logs_dir, process_config_home};
 use crate::setup::{LauncherConfig, identity};
 use crate::tasks::Task;
@@ -45,6 +46,7 @@ pub struct Launcher<S: Session> {
     pub two_copies: TwoCopies,
     pub dev: DevArgs,
     pub lobby: LobbyState,
+    pub prerequisites: PrerequisiteStep,
     pub session: S,
 }
 
@@ -97,6 +99,7 @@ impl<S: Session> Launcher<S> {
             two_copies: TwoCopies::default(),
             dev: DevArgs::default(),
             lobby: LobbyState::default(),
+            prerequisites: PrerequisiteStep::default(),
             session,
         }
     }
@@ -116,6 +119,7 @@ impl<S: Session> Launcher<S> {
         self.dll_source = active.as_ref().and_then(|card| card.dll_source.clone());
         self.mod_status = active.map_or(ModStatus::NotInstalled, |card| card.mod_status);
         self.any_game_running = game_running(self.profile);
+        self.refresh_prerequisites();
         S::refresh(self);
     }
 
@@ -130,6 +134,7 @@ impl<S: Session> Launcher<S> {
         }
         self.banner_art.load_new_cards(&self.cards, ctx);
         self.tick_updates(ctx);
+        self.tick_prerequisites();
         self.tick_log_upload(ctx);
         S::poll_background(self);
         self.step_two_copies(now_seconds);
