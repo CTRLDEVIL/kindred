@@ -1,5 +1,6 @@
 mod custom_game;
 mod dev_args;
+mod game_setup;
 mod home;
 mod lobby;
 mod one_game;

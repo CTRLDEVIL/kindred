@@ -82,6 +82,10 @@ pub trait Session: Sized + 'static {
 
     fn draw_overlays(ui: &mut Ui, launcher: &mut Launcher<Self>, forms: &mut Self::Forms);
 
+    fn launch_after_setup(_launcher: &mut Launcher<Self>) -> Result<(), String> {
+        Err("this game has no launch after setup".to_owned())
+    }
+
     fn two_copies_spec() -> Option<TwoCopiesSpec> {
         None
     }

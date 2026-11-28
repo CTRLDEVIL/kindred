@@ -1,0 +1,20 @@
+mod flow;
+mod phase;
+mod row;
+mod view;
+mod words;
+
+pub use flow::SetupFlow;
+pub use phase::SetupPhase;
+pub use row::{StepRow, StepState};
+pub use view::draw_setup_page;
+pub use words::step_word;
+
+pub const SET_UP_AND_PLAY_LABEL: &str = "Set up and play";
+pub const RESUME_LABEL: &str = "Resume";
+pub const RETRY_LABEL: &str = "Retry";
+pub const CANCEL_LABEL: &str = "Cancel";
+pub const VERIFYING_WORD: &str = "Verifying…";
+pub const DOWNLOADING_WORD: &str = "Downloading…";
+pub const INSTALLING_WORD: &str = "Installing…";
+pub const WARMING_UP_WORD: &str = "Warming up…";

@@ -1,5 +1,6 @@
 use eframe::egui::{self, Frame, Margin, Rect, Ui, UiBuilder, pos2};
 
+use crate::game_setup::draw_setup_page;
 use crate::launcher::Launcher;
 use crate::launcher::Screen;
 use crate::launcher::Session;
@@ -57,6 +58,9 @@ pub fn draw<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms: &mut S::
             ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
                 match launcher.screen {
                     Screen::Home => draw_home(ui, launcher, forms),
+                    Screen::Game if launcher.game_setup.needs_setup() => {
+                        draw_setup_page(ui, launcher)
+                    }
                     Screen::Game => S::draw_game_page(ui, launcher, forms),
                     Screen::Logs => draw_logs(ui, launcher),
                 }
