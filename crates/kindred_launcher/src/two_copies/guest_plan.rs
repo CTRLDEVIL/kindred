@@ -16,6 +16,7 @@ pub struct TwoCopies {
     pub copies: Vec<WatchedCopy>,
     pub guest: Option<GuestPlan>,
     pub second_launcher: Option<Child>,
+    pub games_started: bool,
 }
 
 impl GuestPlan {

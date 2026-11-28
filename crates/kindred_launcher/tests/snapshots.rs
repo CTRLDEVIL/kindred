@@ -6,6 +6,7 @@ use egui_kittest::wgpu::WgpuTestRenderer;
 use kindred_launcher::launcher::Screen;
 use kindred_launcher::pages::draw;
 use kindred_launcher::style::apply_launcher_look;
+use kindred_launcher::two_copies::draw_stop_games_button;
 
 #[path = "one_game.rs"]
 mod one_game;
@@ -13,6 +14,7 @@ mod one_game;
 use one_game::solo_launcher;
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
+const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
 const SNAPSHOT_FOLDER: &str = "launcher-snapshots";
 
 #[test]
@@ -30,6 +32,33 @@ fn the_logs_page_renders() {
     render_screen(Screen::Logs, "solo-logs");
 }
 
+#[test]
+fn the_stop_games_button_renders() {
+    let mut launcher = solo_launcher();
+    launcher.two_copies.games_started = true;
+    launcher.any_game_running = true;
+    let mut harness = Harness::builder()
+        .with_size(vec2(
+            STOP_BUTTON_SIZE_PX.0 as f32,
+            STOP_BUTTON_SIZE_PX.1 as f32,
+        ))
+        .with_accessibility_check(false)
+        .renderer(WgpuTestRenderer::new())
+        .with_context_setup(apply_launcher_look)
+        .build_ui_state(
+            |ui, launcher| draw_stop_games_button(ui, launcher),
+            launcher,
+        );
+    harness.run();
+    let image = harness.render().expect("off-screen render");
+    let first = image.get_pixel(0, 0);
+    assert!(
+        image.pixels().any(|pixel| pixel != first),
+        "no button drawn"
+    );
+    save_snapshot(&image, "solo-stop-games");
+}
+
 fn render_screen(screen: Screen, name: &str) {
     let mut launcher = solo_launcher();
     launcher.screen = screen;
@@ -44,6 +73,10 @@ fn render_screen(screen: Screen, name: &str) {
     assert_eq!((image.width(), image.height()), WINDOW_SIZE_PX);
     let first = image.get_pixel(0, 0);
     assert!(image.pixels().any(|pixel| pixel != first), "a blank page");
+    save_snapshot(&image, name);
+}
+
+fn save_snapshot(image: &image::RgbaImage, name: &str) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../target")
         .join(SNAPSHOT_FOLDER);

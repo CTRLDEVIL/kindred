@@ -30,6 +30,7 @@ impl<S: Session> Launcher<S> {
         match spawn_second_launcher(&ticket) {
             Ok(child) => {
                 self.two_copies.second_launcher = Some(child);
+                self.two_copies.games_started = true;
                 self.dev = DevArgs::for_host_of_pair();
                 self.note("second launcher started");
                 true

@@ -60,7 +60,7 @@ impl<S: Session> LauncherApp<S> {
             "dev: the host launcher has closed, so this guest launcher closes its game and itself"
                 .to_owned(),
         );
-        self.launcher.stop_two_copies();
+        self.launcher.stop_games_on_exit();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -111,7 +111,7 @@ impl<S: Session> eframe::App for LauncherApp<S> {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.launcher.stop_two_copies_on_exit();
+        self.launcher.stop_games_on_exit();
         S::on_exit(&mut self.launcher, &mut self.forms);
     }
 }

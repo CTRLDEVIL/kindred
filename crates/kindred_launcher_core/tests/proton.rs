@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::proton::{
-    environ_uses_prefix, exe_defaults_key, find_proton_files_dir, key_is_empty, override_is_set,
-    override_key, override_keys,
+    environ_uses_compat_dir, environ_uses_prefix, exe_defaults_key, find_proton_files_dir,
+    key_is_empty, override_is_set, override_key, override_keys, pids_to_stop,
 };
 
 use crate::made_up_game::MADE_UP_GAME;
@@ -66,4 +66,70 @@ fn the_parent_of_an_override_key_is_the_exes_own_defaults_key() {
         format!("{}\\DllOverrides", exe_defaults_key(exe)),
         override_key(exe)
     );
+}
+
+const COMPAT: &str = "/steam/steamapps/compatdata/42";
+
+fn fake_process(proc_root: &Path, pid: u32, environ: &str, cmdline: &str) {
+    let dir = proc_root.join(pid.to_string());
+    std::fs::create_dir_all(&dir).expect("fake process folder");
+    std::fs::write(dir.join("environ"), environ.replace('|', "\0")).expect("fake environ");
+    std::fs::write(dir.join("cmdline"), cmdline.replace('|', "\0")).expect("fake cmdline");
+}
+
+#[test]
+fn an_environment_names_the_compat_dir_by_either_variable() {
+    let compat = Path::new(COMPAT);
+    assert!(environ_uses_compat_dir(
+        b"A=1\0STEAM_COMPAT_DATA_PATH=/steam/steamapps/compatdata/42\0",
+        compat
+    ));
+    assert!(environ_uses_compat_dir(
+        b"WINEPREFIX=/steam/steamapps/compatdata/42/pfx\0",
+        compat
+    ));
+    assert!(!environ_uses_compat_dir(
+        b"STEAM_COMPAT_DATA_PATH=/steam/steamapps/compatdata/421\0",
+        compat
+    ));
+    assert!(!environ_uses_compat_dir(
+        b"WINEPREFIX=/steam/steamapps/compatdata/43/pfx\0",
+        compat
+    ));
+}
+
+#[test]
+fn only_processes_of_the_games_prefix_or_exe_are_picked_to_stop() {
+    let proc_root = crate::scratch::fresh_dir("fake-proc-stop");
+    fake_process(
+        &proc_root,
+        100,
+        "STEAM_COMPAT_DATA_PATH=/steam/steamapps/compatdata/42|HOME=/h",
+        "proton|run|x",
+    );
+    fake_process(
+        &proc_root,
+        101,
+        "WINEPREFIX=/steam/steamapps/compatdata/42/pfx",
+        "wineserver|-p",
+    );
+    let exe_cmdline = format!("Z:\\games\\{}|-x", MADE_UP_GAME.exe_names()[0]);
+    fake_process(&proc_root, 102, "HOME=/h", &exe_cmdline);
+    fake_process(
+        &proc_root,
+        200,
+        "STEAM_COMPAT_DATA_PATH=/steam/steamapps/compatdata/99",
+        "proton|run|other",
+    );
+    fake_process(&proc_root, 201, "HOME=/h", "bash|-l");
+    fake_process(
+        &proc_root,
+        300,
+        "STEAM_COMPAT_DATA_PATH=/steam/steamapps/compatdata/42",
+        "kindred-launcher",
+    );
+    std::fs::create_dir_all(proc_root.join("self")).expect("non-pid entry");
+    let mut picked = pids_to_stop(&proc_root, Path::new(COMPAT), MADE_UP_GAME.exe_names(), 300);
+    picked.sort_unstable();
+    assert_eq!(picked, vec![100, 101, 102]);
 }
