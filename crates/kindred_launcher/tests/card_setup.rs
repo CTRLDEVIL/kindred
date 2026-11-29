@@ -56,3 +56,28 @@ fn play_goes_to_the_setup_page_only_while_setup_is_needed() {
     assert!(!ready.route_play_to_setup(&SOLO_GAME));
     assert_eq!(ready.screen, Screen::Home);
 }
+
+#[test]
+fn a_payload_game_with_its_files_in_place_is_current_without_a_sibling_dll() {
+    use kindred_launcher::home::status_with_payload;
+    assert_eq!(
+        status_with_payload(ModStatus::Outdated, true, false),
+        ModStatus::Current
+    );
+    assert_eq!(
+        status_with_payload(ModStatus::Outdated, true, true),
+        ModStatus::Outdated
+    );
+    assert_eq!(
+        status_with_payload(ModStatus::Outdated, false, false),
+        ModStatus::Outdated
+    );
+    assert_eq!(
+        status_with_payload(ModStatus::Foreign, true, false),
+        ModStatus::Foreign
+    );
+    assert_eq!(
+        status_with_payload(ModStatus::NotInstalled, true, false),
+        ModStatus::NotInstalled
+    );
+}

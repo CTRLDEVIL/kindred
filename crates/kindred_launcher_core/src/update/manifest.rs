@@ -1,8 +1,9 @@
 use serde::Deserialize;
 
-use crate::update::{ChangeEntry, UpdateError, lenient_changes};
+use crate::update::{ChangeEntry, UpdateError, lenient_changes, short_commit};
 
 const HOOK_PLATFORM: &str = "windows";
+const PATH_SEPARATOR: char = '/';
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Manifest {
@@ -71,7 +72,7 @@ impl UpdatePlan {
     pub fn game_file(&self, game_id: &str, name: &str) -> Option<&ManifestFile> {
         self.game_files
             .iter()
-            .find(|game_file| game_file.game_id == game_id && game_file.file.name == name)
+            .find(|game_file| game_file.game_id == game_id && game_file.file.local_name() == name)
             .map(|game_file| &game_file.file)
     }
 
@@ -82,7 +83,23 @@ impl UpdatePlan {
     }
 }
 
+impl Manifest {
+    pub fn build_name(&self) -> String {
+        match self.version.as_deref().map(str::trim) {
+            Some(version) if !version.is_empty() => version.to_owned(),
+            _ => short_commit(&self.commit).to_owned(),
+        }
+    }
+}
+
 impl ManifestFile {
+    pub fn local_name(&self) -> &str {
+        self.name
+            .rsplit(PATH_SEPARATOR)
+            .next()
+            .unwrap_or(&self.name)
+    }
+
     pub fn game_id<'a>(&'a self, default_game_id: &'a str) -> &'a str {
         self.game.as_deref().unwrap_or(default_game_id)
     }
@@ -97,7 +114,7 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<Manifest, UpdateError> {
     if let Some(file) = manifest
         .files
         .iter()
-        .find(|file| !is_plain_file_name(&file.name))
+        .find(|file| !is_safe_file_path(&file.name))
     {
         return Err(UpdateError::BadManifest(format!(
             "unsafe file name {:?}",
@@ -151,6 +168,10 @@ pub fn pick_files(
         hooks,
         game_files,
     })
+}
+
+fn is_safe_file_path(path: &str) -> bool {
+    path.split(PATH_SEPARATOR).all(is_plain_file_name)
 }
 
 fn is_plain_file_name(name: &str) -> bool {

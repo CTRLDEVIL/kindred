@@ -66,7 +66,8 @@ impl PanelView {
             PanelItemKind::Text { max_len } => self.draw_text(ui, item, *max_len, now, frame),
         }
         if item.kind.takes_input() {
-            self.draw_status(ui, item.id);
+            let toggle = matches!(item.kind, PanelItemKind::Toggle(_));
+            self.draw_status(ui, item.id, toggle);
         }
         frame.drawn.push(DrawnItem {
             item_id: item.id,

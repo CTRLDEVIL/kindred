@@ -3,7 +3,7 @@ use std::path::Path;
 use kindred_launcher_core::profile::PayloadPlace;
 use kindred_launcher_core::update::{
     AvailableUpdate, PayloadTarget, UpdateError, UpdateSource, apply_hook_update_with_payload,
-    fetch_release, install_game_payload,
+    download_verified, ensure_game_payload, fetch_release, install_game_payload, parse_manifest,
 };
 
 use crate::scratch::fresh_dir;
@@ -88,7 +88,7 @@ fn a_fresh_install_bootstraps_the_payload_into_an_empty_folder() {
     let release = release_from(&payload_files());
     let lines = install_game_payload(&release, std::slice::from_ref(&target), &|_| false)
         .expect("the payload installs");
-    assert!(target.is_complete());
+    assert!(target.is_complete(&release.plan));
     assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
     assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
     assert_eq!(lines.len(), 2);
@@ -234,4 +234,135 @@ fn a_bad_payload_file_keeps_the_old_hook_too() {
     .expect_err("the bad tool is refused");
     assert_eq!(read(&launcher_dir.join(HOOK_DLL)), b"old hook");
     assert!(!root.join("tools").join(TOOL_EXE).exists());
+}
+
+fn subfolder_files() -> Vec<ReleaseFile> {
+    let mut files = payload_files();
+    files[0].name = "u1/launcher.bin";
+    files
+}
+
+#[test]
+fn a_payload_file_that_differs_from_the_manifest_is_not_complete() {
+    let dir = fresh_dir("payload_is_complete_by_hash");
+    let target = target_in(&dir);
+    let release = release_from(&payload_files());
+    assert!(!target.is_complete(&release.plan));
+    std::fs::write(dir.join(TOOL_EXE), b"old tool").expect("old tool writes");
+    std::fs::write(dir.join(OVERLAY_DLL), b"new overlay").expect("overlay writes");
+    assert_eq!(target.files_to_install(&release.plan), vec![TOOL_EXE]);
+    std::fs::write(dir.join(TOOL_EXE), b"new tool").expect("tool writes");
+    assert!(target.is_complete(&release.plan));
+}
+
+#[test]
+fn ensuring_the_payload_installs_missing_and_outdated_files_only_when_needed() {
+    let dir = fresh_dir("payload_ensure");
+    let target = target_in(&dir);
+    let release = release_from(&payload_files());
+    let lines = ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("a missing payload installs");
+    assert!(lines[0].contains("need"), "{lines:?}");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    let again = ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("a current payload is left");
+    assert_eq!(again.len(), 1, "{again:?}");
+    assert!(again[0].contains("already match"), "{again:?}");
+    std::fs::write(dir.join(OVERLAY_DLL), b"stale overlay").expect("stale overlay writes");
+    ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("an outdated payload is replaced");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+}
+
+#[test]
+fn a_manifest_may_name_the_launcher_under_a_subfolder() {
+    let release = release_from(&subfolder_files());
+    assert_eq!(release.plan.launcher.name, "u1/launcher.bin");
+    assert_eq!(release.plan.launcher.local_name(), "launcher.bin");
+    assert!(
+        release
+            .file_url("u1/launcher.bin")
+            .contains("/r/u1/launcher.bin")
+    );
+}
+
+#[test]
+fn a_subfolder_launcher_is_downloaded_from_its_folder_to_its_plain_name() {
+    let dir = fresh_dir("payload_subfolder_launcher");
+    let release = release_from(&subfolder_files());
+    let destination = dir.join(release.plan.launcher.local_name());
+    download_verified(
+        &release.file_url(&release.plan.launcher.name),
+        &release.plan.launcher,
+        &destination,
+        "kindred-test",
+    )
+    .expect("the launcher downloads from the subfolder");
+    assert_eq!(read(&destination), b"new launcher");
+}
+
+#[test]
+fn a_manifest_name_that_climbs_out_is_refused() {
+    for bad in [
+        "../x.exe",
+        "a//b.exe",
+        "/abs.exe",
+        "a\\\\b.exe",
+        "u1/..",
+        "",
+    ] {
+        let mut files = payload_files();
+        files[0].name = Box::leak(bad.to_owned().into_boxed_str());
+        let manifest = manifest_with("bbbbbbb", &files, "");
+        assert!(
+            parse_manifest(&manifest).is_err(),
+            "{bad:?} must be refused"
+        );
+    }
+}
+
+#[test]
+fn a_launcher_only_folder_gets_its_payload_from_a_served_manifest_with_a_subfolder_launcher() {
+    let dir = fresh_dir("payload_launcher_only");
+    let target = target_in(&dir);
+    assert_eq!(target.missing_files(), vec![TOOL_EXE, OVERLAY_DLL]);
+    let release = release_from(&subfolder_files());
+    let lines = ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("the payload installs");
+    assert!(
+        lines.iter().any(|line| line.contains("downloaded")),
+        "{lines:?}"
+    );
+    assert!(target.is_complete(&release.plan));
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+    assert!(leftovers(&dir).is_empty());
+}
+
+#[test]
+fn two_launchers_ensuring_the_same_folder_at_once_both_end_with_the_files_in_place() {
+    const ROUNDS: usize = 15;
+    for round in 0..ROUNDS {
+        let dir = fresh_dir(&format!("payload_two_launchers_{round}"));
+        let release = std::sync::Arc::new(release_from(&payload_files()));
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let workers: Vec<_> = (0..2)
+            .map(|_| {
+                let (dir, release, barrier) = (dir.clone(), release.clone(), barrier.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    ensure_game_payload(&release, &[target_in(&dir)], &|_| false)
+                })
+            })
+            .collect();
+        for worker in workers {
+            worker
+                .join()
+                .expect("worker finishes")
+                .unwrap_or_else(|error| panic!("round {round}: {error}"));
+        }
+        assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+        assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+        assert!(leftovers(&dir).is_empty(), "round {round}");
+    }
 }

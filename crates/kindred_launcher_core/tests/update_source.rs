@@ -11,6 +11,8 @@ fn old_build() -> OwnBuild {
     OwnBuild {
         commit: "aaaaaaa".to_owned(),
         commit_time: 100,
+        installed_commit: None,
+        version: None,
     }
 }
 
@@ -136,6 +138,8 @@ fn a_static_manifest_url_still_works_as_the_release_source() {
         &OwnBuild {
             commit: "bbbbbbb".to_owned(),
             commit_time: 200,
+            installed_commit: None,
+            version: None,
         },
         std::env::consts::OS,
         PAYLOAD_GAME_ID,

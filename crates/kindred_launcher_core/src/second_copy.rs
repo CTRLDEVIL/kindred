@@ -4,7 +4,7 @@ mod runtime;
 
 pub use command::{
     CopyCommand, ProtonSetup, copy_command, copy_environment, custom_command,
-    proton_script_from_config_info,
+    proton_script_from_config_info, steam_app_envs, steam_game_command,
 };
 pub use launch::{
     CopyExit, CopyOutput, SecondCopy, build_command, start_second_copy, start_second_copy_logged,

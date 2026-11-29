@@ -72,7 +72,8 @@ pub fn channel_label(config: &BuildConfig, commit: &str) -> String {
     match config.channel {
         Channel::Release if config.version.is_empty() => RELEASE_CHANNEL_NAME.to_owned(),
         Channel::Release => format!("{RELEASE_CHANNEL_NAME} {}", config.version),
-        Channel::Dev => format!("dev {}", short_commit(commit)),
+        Channel::Dev if config.version.is_empty() => format!("dev {}", short_commit(commit)),
+        Channel::Dev => format!("dev {}", config.version),
     }
 }
 

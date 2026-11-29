@@ -26,7 +26,10 @@ pub use channel::{
     own_channel_label, resolve_build_config,
 };
 pub use check::{AvailableUpdate, check_for_update, check_source_for_update, fetch_release};
-pub use decision::{OwnBuild, is_newer, own_build, short_commit};
+pub use decision::{
+    OwnBuild, is_newer, own_build, own_build_name, runs_from_cargo_target_dir, short_commit,
+    version_is_later,
+};
 pub use error::UpdateError;
 pub use fetch::{base_url_of, http_get};
 pub use files::{download_verified, verify_file, with_query};
@@ -34,8 +37,8 @@ pub use manifest::{
     FileKind, GameFile, GameHook, Manifest, ManifestFile, UpdatePlan, parse_manifest, pick_files,
 };
 pub use payload::{
-    PayloadTarget, StagedPayload, SwappedPayload, install_game_payload, payload_running,
-    stage_game_payload,
+    PayloadTarget, StagedPayload, SwappedPayload, ensure_game_payload, install_game_payload,
+    payload_running, stage_game_payload,
 };
 pub use reinstall::{ReinstallDecision, reinstall_decision, untouched_install_line};
 pub use signature::verify_manifest_signature;

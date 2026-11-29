@@ -1,20 +1,17 @@
 use imgui::{DrawListMut, Ui};
 use kindred_ui_style::{ControlLook, OptionNesting, rgba_to_f32};
 
+use crate::menu_view::ink;
 use crate::menu_view::menu_sizes::{
     MENU_BRANCH_LABEL_LEFT_PX, MENU_LABEL_LEFT_PX, MENU_LABEL_TO_SWITCH_GAP_PX,
-    MENU_LINE_HEIGHT_PX, MENU_ON_OFF_SQUARE_SIDE_PX, MENU_ON_OFF_TEXT_TO_SQUARE_PX,
-    MENU_TREE_ARM_END_X_PX, MENU_TREE_X_PX,
+    MENU_LINE_HEIGHT_PX, MENU_ON_OFF_SQUARE_SIDE_PX, MENU_TREE_ARM_END_X_PX, MENU_TREE_X_PX,
 };
 use crate::menu_view::menu_theme::menu_palette;
-use crate::menu_view::parts::{
-    caps_size, paint_caps, paint_open_square, paint_square, paint_unavailable_ground,
-};
-use crate::menu_view::{MenuFont, ink};
+use crate::menu_view::parts::{paint_open_square, paint_square, paint_unavailable_ground};
 
-/// One on/off option: its label, a tree line when it is nested, and "ON" with a filled square or "OFF" with an
-/// open one at the right. An unavailable option is hatched and greyed, a read-only one muted; clicking
-/// anywhere on an editable line flips `on`. Returns true when it flipped.
+/// One on/off option: its label, a tree line when it is nested, and a filled square when on or an open one
+/// when off at the right, with no state word. An unavailable option is hatched and greyed, a read-only one
+/// muted; clicking anywhere on an editable line flips `on`. Returns true when it flipped.
 pub fn option_line(
     ui: &Ui,
     label: &str,
@@ -27,7 +24,7 @@ pub fn option_line(
     let width = ui.content_region_avail()[0];
     let line_height = ui.text_line_height();
     let label_left = label_left_px(nesting);
-    let label_width = width - label_left - on_off_width(ui) - MENU_LABEL_TO_SWITCH_GAP_PX;
+    let label_width = width - label_left - MENU_ON_OFF_SQUARE_SIDE_PX - MENU_LABEL_TO_SWITCH_GAP_PX;
     let label_height = ui.calc_text_size_with_opts(label, false, label_width)[1];
     let height = MENU_LINE_HEIGHT_PX.max(label_height + MENU_LINE_HEIGHT_PX - line_height);
     let size = [width, height];
@@ -49,7 +46,7 @@ pub fn option_line(
             paint_unavailable_ground(&draw, at, max, menu_palette().hatch_line);
         }
         paint_tree_lines(&draw, at, height, nesting);
-        paint_on_off(ui, &draw, [max[0], first_line_middle], *on, look);
+        paint_on_off(&draw, [max[0], first_line_middle], *on, look);
     }
     ui.set_cursor_pos([
         local[0] + label_left,
@@ -75,11 +72,6 @@ fn label_left_px(nesting: OptionNesting) -> f32 {
     }
 }
 
-fn on_off_width(ui: &Ui) -> f32 {
-    let word = caps_size(ui, "Off", MenuFont::Caps)[0].max(caps_size(ui, "On", MenuFont::Caps)[0]);
-    word + MENU_ON_OFF_TEXT_TO_SQUARE_PX + MENU_ON_OFF_SQUARE_SIDE_PX
-}
-
 fn paint_tree_lines(draw: &DrawListMut<'_>, at: [f32; 2], height: f32, nesting: OptionNesting) {
     let bottom = match nesting {
         OptionNesting::Top => return,
@@ -94,30 +86,12 @@ fn paint_tree_lines(draw: &DrawListMut<'_>, at: [f32; 2], height: f32, nesting: 
         .build();
 }
 
-fn paint_on_off(
-    ui: &Ui,
-    draw: &DrawListMut<'_>,
-    right_middle: [f32; 2],
-    on: bool,
-    look: ControlLook,
-) {
+fn paint_on_off(draw: &DrawListMut<'_>, right_middle: [f32; 2], on: bool, look: ControlLook) {
     let color = look.switch_ink(menu_palette(), on);
-    let word = if on { "On" } else { "Off" };
-    let size = caps_size(ui, word, MenuFont::Caps);
     let square_centre = [
         right_middle[0] - MENU_ON_OFF_SQUARE_SIDE_PX / 2.0,
         right_middle[1],
     ];
-    let word_left =
-        right_middle[0] - MENU_ON_OFF_SQUARE_SIDE_PX - MENU_ON_OFF_TEXT_TO_SQUARE_PX - size[0];
-    paint_caps(
-        ui,
-        draw,
-        [word_left, (right_middle[1] - size[1] / 2.0).round()],
-        word,
-        MenuFont::Caps,
-        color,
-    );
     if on {
         paint_square(draw, square_centre, MENU_ON_OFF_SQUARE_SIDE_PX, color);
     } else {

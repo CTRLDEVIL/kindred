@@ -15,7 +15,7 @@ use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, build_card};
 use crate::launcher::{
     ActionReport, DevArgs, GameSearch, LogUploader, Screen, Session, Updater, ledger_path,
-    run_install, run_uninstall,
+    run_install_with_payload, run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::prerequisites::PrerequisiteStep;
@@ -244,7 +244,7 @@ impl<S: Session> Launcher<S> {
             return;
         }
         self.refresh();
-        self.start_install(ctx);
+        self.start_mod_update(ctx);
     }
 
     fn select_game(&mut self, profile: &'static S::Game) -> bool {
@@ -278,9 +278,10 @@ impl<S: Session> Launcher<S> {
         };
         let source = self.dll_source.clone();
         let settings = self.settings.clone();
+        let fetch = self.payload_fetch();
         self.log.push("installing...".to_owned());
         self.work = Some(Task::spawn(
-            move || run_install(game, &settings, source),
+            move || run_install_with_payload(game, &settings, source, fetch),
             ctx.clone(),
         ));
     }

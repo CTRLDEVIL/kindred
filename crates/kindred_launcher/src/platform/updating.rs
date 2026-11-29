@@ -2,12 +2,14 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use kindred_launcher_core::update::{
-    AvailableUpdate, BuildConfig, OwnBuild, PayloadTarget, UpdateError, UpdateSource,
+    AvailableUpdate, BuildConfig, OwnBuild, PayloadTarget, UpdateError, UpdateSource, WhatsNew,
     apply_hook_update_with_payload, apply_update_with_payload, build_config as build_config_of,
-    channel_label, check_for_update as check_for_update_of, fetch_release as fetch_release_of,
-    install_game_payload as install_game_payload_of, own_build as own_build_of, payload_running,
+    channel_label, check_for_update as check_for_update_of,
+    ensure_game_payload as ensure_game_payload_of, fetch_release as fetch_release_of,
+    own_build as own_build_of, own_build_name as own_build_name_of, payload_running,
 };
 
+use crate::saved::data_dir;
 use crate::setup::identity;
 
 pub fn build_config() -> &'static BuildConfig {
@@ -20,7 +22,15 @@ pub fn own_channel_label() -> String {
 }
 
 pub fn own_build() -> OwnBuild {
-    own_build_of(identity())
+    let mut build = own_build_of(identity());
+    build.installed_commit = data_dir()
+        .and_then(|dir| WhatsNew::load_from(&dir))
+        .map(|installed| installed.commit);
+    build
+}
+
+pub fn own_build_name() -> String {
+    own_build_name_of(identity())
 }
 
 pub fn check_for_update(
@@ -81,9 +91,9 @@ pub fn apply_hook_update(
     )
 }
 
-pub fn install_game_payload(
+pub fn ensure_game_payload(
     update: &AvailableUpdate,
     payload: &[PayloadTarget],
 ) -> Result<Vec<String>, UpdateError> {
-    install_game_payload_of(update, payload, &payload_running)
+    ensure_game_payload_of(update, payload, &payload_running)
 }

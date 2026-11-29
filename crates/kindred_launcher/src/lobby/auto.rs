@@ -13,7 +13,7 @@ pub fn auto_pick_save<S: LobbyGame>(launcher: &mut Launcher<S>, role: CopyRole) 
 }
 
 pub fn auto_start<S: LobbyGame>(launcher: &mut Launcher<S>, role: CopyRole) {
-    if !launcher.dev.auto_start || role != CopyRole::Host {
+    if !launcher.dev.auto_start || role != CopyRole::Host || launcher.lobby.start_latched {
         return;
     }
     let can_start = S::can_start(launcher).is_ok();

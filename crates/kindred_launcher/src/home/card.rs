@@ -73,6 +73,11 @@ pub fn build_card<G: GameProfile + 'static, S>(
         ),
         _ => ModStatus::NotInstalled,
     };
+    let status = status_with_payload(
+        status,
+        profile.game_payload().is_some(),
+        dll_source.is_some(),
+    );
     let installed_build = install
         .as_ref()
         .filter(|_| matches!(status, ModStatus::Current | ModStatus::Outdated))
@@ -96,6 +101,18 @@ pub fn build_card<G: GameProfile + 'static, S>(
         ready_build,
         exe_supported,
         needs_setup,
+    }
+}
+
+pub fn status_with_payload(
+    status: ModStatus,
+    has_payload: bool,
+    has_sibling_dll: bool,
+) -> ModStatus {
+    if status == ModStatus::Outdated && has_payload && !has_sibling_dll {
+        ModStatus::Current
+    } else {
+        status
     }
 }
 
