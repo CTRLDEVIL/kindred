@@ -62,6 +62,18 @@ pub struct LobbyMetrics {
     pub columns_top_px: f32,
     pub bar_height_px: f32,
     pub columns_to_bar_gap_px: f32,
+    pub narrow: NarrowMetrics,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NarrowMetrics {
+    pub below_window_width_px: f32,
+    pub menu_width_px: f32,
+    pub columns_gap_px: f32,
+    pub card_gap_px: f32,
+    pub name_size_px: f32,
+    pub start_width_px: f32,
+    pub ticket_width_px: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,6 +90,12 @@ pub struct LobbyStyle {
     pub headings: LobbyHeadingStyle,
     pub bar: LobbyBarStyle,
     pub metrics: Option<LobbyMetrics>,
+}
+
+impl LobbyMetrics {
+    pub fn is_narrow(&self, window_width_px: f32) -> bool {
+        window_width_px < self.narrow.below_window_width_px
+    }
 }
 
 impl LobbyStyle {

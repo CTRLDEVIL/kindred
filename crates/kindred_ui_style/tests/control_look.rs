@@ -69,6 +69,7 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
         game_id: "listed",
         mark: GameMark::Diamond,
         title_face: TitleFace::Serif,
+        title_words: None,
     }];
     let theme = Theme {
         palette: grey_palette(),

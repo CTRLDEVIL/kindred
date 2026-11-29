@@ -17,8 +17,8 @@ pub use display_face::DisplayFace;
 pub use game_look::{GameLook, GameMark, TitleFace};
 pub use kindred_theme::KINDRED_THEME;
 pub use lobby_style::{
-    CardFrame, LobbyBarStyle, LobbyHeadingStyle, LobbyMetrics, LobbyStyle, OptionMeterStyle,
-    OptionRowStyle, SaveRowStyle, SeatNameFont, SeatTabStyle, StatusStyle,
+    CardFrame, LobbyBarStyle, LobbyHeadingStyle, LobbyMetrics, LobbyStyle, NarrowMetrics,
+    OptionMeterStyle, OptionRowStyle, SaveRowStyle, SeatNameFont, SeatTabStyle, StatusStyle,
 };
 pub use palette_colors::Palette;
 pub use serif_face::SerifFace;

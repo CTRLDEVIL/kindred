@@ -54,7 +54,7 @@ pub fn framed_save_row(
     };
     let detail_galley = spaced_galley(
         ui.painter(),
-        &detail.to_uppercase(),
+        detail,
         FontId::proportional(DETAIL_SIZE_PX),
         detail_ink,
         DETAIL_SPACING_EM,

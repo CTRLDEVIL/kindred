@@ -4,6 +4,7 @@ use eframe::egui::{Align2, FontId, Id, Rect, Response, Sense, Stroke, Ui, UiBuil
 use crate::launcher::{Launcher, Screen, Session};
 use crate::motion::sweep_toward;
 use crate::pages::game_title::game_title_job;
+use crate::pages::split_title::SplitTitle;
 use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
 use crate::parts::{
     caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
@@ -106,7 +107,11 @@ pub fn draw_tab_bar<S: Session, T: Copy + PartialEq>(
     }
     let tabs_width = tabs_width(ui, shown);
     let title_left = back.rect.right() + TITLE_LEFT_GAP_PX;
-    let face = theme().look_of(launcher.profile.game_id()).title_face;
+    let look = theme().look_of(launcher.profile.game_id());
+    let face = look.title_face;
+    let split = look
+        .title_words
+        .map(|words| SplitTitle::layout(ui.painter(), words));
     let title = ui.painter().layout_job(game_title_job(
         launcher.profile.display_name(),
         face,
@@ -116,9 +121,10 @@ pub fn draw_tab_bar<S: Session, T: Copy + PartialEq>(
         theme().title_extra_letter_spacing_px,
     ));
     let room_for_title = rect.right() - tabs_width - title_left;
+    let title_width = split.as_ref().map_or(title.size().x, SplitTitle::width);
     let title_column = TITLE_COLUMN_WIDTH_PX
         .min(room_for_title)
-        .max(title.size().x + TITLE_TO_TABS_MIN_GAP_PX);
+        .max(title_width + TITLE_TO_TABS_MIN_GAP_PX);
     let title_rect = Rect::from_min_max(
         pos2(title_left, rect.top()),
         pos2(
@@ -127,9 +133,13 @@ pub fn draw_tab_bar<S: Session, T: Copy + PartialEq>(
         ),
     );
     let title_top = middle - title.size().y / 2.0;
-    ui.painter()
-        .with_clip_rect(title_rect)
-        .galley(pos2(title_left, title_top), title, ink());
+    let title_painter = ui.painter().with_clip_rect(title_rect);
+    match &split {
+        Some(split) => split.paint(&title_painter, title_left, middle),
+        None => {
+            title_painter.galley(pos2(title_left, title_top), title, ink());
+        }
+    }
     let tabs_rect = Rect::from_min_size(
         pos2(title_left + title_column, middle - TAB_HEIGHT_PX / 2.0),
         vec2(tabs_width, TAB_HEIGHT_PX),

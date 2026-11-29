@@ -92,7 +92,11 @@ pub fn draw_framed_seat(
         pos2(inner.left(), art_rect.bottom()),
         vec2(inner.width(), NAME_BLOCK_HEIGHT_PX),
     );
-    paint_name_block(ui, name_rect, card);
+    let name_size = lobby_style()
+        .metrics
+        .filter(|metrics| metrics.is_narrow(ui.ctx().content_rect().width()))
+        .map_or(NAME_SIZE_PX, |metrics| metrics.narrow.name_size_px);
+    paint_name_block(ui, name_rect, card, name_size);
     let ledger_rect =
         Rect::from_min_max(pos2(inner.left(), name_rect.bottom()), inner.right_bottom());
     let stepped = draw_seat_ledger(ui, ledger_rect, &card.ledger);
@@ -202,7 +206,7 @@ fn paint_you_badge(ui: &Ui, art: Rect) {
     );
 }
 
-fn paint_name_block(ui: &Ui, rect: Rect, card: &SeatCard) {
+fn paint_name_block(ui: &Ui, rect: Rect, card: &SeatCard, name_size: f32) {
     let painter = ui.painter();
     let colour = if card.name_open {
         ink_unavailable()
@@ -210,8 +214,8 @@ fn paint_name_block(ui: &Ui, rect: Rect, card: &SeatCard) {
         ink()
     };
     let font = match lobby_style().seat_name_font {
-        SeatNameFont::Display => display_font(NAME_SIZE_PX),
-        SeatNameFont::Light => FontId::new(NAME_SIZE_PX, light_family()),
+        SeatNameFont::Display => display_font(name_size),
+        SeatNameFont::Light => FontId::new(name_size, light_family()),
     };
     let glyph_room = if card.glyph.is_some() {
         NAME_GLYPH_SIZE_PX + NAME_GLYPH_RIGHT_PX
@@ -230,7 +234,7 @@ fn paint_name_block(ui: &Ui, rect: Rect, card: &SeatCard) {
     } else {
         natural
     };
-    let top = rect.top() + NAME_TOP_PX + (NAME_SIZE_PX - galley.size().y) / 2.0;
+    let top = rect.top() + NAME_TOP_PX + (name_size - galley.size().y) / 2.0;
     painter
         .with_clip_rect(Rect::from_min_max(
             rect.min,

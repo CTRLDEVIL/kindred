@@ -33,7 +33,7 @@ pub use sizes::{
 pub use theme::{
     BarTitleFont, BarTitleStyle, CardFrame, ConsoleStrings, ControlStyle, DisabledLook,
     DisplayFace, GameLook, GameMark, KINDRED_THEME, LabelCase, LabelMark, LobbyBarStyle,
-    LobbyHeadingStyle, LobbyMetrics, LobbyStyle, OptionMeterStyle, OptionRowStyle, Palette,
-    SaveRowStyle, SeatNameFont, SeatTabStyle, SerifFace, ShadowStyle, StatusStyle, Theme,
+    LobbyHeadingStyle, LobbyMetrics, LobbyStyle, NarrowMetrics, OptionMeterStyle, OptionRowStyle,
+    Palette, SaveRowStyle, SeatNameFont, SeatTabStyle, SerifFace, ShadowStyle, StatusStyle, Theme,
     TitleFace, TitleRule,
 };

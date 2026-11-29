@@ -34,12 +34,23 @@ pub fn lobby_layout(page: Rect, window: Rect) -> LobbyLayout {
         metrics.columns_to_bar_gap_px
     });
     let bottom = (bar.top() - to_bar).max(top);
+    let narrow = metrics.is_some_and(|metrics| metrics.is_narrow(window.width()));
     let menu_width = metrics.map_or(
         (page.width() * MENU_WIDTH_SHARE).max(MENU_MIN_WIDTH_PX),
-        |metrics| metrics.menu_width_px,
+        |metrics| {
+            if narrow {
+                metrics.narrow.menu_width_px
+            } else {
+                metrics.menu_width_px
+            }
+        },
     );
     let columns_gap = metrics.map_or(MENU_TO_MAIN_GAP_PX * scale, |metrics| {
-        metrics.columns_gap_px
+        if narrow {
+            metrics.narrow.columns_gap_px
+        } else {
+            metrics.columns_gap_px
+        }
     });
     let menu_right = page.left() + menu_width;
     LobbyLayout {

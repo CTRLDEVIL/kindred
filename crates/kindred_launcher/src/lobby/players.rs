@@ -38,15 +38,28 @@ fn tone_ink(tone: LobbyTone) -> Color32 {
     }
 }
 
+fn measured_ping(view: &LobbyLinkView) -> PingCell {
+    match view.partner_ping_ms {
+        None => PingCell::Unknown,
+        Some(0) => PingCell::Local,
+        Some(millis) => PingCell::Millis(millis),
+    }
+}
+
 fn occupants<S: LobbyGame>(
     launcher: &Launcher<S>,
     view: &LobbyLinkView,
 ) -> [Occupant; PLAYER_COUNT] {
+    let host = view.role == CopyRole::Host;
     let own = Occupant {
         seat: launcher.lobby.own_seat,
         name: Some(view.own_name.clone()),
         status: Some((view.game_line.clone(), tone_ink(view.game_tone))),
-        ping: PingCell::Local,
+        ping: if host {
+            PingCell::Local
+        } else {
+            measured_ping(view)
+        },
     };
     let partner_here = launcher.lobby.partner_present;
     let partner = Occupant {
@@ -56,9 +69,11 @@ fn occupants<S: LobbyGame>(
             .partner_line
             .clone()
             .map(|line| (line, tone_ink(view.status_tone))),
-        ping: view
-            .partner_ping_ms
-            .map_or(PingCell::Unknown, PingCell::Millis),
+        ping: if host {
+            measured_ping(view)
+        } else {
+            PingCell::Local
+        },
     };
     match view.role {
         CopyRole::Host => [own, partner],
@@ -105,10 +120,15 @@ pub fn draw_players<S: LobbyGame>(
     let shadow = frame.map_or(0.0, |frame| frame.shadow_offset_px);
     let heading_gap = frame.map_or(HEADING_TO_CARDS_GAP_PX, |_| FRAMED_HEADING_TO_CARDS_GAP_PX);
     let cards_top = ui.cursor().top() + heading_gap;
+    let window_width = ui.ctx().content_rect().width();
     let gap = lobby_style()
         .metrics
         .map_or(CARD_GAP_PX * controls().padding_scale, |metrics| {
-            metrics.card_gap_px
+            if metrics.is_narrow(window_width) {
+                metrics.narrow.card_gap_px
+            } else {
+                metrics.card_gap_px
+            }
         });
     let width = ((main.width() - shadow - gap) / PLAYER_COUNT as f32).max(0.0);
     let who = occupants(launcher, view);

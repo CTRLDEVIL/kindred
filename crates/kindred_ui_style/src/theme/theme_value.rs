@@ -34,6 +34,7 @@ impl Theme {
                 game_id: NEUTRAL_GAME_ID,
                 mark: GameMark::Circle,
                 title_face: TitleFace::SpacedCapitals,
+                title_words: None,
             })
     }
 }

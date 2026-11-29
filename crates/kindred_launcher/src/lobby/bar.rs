@@ -75,6 +75,15 @@ pub fn draw_lobby_bar<S: LobbyGame>(
             top + ACTIONS_HEIGHT_PX,
         ),
     );
+    let narrow = lobby_style()
+        .metrics
+        .filter(|metrics| metrics.is_narrow(bar.width()));
+    let start_width = narrow.map_or(BLOCK_START_SIZE_PX.0, |metrics| {
+        metrics.narrow.start_width_px
+    });
+    let ticket_width = narrow.map_or(BLOCK_TICKET_WIDTH_PX, |metrics| {
+        metrics.narrow.ticket_width_px
+    });
     let mut start = false;
     let mut leave = false;
     let actions_left = ui
@@ -90,7 +99,7 @@ pub fn draw_lobby_bar<S: LobbyGame>(
                     Some(block_button(
                         ui,
                         START_LABEL,
-                        BLOCK_START_SIZE_PX,
+                        (start_width, BLOCK_START_SIZE_PX.1),
                         BlockButtonKind::Accent,
                         start_ok,
                     ))
@@ -157,7 +166,7 @@ pub fn draw_lobby_bar<S: LobbyGame>(
     if let Some(ticket) = ticket
         && blocks
     {
-        let box_width = BLOCK_TICKET_WIDTH_PX
+        let box_width = ticket_width
             .min(actions_left - NOTE_GAP_PX - line_left)
             .max(0.0);
         let box_rect = Rect::from_min_size(
