@@ -8,7 +8,7 @@ use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::{
     AvailableUpdate, PayloadTarget, ReinstallDecision, UpdateError, WhatsNew, reinstall_decision,
-    short_commit, untouched_install_line,
+    runs_from_cargo_target_dir, short_commit, untouched_install_line,
 };
 
 #[cfg(feature = "dev-channel")]
@@ -53,6 +53,7 @@ pub struct Updater {
     exe_before_update: Option<PathBuf>,
     bootstrap_task: Option<Task<ApplyResult>>,
     bootstrap_tried_for: Vec<PathBuf>,
+    apply_when_found: bool,
     pub whats_new: Option<WhatsNew>,
     whats_new_of_update: Option<WhatsNew>,
 }
@@ -255,7 +256,10 @@ impl<S: Session> Launcher<S> {
         self.updater.updating_to = Some(short_commit(&update.manifest.commit).to_owned());
         self.updater.exe_before_update = Some(exe.clone());
         self.updater.apply_task = Some(Task::spawn(
-            move || run_update(&update, &exe, &payload, reinstall_into, dev_build()),
+            move || {
+                let hook_only = takes_hook_only_update(&exe);
+                run_update(&update, &exe, &payload, reinstall_into, hook_only)
+            },
             ctx.clone(),
         ));
     }
@@ -263,7 +267,12 @@ impl<S: Session> Launcher<S> {
     pub(super) fn tick_updates(&mut self, ctx: &Context) {
         if !self.updater.started_at_launch {
             self.updater.started_at_launch = true;
-            if !dev_build() && self.config.check_for_updates && self.update_url().is_some() {
+            if self.dev.update_now && self.update_url().is_some() {
+                self.log
+                    .push("dev: checking for an update and applying it".to_owned());
+                self.updater.apply_when_found = true;
+                self.start_update_check(ctx);
+            } else if !dev_build() && self.config.check_for_updates && self.update_url().is_some() {
                 self.start_update_check(ctx);
             }
         }
@@ -303,6 +312,8 @@ impl<S: Session> Launcher<S> {
                 self.updater.state = UpdateState::Available(Box::new(update));
                 if mod_update_requested {
                     self.start_update_apply(ctx, true);
+                } else if std::mem::take(&mut self.updater.apply_when_found) {
+                    self.start_update_apply(ctx, false);
                 }
             }
             Ok(None) => {
@@ -343,10 +354,16 @@ impl<S: Session> Launcher<S> {
                     }
                     self.updater.whats_new = Some(whats_new);
                 }
-                if dev_build() {
+                let exe = self.updater.exe_before_update.take();
+                if exe.as_deref().is_none_or(takes_hook_only_update) {
+                    self.log.push(
+                        "a build from a cargo target folder keeps its own launcher".to_owned(),
+                    );
                     self.refresh();
                 } else {
-                    restart_launcher(self.updater.exe_before_update.take(), &short, ctx);
+                    self.log
+                        .push(format!("restarting into the new launcher {short}"));
+                    restart_launcher(exe, &short, ctx);
                 }
             }
             Err(error) => {
@@ -392,6 +409,10 @@ fn run_update<P: GameProfile + 'static>(
         lines.extend(report.lines);
     }
     Ok(lines)
+}
+
+fn takes_hook_only_update(exe: &Path) -> bool {
+    dev_build() && runs_from_cargo_target_dir(exe)
 }
 
 fn restart_launcher(exe: Option<PathBuf>, updated_to: &str, ctx: &Context) {

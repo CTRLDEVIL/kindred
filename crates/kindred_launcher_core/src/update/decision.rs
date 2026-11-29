@@ -1,5 +1,9 @@
+use std::path::Path;
+
 use crate::app_identity::AppIdentity;
 use crate::update::{Manifest, SHORT_COMMIT_LENGTH};
+
+const CARGO_TARGET_DIR_MARKERS: [&str; 2] = ["/target/", "\\target\\"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnBuild {
@@ -19,6 +23,13 @@ pub fn is_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
         return false;
     }
     own.commit_time == 0 || manifest.commit_time > own.commit_time
+}
+
+pub fn runs_from_cargo_target_dir(exe: &Path) -> bool {
+    let text = exe.to_string_lossy();
+    CARGO_TARGET_DIR_MARKERS
+        .iter()
+        .any(|marker| text.contains(marker))
 }
 
 pub fn short_commit(commit: &str) -> &str {

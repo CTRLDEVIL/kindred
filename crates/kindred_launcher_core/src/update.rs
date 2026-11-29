@@ -26,7 +26,7 @@ pub use channel::{
     own_channel_label, resolve_build_config,
 };
 pub use check::{AvailableUpdate, check_for_update, check_source_for_update, fetch_release};
-pub use decision::{OwnBuild, is_newer, own_build, short_commit};
+pub use decision::{OwnBuild, is_newer, own_build, runs_from_cargo_target_dir, short_commit};
 pub use error::UpdateError;
 pub use fetch::{base_url_of, http_get};
 pub use files::{download_verified, verify_file, with_query};

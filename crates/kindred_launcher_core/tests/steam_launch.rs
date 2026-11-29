@@ -46,3 +46,21 @@ fn the_steam_run_url_encodes_plus_and_spaces() {
     );
     assert_eq!(steam_run_url("424242", &[]), "steam://run/424242//");
 }
+
+#[test]
+fn only_a_launcher_inside_a_cargo_target_folder_keeps_itself_on_update() {
+    use kindred_launcher_core::update::runs_from_cargo_target_dir;
+    use std::path::Path;
+    assert!(runs_from_cargo_target_dir(Path::new(
+        "/home/dev/kindred/target/debug/launcher"
+    )));
+    assert!(runs_from_cargo_target_dir(Path::new(
+        r"C:\src\kindred\target\x86_64-pc-windows-msvc\debug\launcher.exe"
+    )));
+    assert!(!runs_from_cargo_target_dir(Path::new(
+        r"C:\Users\friend\Downloads\launcher.exe"
+    )));
+    assert!(!runs_from_cargo_target_dir(Path::new(
+        "/home/friend/.local/share/app/launcher/launcher"
+    )));
+}

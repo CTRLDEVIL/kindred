@@ -3,6 +3,7 @@ const JOIN_ARGUMENT: &str = "--join";
 const AUTO_SEAT_ARGUMENT: &str = "--auto-seat";
 const AUTO_START_ARGUMENT: &str = "--auto-start";
 const DEV_TWO_COPIES_ARGUMENT: &str = "--dev-two-copies";
+const UPDATE_NOW_ARGUMENT: &str = "--update-now";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DevArgs {
@@ -12,6 +13,7 @@ pub struct DevArgs {
     pub auto_start: bool,
     pub two_copies: bool,
     pub paired: bool,
+    pub update_now: bool,
 }
 
 impl DevArgs {
@@ -29,6 +31,7 @@ impl DevArgs {
             auto_start: has(AUTO_START_ARGUMENT),
             two_copies: has(DEV_TWO_COPIES_ARGUMENT),
             paired: false,
+            update_now: has(UPDATE_NOW_ARGUMENT),
         }
     }
 
