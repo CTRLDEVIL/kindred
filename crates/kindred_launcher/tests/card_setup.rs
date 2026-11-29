@@ -81,3 +81,16 @@ fn a_payload_game_with_its_files_in_place_is_current_without_a_sibling_dll() {
         ModStatus::NotInstalled
     );
 }
+
+#[test]
+fn a_payload_game_ignores_a_sibling_dll_completely() {
+    use kindred_launcher::home::dll_source_for;
+    let sibling = Some(PathBuf::from("dinput8.dll"));
+    let cached = Some(PathBuf::from("cache/dinput8.dll"));
+    assert_eq!(dll_source_for(true, sibling.clone(), None), None);
+    assert_eq!(
+        dll_source_for(true, sibling.clone(), cached.clone()),
+        cached
+    );
+    assert_eq!(dll_source_for(false, sibling.clone(), None), sibling);
+}

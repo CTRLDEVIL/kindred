@@ -60,7 +60,8 @@ pub fn build_card<G: GameProfile + 'static, S>(
     ledger_file: Option<&Path>,
 ) -> GameCard<G> {
     let install = detect_game(profile, config.game_dir_for(profile).as_deref());
-    let dll_source = newer_dll(
+    let dll_source = dll_source_for(
+        profile.game_payload().is_some(),
         dll_next_to_executable(profile),
         cache_dir().and_then(|dir| newest_cached_ci_dll(profile, &dir)),
     );
@@ -102,6 +103,17 @@ pub fn build_card<G: GameProfile + 'static, S>(
         exe_supported,
         needs_setup,
     }
+}
+
+pub fn dll_source_for(
+    has_payload: bool,
+    sibling: Option<PathBuf>,
+    cached_ci: Option<PathBuf>,
+) -> Option<PathBuf> {
+    if has_payload {
+        return cached_ci;
+    }
+    newer_dll(sibling, cached_ci)
 }
 
 pub fn status_with_payload(

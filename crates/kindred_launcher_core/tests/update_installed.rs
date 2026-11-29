@@ -67,3 +67,15 @@ fn a_rebuild_of_the_same_commit_with_a_later_version_is_offered_once() {
     build.version = Some("u1-dev.9".to_owned());
     assert!(is_newer(&build, &manifest));
 }
+
+#[test]
+fn the_installed_commit_is_trusted_only_while_versions_are_unknown() {
+    let mut manifest = manifest_of("bbbbbbb", 200);
+    manifest.version = Some("u1-dev.81".to_owned());
+    let mut build = own("aaaaaaa", Some("bbbbbbb"));
+    assert!(!is_newer(&build, &manifest));
+    build.version = Some("u1-dev.82".to_owned());
+    assert!(is_newer(&build, &manifest));
+    manifest.version = None;
+    assert!(!is_newer(&build, &manifest));
+}
