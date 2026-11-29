@@ -1,5 +1,6 @@
 use super::{
-    ConsoleStrings, ControlStyle, DisplayFace, GameLook, GameMark, Palette, SerifFace, TitleFace,
+    ConsoleStrings, ControlStyle, DisplayFace, GameLook, GameMark, LobbyStyle, Palette, SerifFace,
+    TitleFace,
 };
 
 const NEUTRAL_GAME_ID: &str = "";
@@ -9,11 +10,14 @@ pub struct Theme {
     pub palette: Palette,
     pub serif_face: SerifFace,
     pub display_face: Option<DisplayFace>,
+    pub text_face: Option<DisplayFace>,
+    pub text_strong_face: Option<DisplayFace>,
     pub title_extra_letter_spacing_px: f32,
     pub art_tint: [u8; 4],
     pub game_looks: &'static [GameLook],
     pub console_strings: ConsoleStrings,
     pub control_style: ControlStyle,
+    pub lobby_style: LobbyStyle,
 }
 
 impl Theme {

@@ -1,4 +1,4 @@
-use eframe::egui::{Align2, Sense, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{Align2, FontId, Sense, Ui, UiBuilder, pos2, vec2};
 use kindred_ui_style::{
     METER_LINE_HEIGHT_PX, METER_LINE_LABEL_MIDDLE_PX, METER_LINE_LEFT_PX, METER_LINE_METER_TOP_PX,
     METER_ROW_HEIGHT_PX,
@@ -6,8 +6,15 @@ use kindred_ui_style::{
 
 use crate::palette::from_shared;
 use crate::parts::{ControlLook, segmented_meter};
-use crate::style::body_font;
+use crate::style::{body_font, strong_family};
 use crate::theme::theme;
+use kindred_ui_style::OptionMeterStyle;
+
+const BLOCK_LINE_TOP_GAP_PX: f32 = 13.0;
+const BLOCK_LINE_LABEL_HEIGHT_PX: f32 = 19.0;
+const BLOCK_LINE_LABEL_TO_BLOCKS_PX: f32 = 4.0;
+const BLOCK_LINE_LABEL_SIZE_PX: f32 = 15.0;
+const BLOCK_LINE_VALUE_SIZE_PX: f32 = 14.0;
 
 /// A labelled amount: the label on one line, the segmented meter and the amount as a percentage under it.
 /// Returns true when the amount changed.
@@ -19,6 +26,9 @@ pub fn meter_line(
     cells: u32,
     look: ControlLook,
 ) -> bool {
+    if theme().lobby_style.option_meter == OptionMeterStyle::HardBlocks {
+        return block_meter_line(ui, label, percent, max_percent, cells, look);
+    }
     let (rect, _) = ui.allocate_exact_size(
         vec2(ui.available_width(), METER_LINE_HEIGHT_PX),
         Sense::hover(),
@@ -52,6 +62,44 @@ pub fn meter_line(
             segmented_meter(ui, &mut value, u32::from(max_percent), cells, look).changed()
         })
         .inner;
+    if changed {
+        *percent = u16::try_from(value).unwrap_or(max_percent).min(max_percent);
+    }
+    changed
+}
+
+fn block_meter_line(
+    ui: &mut Ui,
+    label: &str,
+    percent: &mut u16,
+    max_percent: u16,
+    cells: u32,
+    look: ControlLook,
+) -> bool {
+    ui.add_space(BLOCK_LINE_TOP_GAP_PX);
+    let (row, _) = ui.allocate_exact_size(
+        vec2(ui.available_width(), BLOCK_LINE_LABEL_HEIGHT_PX),
+        Sense::hover(),
+    );
+    let ink = from_shared(look.amount_ink(&theme().palette));
+    let label_ink = from_shared(look.label_ink(&theme().palette));
+    ui.painter().text(
+        row.left_center(),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::new(BLOCK_LINE_LABEL_SIZE_PX, body_font().family),
+        label_ink,
+    );
+    ui.painter().text(
+        row.right_center(),
+        Align2::RIGHT_CENTER,
+        format!("{percent}%"),
+        FontId::new(BLOCK_LINE_VALUE_SIZE_PX, strong_family()),
+        ink,
+    );
+    ui.add_space(BLOCK_LINE_LABEL_TO_BLOCKS_PX);
+    let mut value = u32::from(*percent);
+    let changed = segmented_meter(ui, &mut value, u32::from(max_percent), cells, look).changed();
     if changed {
         *percent = u16::try_from(value).unwrap_or(max_percent).min(max_percent);
     }

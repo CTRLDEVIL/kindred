@@ -1,6 +1,6 @@
 use super::{
     BarTitleFont, BarTitleStyle, ConsoleStrings, ControlStyle, DisabledLook, LabelCase, LabelMark,
-    Palette, SerifFace, ShadowStyle, Theme, TitleRule,
+    LobbyStyle, Palette, SerifFace, ShadowStyle, Theme, TitleRule,
 };
 use crate::font::SANS_REGULAR_FONT_BYTES;
 
@@ -58,6 +58,8 @@ const KINDRED_CONTROL_STYLE: ControlStyle = ControlStyle {
 pub static KINDRED_THEME: Theme = Theme {
     palette: KINDRED_PALETTE,
     display_face: None,
+    text_face: None,
+    text_strong_face: None,
     title_extra_letter_spacing_px: 0.0,
     serif_face: SerifFace {
         family_name: SANS_AS_TITLE_FACE_NAME,
@@ -66,6 +68,7 @@ pub static KINDRED_THEME: Theme = Theme {
     art_tint: UNTINTED_ART,
     game_looks: &[],
     control_style: KINDRED_CONTROL_STYLE,
+    lobby_style: LobbyStyle::PLAIN,
     console_strings: ConsoleStrings {
         failed_word: "FAILED",
         lobby_label: "LOBBY",

@@ -1,7 +1,13 @@
 use eframe::egui::epaint::RectShape;
-use eframe::egui::{Align2, Color32, Rect, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
+use eframe::egui::{
+    Align2, Color32, Painter, Rect, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2,
+};
 use kindred_launcher_core::banner_art::{SeatArt, crop_share_around_focus, fade_alpha};
 
+use crate::lobby::GlyphStrokes;
+
+use crate::lobby::framed_seat::draw_framed_seat;
+use crate::lobby::look_paint::lobby_style;
 use crate::lobby::seat_ledger::{SeatLedger, draw_seat_ledger, ledger_height};
 use crate::palette::{band, hairline, ink, ink_muted, ink_unavailable};
 use crate::parts::{FadeAxis, StepDirection, caps_galley, paint_fade_cover, paint_label_mark};
@@ -27,6 +33,7 @@ pub struct SeatCard<'a> {
     pub you: bool,
     pub name: &'a str,
     pub name_open: bool,
+    pub glyph: Option<GlyphStrokes>,
     pub ledger: SeatLedger<'a>,
 }
 
@@ -37,6 +44,9 @@ pub fn draw_seat_card(
     art: Option<&TextureHandle>,
     crop: SeatArt,
 ) -> Option<StepDirection> {
+    if let Some(frame) = &lobby_style().card_frame {
+        return draw_framed_seat(ui, rect, card, art, crop, frame);
+    }
     let art_height = (rect.height() - SEAT_ART_TO_LEDGER_PX - ledger_height()).max(0.0);
     let art_rect = Rect::from_min_size(rect.min, vec2(rect.width(), art_height));
     paint_art(ui, art_rect, art, crop, 1.0);
@@ -55,8 +65,13 @@ pub fn draw_seat_card(
     draw_seat_ledger(ui, ledger_rect, &card.ledger)
 }
 
-fn paint_art(ui: &Ui, rect: Rect, art: Option<&TextureHandle>, crop: SeatArt, strength: f32) {
-    let painter = ui.painter();
+pub fn paint_art_picture(
+    painter: &Painter,
+    rect: Rect,
+    art: Option<&TextureHandle>,
+    crop: SeatArt,
+    strength: f32,
+) {
     painter.rect_filled(rect, 0.0, band());
     if let Some(art) = art {
         let size = art.size_vec2();
@@ -75,6 +90,11 @@ fn paint_art(ui: &Ui, rect: Rect, art: Option<&TextureHandle>, crop: SeatArt, st
         let tint = Color32::WHITE.gamma_multiply(strength);
         painter.add(RectShape::filled(rect, 0.0, tint).with_texture(art.id(), uv));
     }
+}
+
+fn paint_art(ui: &Ui, rect: Rect, art: Option<&TextureHandle>, crop: SeatArt, strength: f32) {
+    let painter = ui.painter();
+    paint_art_picture(painter, rect, art, crop, strength);
     let last = SEAT_FADE_STOPS - 1;
     let stops: Vec<(f32, f32)> = (0..=last)
         .map(|index| {

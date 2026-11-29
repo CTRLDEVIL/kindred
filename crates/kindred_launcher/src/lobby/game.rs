@@ -1,7 +1,7 @@
 use kindred_wire::LobbyPayload;
 
 use crate::launcher::{Launcher, Session};
-use crate::lobby::{LobbyOption, SaveEntry, Seat};
+use crate::lobby::{LobbyMeter, LobbyOption, SaveEntry, Seat};
 use crate::two_copies::CopyRole;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +50,12 @@ pub trait LobbyGame: Session {
     }
 
     fn set_lobby_option(_launcher: &mut Launcher<Self>, _index: usize, _on: bool) {}
+
+    fn lobby_meters(_launcher: &Launcher<Self>) -> Vec<LobbyMeter> {
+        Vec::new()
+    }
+
+    fn set_lobby_meter(_launcher: &mut Launcher<Self>, _index: usize, _percent: u16) {}
 
     fn scan_saves(launcher: &Launcher<Self>) -> Vec<SaveEntry>;
 

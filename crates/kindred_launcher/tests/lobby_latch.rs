@@ -20,6 +20,7 @@ const SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 1.0,
         },
+        glyph: None,
     },
     Seat {
         id: 1,
@@ -30,6 +31,7 @@ const SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 1.0,
         },
+        glyph: None,
     },
 ];
 const LAUNCH_FAILURE_TEXT: &str = "the game files are missing";

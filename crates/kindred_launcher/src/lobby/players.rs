@@ -4,16 +4,19 @@ use kindred_launcher_core::banner_art::{SeatCharacter, SeatPicture, seat_picture
 
 use crate::home::BannerArtState;
 use crate::launcher::Launcher;
+use crate::lobby::look_paint::lobby_style;
+use crate::lobby::ruled_heading::lobby_heading;
 use crate::lobby::seat_card::{SeatCard, draw_seat_card};
 use crate::lobby::seat_ledger::{PingCell, SeatLedger};
 use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, Seat};
 use crate::palette::{ink, not_ready, ready};
-use crate::parts::{StepDirection, section_heading};
+use crate::parts::StepDirection;
 use crate::theme::controls;
 use crate::two_copies::CopyRole;
 
 const PLAYER_COUNT: usize = 2;
 const HEADING_TO_CARDS_GAP_PX: f32 = 14.0;
+const FRAMED_HEADING_TO_CARDS_GAP_PX: f32 = 16.0;
 const CARD_GAP_PX: f32 = 28.0;
 const PLAYERS_HEADING: &str = "Players";
 const ROLE_NAMES: [&str; PLAYER_COUNT] = ["Host", "Guest"];
@@ -93,14 +96,21 @@ pub fn draw_players<S: LobbyGame>(
 ) {
     let seats = S::seats();
     let present = 1 + usize::from(launcher.lobby.partner_present);
-    section_heading(
+    lobby_heading(
         ui,
         PLAYERS_HEADING,
         Some(&format!("{present} / {PLAYER_COUNT}")),
     );
-    let cards_top = ui.cursor().top() + HEADING_TO_CARDS_GAP_PX;
-    let gap = CARD_GAP_PX * controls().padding_scale;
-    let width = ((main.width() - gap) / PLAYER_COUNT as f32).max(0.0);
+    let frame = lobby_style().card_frame;
+    let shadow = frame.map_or(0.0, |frame| frame.shadow_offset_px);
+    let heading_gap = frame.map_or(HEADING_TO_CARDS_GAP_PX, |_| FRAMED_HEADING_TO_CARDS_GAP_PX);
+    let cards_top = ui.cursor().top() + heading_gap;
+    let gap = lobby_style()
+        .metrics
+        .map_or(CARD_GAP_PX * controls().padding_scale, |metrics| {
+            metrics.card_gap_px
+        });
+    let width = ((main.width() - shadow - gap) / PLAYER_COUNT as f32).max(0.0);
     let who = occupants(launcher, view);
     let game_id = launcher.profile.game_id();
     let key_art = match launcher.banner_art.state(ui.ctx(), game_id) {
@@ -128,7 +138,10 @@ pub fn draw_players<S: LobbyGame>(
     let mut stepped = None;
     for (index, occupant) in who.iter().enumerate() {
         let left = main.left() + index as f32 * (width + gap);
-        let rect = Rect::from_min_max(pos2(left, cards_top), pos2(left + width, main.bottom()));
+        let rect = Rect::from_min_max(
+            pos2(left, cards_top),
+            pos2(left + width, main.bottom() - shadow),
+        );
         let you = (index == 0) == (view.role == CopyRole::Host);
         let picture = match pictures[index] {
             SeatPicture::Portrait { character_id, .. } => {
@@ -151,6 +164,7 @@ pub fn draw_players<S: LobbyGame>(
             you,
             name: occupant.name.as_deref().unwrap_or(open_text),
             name_open: occupant.name.is_none(),
+            glyph: shown[index].and_then(|seat| seat.glyph),
             ledger: SeatLedger {
                 character: occupant
                     .seat

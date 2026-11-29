@@ -55,6 +55,7 @@ const LOBBY_SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 0.8,
         },
+        glyph: None,
     },
     Seat {
         id: 1,
@@ -65,6 +66,7 @@ const LOBBY_SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 0.8,
         },
+        glyph: None,
     },
 ];
 
@@ -79,6 +81,7 @@ const HERO_SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 0.78,
         },
+        glyph: None,
     },
     Seat {
         id: 1,
@@ -89,6 +92,7 @@ const HERO_SEATS: [Seat; 2] = [
             y: 0.5,
             height_share: 0.78,
         },
+        glyph: None,
     },
 ];
 const STEAM_HERO_PATH_UNDER_HOME: &str =

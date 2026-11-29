@@ -1,18 +1,24 @@
 mod auto;
 mod bar;
+mod block_options;
 mod entries;
+mod framed_saves;
+mod framed_seat;
 mod game;
 mod game_line;
 mod layout;
 mod left_column;
+mod look_paint;
 mod page;
 mod players;
+mod ruled_heading;
 mod seat_card;
 mod seat_ledger;
 mod state;
 mod step;
+mod ticket_bar;
 
-pub use entries::{LobbyOption, SaveEntry, Seat};
+pub use entries::{GlyphStrokes, LobbyMeter, LobbyOption, SaveEntry, Seat};
 pub use game::{LaunchRequest, LobbyGame, LobbyLinkView, LobbyTone};
 pub use game_line::own_game_line;
 pub use page::draw_lobby_page;
