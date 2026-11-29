@@ -95,10 +95,13 @@ impl PanelView {
         }
     }
 
-    pub(super) fn draw_status(&self, ui: &Ui, item_id: u32) {
+    pub(super) fn draw_status(&self, ui: &Ui, item_id: u32, failures_only: bool) {
         let Some(status) = self.statuses.get(&item_id) else {
             return;
         };
+        if failures_only && !matches!(status, RequestStatus::Failed(_)) {
+            return;
+        }
         match status {
             RequestStatus::Pending { .. } => {
                 note_line(ui, PENDING_NOTE, menu_palette().ink_muted);
