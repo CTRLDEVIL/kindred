@@ -2,9 +2,11 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::install::exe_names_running;
+use kindred_launcher_core::install::{exe_names_running, open_url, steam_run_url};
 use kindred_launcher_core::run_state::{TrackedRun, game_run_state};
-use kindred_launcher_core::second_copy::{CopyCommand, SecondCopy, start_second_copy_logged};
+use kindred_launcher_core::second_copy::{
+    CopyCommand, SecondCopy, start_second_copy_logged, steam_game_command,
+};
 
 pub use kindred_launcher_core::run_state::GameRunState;
 
@@ -30,6 +32,46 @@ impl<S: Session> Launcher<S> {
         let copy = start_second_copy_logged(command, identity(), log_file_name)?;
         self.track_copy(copy);
         Ok(())
+    }
+
+    pub fn start_steam_game(&mut self, args: &[String], log_file_name: &str) -> Result<(), String> {
+        let game = self
+            .game
+            .clone()
+            .filter(|game| game.exe_present())
+            .ok_or_else(|| "Game not found".to_owned())?;
+        if cfg!(windows) {
+            let command = steam_game_command(&game, args);
+            return match start_second_copy_logged(&command, identity(), log_file_name) {
+                Ok(copy) => {
+                    self.log.push(format!(
+                        "game started as pid {}: {}",
+                        copy.pid(),
+                        copy.command_line
+                    ));
+                    self.track_copy(copy);
+                    Ok(())
+                }
+                Err(error) => {
+                    let note = format!("Game start failed: {error}");
+                    self.log.push(format!("{note}: {}", command.shell_line()));
+                    Err(note)
+                }
+            };
+        }
+        let url = steam_run_url(game.profile.steam_app_id(), args);
+        match open_url(&url) {
+            Ok(()) => {
+                self.log
+                    .push(format!("asked Steam to start the game: {url}"));
+                Ok(())
+            }
+            Err(error) => {
+                let note = format!("Steam failed: {error}");
+                self.log.push(format!("{note}: {url}"));
+                Err(note)
+            }
+        }
     }
 
     pub fn track_copy(&mut self, copy: SecondCopy) {

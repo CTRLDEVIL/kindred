@@ -44,6 +44,8 @@ mod setup_support;
 mod setup_verify;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
+#[path = "steam_launch.rs"]
+mod steam_launch;
 #[path = "update_changes.rs"]
 mod update_changes;
 #[path = "update_payload.rs"]

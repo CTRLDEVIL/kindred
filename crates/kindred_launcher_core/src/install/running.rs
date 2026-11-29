@@ -6,6 +6,8 @@ use crate::profile::GameProfile;
 use crate::steam::hide_console_window;
 
 const LINUX_OPENER: &str = "xdg-open";
+const STEAM_RUN_URL_PREFIX: &str = "steam://run/";
+const STEAM_RUN_ARGUMENTS_SEPARATOR: &str = "//";
 
 pub fn game_running(profile: &dyn GameProfile) -> bool {
     exe_names_running(profile.exe_names())
@@ -54,6 +56,19 @@ pub fn end_processes(pids: &[u32]) {
         hide_console_window(&mut command);
         let _ = command.status();
     }
+}
+
+pub fn steam_run_url(app_id: &str, args: &[String]) -> String {
+    let encoded = args
+        .iter()
+        .map(|arg| {
+            arg.replace('%', "%25")
+                .replace('+', "%2B")
+                .replace(' ', "%20")
+        })
+        .collect::<Vec<_>>()
+        .join("%20");
+    format!("{STEAM_RUN_URL_PREFIX}{app_id}{STEAM_RUN_ARGUMENTS_SEPARATOR}{encoded}")
 }
 
 pub fn open_url(url: &str) -> std::io::Result<()> {

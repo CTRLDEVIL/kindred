@@ -14,6 +14,9 @@ use crate::settings::Settings;
 use crate::steam::GameInstall;
 use crate::wine_path::home_text;
 
+const STEAM_APP_ID_ENV: &str = "SteamAppId";
+const STEAM_GAME_ID_ENV: &str = "SteamGameId";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyCommand {
     pub program: PathBuf,
@@ -97,6 +100,7 @@ pub fn copy_command<P: GameProfile + 'static>(
     let exe = game.exe_path();
     let mut envs = copy_envs;
     let Some(proton) = proton else {
+        envs.extend(steam_app_envs(game.profile.steam_app_id()));
         return CopyCommand {
             program: exe,
             args: Vec::new(),
@@ -140,15 +144,8 @@ pub fn copy_command<P: GameProfile + 'static>(
             "STEAM_COMPAT_APP_ID".to_owned(),
             game.profile.steam_app_id().to_owned(),
         ),
-        (
-            "SteamAppId".to_owned(),
-            game.profile.steam_app_id().to_owned(),
-        ),
-        (
-            "SteamGameId".to_owned(),
-            game.profile.steam_app_id().to_owned(),
-        ),
     ]);
+    envs.extend(steam_app_envs(game.profile.steam_app_id()));
     match &proton.runtime_entry {
         Some(entry) => CopyCommand {
             program: entry.clone(),
@@ -169,6 +166,24 @@ pub fn copy_command<P: GameProfile + 'static>(
             current_dir: game.game_dir.clone(),
         },
     }
+}
+
+pub fn steam_game_command<P: GameProfile + 'static>(
+    game: &GameInstall<P>,
+    args: &[String],
+) -> CopyCommand {
+    CopyCommand {
+        program: game.exe_path(),
+        args: args.iter().map(OsString::from).collect(),
+        envs: steam_app_envs(game.profile.steam_app_id()),
+        current_dir: game.game_dir.clone(),
+    }
+}
+
+pub fn steam_app_envs(app_id: &str) -> Vec<(String, String)> {
+    [STEAM_APP_ID_ENV, STEAM_GAME_ID_ENV]
+        .map(|name| (name.to_owned(), app_id.to_owned()))
+        .to_vec()
 }
 
 pub fn custom_command<P: GameProfile + 'static>(
