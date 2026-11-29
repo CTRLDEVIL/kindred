@@ -32,6 +32,8 @@ mod run_state;
 mod run_state_child;
 #[path = "scratch/mod.rs"]
 mod scratch;
+#[path = "seat_art.rs"]
+mod seat_art;
 #[path = "self_check.rs"]
 mod self_check;
 #[path = "setup_command.rs"]

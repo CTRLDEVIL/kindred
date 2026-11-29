@@ -12,7 +12,7 @@ use kindred_launcher_core::settings::{SettingValue, Settings};
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::game_setup::SetupFlow;
-use crate::home::{BannerArtStore, GameCard, build_card};
+use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
     ActionReport, DevArgs, GameSearch, LogUploader, Screen, Session, Updater, ledger_path,
     run_install_with_payload, run_uninstall,
@@ -35,6 +35,7 @@ pub struct Launcher<S: Session> {
     pub screen: Screen,
     pub cards: Vec<GameCard<S::Game>>,
     pub banner_art: BannerArtStore,
+    pub portrait_art: PortraitArtStore,
     pub game_page_art: BannerArtStore,
     pub setup_page_art: BannerArtStore,
     pub game: Option<GameInstall<S::Game>>,
@@ -97,6 +98,7 @@ impl<S: Session> Launcher<S> {
             screen: Screen::Home,
             cards: Vec::new(),
             banner_art: BannerArtStore::default(),
+            portrait_art: PortraitArtStore::default(),
             game_page_art: BannerArtStore::default(),
             setup_page_art: BannerArtStore::default(),
             game: None,
