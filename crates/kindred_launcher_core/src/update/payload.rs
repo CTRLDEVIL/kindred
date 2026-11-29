@@ -1,13 +1,15 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::install::exe_names_running;
 use crate::profile::GameProfile;
 use crate::update::{
-    AvailableUpdate, PAYLOAD_STAGED_SUFFIX, UpdateError, download_verified, restore_hook_dll,
-    swap_in_hook_dll,
+    AvailableUpdate, PAYLOAD_STAGED_SUFFIX, UpdateError, UpdatePlan, download_verified,
+    restore_hook_dll, swap_in_hook_dll, verify_file,
 };
 
 const EXE_SUFFIX: &str = ".exe";
+static STAGED_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PayloadTarget {
@@ -72,8 +74,27 @@ impl PayloadTarget {
             .collect()
     }
 
-    pub fn is_complete(&self) -> bool {
-        self.missing_files().is_empty()
+    pub fn is_complete(&self, plan: &UpdatePlan) -> bool {
+        self.files_to_install(plan).is_empty()
+    }
+
+    pub fn files_to_install(&self, plan: &UpdatePlan) -> Vec<String> {
+        if !plan.has_game_files_for(&self.game_id) {
+            return Vec::new();
+        }
+        self.file_names
+            .iter()
+            .filter(|name| !self.file_matches_manifest(plan, name))
+            .cloned()
+            .collect()
+    }
+
+    fn file_matches_manifest(&self, plan: &UpdatePlan, name: &str) -> bool {
+        let path = self.dir.join(name);
+        let Some(expected) = plan.game_file(&self.game_id, name) else {
+            return path.is_file();
+        };
+        verify_file(&path, expected).is_ok()
     }
 }
 
@@ -157,6 +178,46 @@ pub fn stage_game_payload(
     Ok(staged)
 }
 
+pub fn ensure_game_payload(
+    update: &AvailableUpdate,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> Result<Vec<String>, UpdateError> {
+    let mut lines = Vec::new();
+    let mut needed: Vec<PayloadTarget> = Vec::new();
+    for target in targets {
+        let stale = target.files_to_install(&update.plan);
+        if stale.is_empty() {
+            lines.push(format!(
+                "the game files for {} already match {}",
+                target.display_name,
+                update.manifest.build_name()
+            ));
+            continue;
+        }
+        lines.push(format!(
+            "the game files for {} need {} ({})",
+            target.display_name,
+            update.manifest.build_name(),
+            stale.join(", ")
+        ));
+        needed.push(target.clone());
+    }
+    if needed.is_empty() {
+        return Ok(lines);
+    }
+    match install_game_payload(update, &needed, is_running) {
+        Ok(installed) => lines.extend(installed),
+        Err(error) if needed.iter().all(|target| target.is_complete(&update.plan)) => {
+            lines.push(format!(
+                "another launcher put the game files in place first ({error})"
+            ));
+        }
+        Err(error) => return Err(error),
+    }
+    Ok(lines)
+}
+
 pub fn install_game_payload(
     update: &AvailableUpdate,
     targets: &[PayloadTarget],
@@ -213,6 +274,11 @@ fn stage_one_target(
 
 fn staged_path_of(destination: &Path) -> PathBuf {
     let mut name = destination.as_os_str().to_owned();
+    name.push(format!(
+        ".{}-{}",
+        std::process::id(),
+        STAGED_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
     name.push(PAYLOAD_STAGED_SUFFIX);
     PathBuf::from(name)
 }

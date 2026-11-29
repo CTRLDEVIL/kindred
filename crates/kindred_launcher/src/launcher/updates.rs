@@ -8,22 +8,22 @@ use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::{
     AvailableUpdate, PayloadTarget, ReinstallDecision, UpdateError, WhatsNew, reinstall_decision,
-    runs_from_cargo_target_dir, short_commit, untouched_install_line,
+    runs_from_cargo_target_dir, untouched_install_line,
 };
 
 #[cfg(feature = "dev-channel")]
 use kindred_launcher_core::update::Channel;
 
+use crate::launcher::payload::PayloadState;
 use crate::launcher::{
     Launcher, RESTART_TAB_ARGUMENT, RESTART_TAB_SETTINGS, RESTART_UPDATED_ARGUMENT, Session,
     run_install,
 };
 use crate::platform::{
-    apply_hook_update, apply_update, build_config, check_for_update, fetch_release,
-    install_game_payload, own_build,
+    apply_hook_update, apply_update, build_config, check_for_update, own_build, own_build_name,
 };
 use crate::saved::{data_dir, setup_work_dir};
-use crate::setup::{dev_build, identity};
+use crate::setup::identity;
 use crate::tasks::Task;
 
 type CheckResult = Result<Option<AvailableUpdate>, UpdateError>;
@@ -51,8 +51,7 @@ pub struct Updater {
     updating_to: Option<String>,
     pub server_text: Option<String>,
     exe_before_update: Option<PathBuf>,
-    bootstrap_task: Option<Task<ApplyResult>>,
-    bootstrap_tried_for: Vec<PathBuf>,
+    pub(super) payload: PayloadState,
     apply_when_found: bool,
     pub whats_new: Option<WhatsNew>,
     whats_new_of_update: Option<WhatsNew>,
@@ -60,7 +59,7 @@ pub struct Updater {
 
 impl Updater {
     pub fn bootstrapping(&self) -> bool {
-        self.bootstrap_task.is_some()
+        self.payload.busy()
     }
 
     pub fn load_whats_new(&mut self) {
@@ -88,13 +87,13 @@ impl<S: Session> Launcher<S> {
     pub fn server_build_for(&self, game_id: &str) -> Option<String> {
         match &self.updater.state {
             UpdateState::Available(update) if update.plan.hook_for(game_id).is_some() => {
-                Some(short_commit(&update.manifest.commit).to_owned())
+                Some(update.manifest.build_name())
             }
             _ => None,
         }
     }
 
-    pub fn payload_targets(&self) -> Vec<PayloadTarget> {
+    pub(super) fn raw_payload_targets(&self) -> Vec<PayloadTarget> {
         let Some(launcher_dir) = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(Path::to_path_buf))
@@ -123,56 +122,6 @@ impl<S: Session> Launcher<S> {
             .chain(self.cards.iter().filter_map(|card| card.install.as_ref()))
             .find(|game| game.profile.game_id() == game_id)
             .map(|game| game.game_dir.clone())
-    }
-
-    pub fn start_payload_bootstrap(&mut self, ctx: &Context) {
-        if self.updater.bootstrap_task.is_some()
-            || matches!(self.updater.state, UpdateState::Updating)
-        {
-            return;
-        }
-        let targets = self.payload_targets();
-        let untried: Vec<PayloadTarget> = targets
-            .into_iter()
-            .filter(|target| !self.updater.bootstrap_tried_for.contains(&target.dir))
-            .collect();
-        if untried.is_empty() {
-            return;
-        }
-        self.updater
-            .bootstrap_tried_for
-            .extend(untried.iter().map(|target| target.dir.clone()));
-        let missing: Vec<PayloadTarget> = untried
-            .into_iter()
-            .filter(|target| !target.is_complete())
-            .collect();
-        if missing.is_empty() {
-            return;
-        }
-        let Some(url) = self.update_url() else {
-            return;
-        };
-        self.log.push(format!(
-            "downloading the game files for {} from {url}...",
-            missing
-                .iter()
-                .map(|target| target.display_name.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
-        let public_key_hex = build_config().public_key_hex.clone();
-        self.updater.bootstrap_task = Some(Task::spawn(
-            move || {
-                let release = fetch_release(&url, &public_key_hex, std::env::consts::OS)?;
-                let mut lines = vec![format!(
-                    "the build server offers {}",
-                    short_commit(&release.manifest.commit)
-                )];
-                lines.extend(install_game_payload(&release, &missing)?);
-                Ok(lines)
-            },
-            ctx.clone(),
-        ));
     }
 
     pub fn start_update_check(&mut self, ctx: &Context) {
@@ -239,10 +188,8 @@ impl<S: Session> Launcher<S> {
                 reinstall_into.push(game);
             }
         }
-        self.log.push(format!(
-            "updating to {}...",
-            short_commit(&update.manifest.commit)
-        ));
+        self.log
+            .push(format!("updating to {}...", update.manifest.build_name()));
         let reinstall_into: Vec<(GameInstall<S::Game>, Settings)> = reinstall_into
             .into_iter()
             .map(|game| {
@@ -253,7 +200,7 @@ impl<S: Session> Launcher<S> {
         let payload = self.payload_targets();
         self.updater.whats_new_of_update = Some(WhatsNew::of_update(&update));
         self.updater.state = UpdateState::Updating;
-        self.updater.updating_to = Some(short_commit(&update.manifest.commit).to_owned());
+        self.updater.updating_to = Some(update.manifest.build_name());
         self.updater.exe_before_update = Some(exe.clone());
         self.updater.apply_task = Some(Task::spawn(
             move || {
@@ -272,7 +219,10 @@ impl<S: Session> Launcher<S> {
                     .push("dev: checking for an update and applying it".to_owned());
                 self.updater.apply_when_found = true;
                 self.start_update_check(ctx);
-            } else if !dev_build() && self.config.check_for_updates && self.update_url().is_some() {
+            } else if self.config.check_for_updates
+                && self.update_url().is_some()
+                && !std::env::current_exe().is_ok_and(|exe| runs_from_cargo_target_dir(&exe))
+            {
                 self.start_update_check(ctx);
             }
         }
@@ -284,21 +234,7 @@ impl<S: Session> Launcher<S> {
             self.updater.apply_task = None;
             self.finish_apply(result, ctx);
         }
-        if let Some(result) = self
-            .updater
-            .bootstrap_task
-            .as_ref()
-            .and_then(Task::try_take)
-        {
-            self.updater.bootstrap_task = None;
-            match result {
-                Ok(lines) => self.log.extend(lines),
-                Err(error) => self
-                    .log
-                    .push(format!("could not download the game files: {error}")),
-            }
-        }
-        self.start_payload_bootstrap(ctx);
+        self.tick_payload(ctx);
     }
 
     fn finish_check(&mut self, result: CheckResult, ctx: &Context) {
@@ -307,7 +243,7 @@ impl<S: Session> Launcher<S> {
             Ok(Some(update)) => {
                 self.log.push(format!(
                     "update available: {}",
-                    short_commit(&update.manifest.commit)
+                    update.manifest.build_name()
                 ));
                 self.updater.state = UpdateState::Available(Box::new(update));
                 if mod_update_requested {
@@ -319,7 +255,7 @@ impl<S: Session> Launcher<S> {
             Ok(None) => {
                 self.log.push(format!(
                     "up to date: the build server has nothing newer than {}",
-                    short_commit(&own_build().commit)
+                    own_build_name()
                 ));
                 self.updater.state = UpdateState::UpToDate;
                 if mod_update_requested {
@@ -354,6 +290,12 @@ impl<S: Session> Launcher<S> {
                     }
                     self.updater.whats_new = Some(whats_new);
                 }
+                let verified: Vec<PathBuf> = self
+                    .payload_targets()
+                    .into_iter()
+                    .map(|target| target.dir)
+                    .collect();
+                self.updater.payload.mark_verified(verified);
                 let exe = self.updater.exe_before_update.take();
                 if exe.as_deref().is_none_or(takes_hook_only_update) {
                     self.log.push(
@@ -412,7 +354,7 @@ fn run_update<P: GameProfile + 'static>(
 }
 
 fn takes_hook_only_update(exe: &Path) -> bool {
-    dev_build() && runs_from_cargo_target_dir(exe)
+    runs_from_cargo_target_dir(exe)
 }
 
 fn restart_launcher(exe: Option<PathBuf>, updated_to: &str, ctx: &Context) {

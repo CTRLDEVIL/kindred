@@ -216,3 +216,43 @@ fn manifest_help_documents_the_changes_file_shape() {
     assert!(help.contains("[[change]]"));
     assert!(help.contains("--file <spec>"));
 }
+
+#[test]
+fn a_launcher_folder_lists_only_launcher_files_under_it() {
+    let dir = fresh_dir("manifest_launcher_folder");
+    let launcher = dir.join("tool.exe");
+    let hook = dir.join("hook.dll");
+    fs::write(&launcher, b"launcher bytes").unwrap();
+    fs::write(&hook, b"hook").unwrap();
+    let out = dir.join("manifest.json");
+    let hook_spec = format!("hook:windows:dishonored={}", hook.display());
+    let launcher_spec = format!("launcher:windows={}", launcher.display());
+    let base = |folder: &str| {
+        arguments(&[
+            "manifest",
+            "--out",
+            out.to_str().unwrap(),
+            "--channel",
+            "dev",
+            "--version",
+            "u1-dev.80",
+            "--commit",
+            "abcdef1234",
+            "--commit-time",
+            "1700000000",
+            "--launcher-folder",
+            folder,
+            "--file",
+            &launcher_spec,
+            "--file",
+            &hook_spec,
+        ])
+    };
+    run(&base("u1-dev.80")).unwrap();
+    let manifest = parse_manifest(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!(manifest.files[0].name, "u1-dev.80/tool.exe");
+    assert_eq!(manifest.files[0].local_name(), "tool.exe");
+    assert_eq!(manifest.files[1].name, "hook.dll");
+    assert!(run(&base("../up")).is_err());
+    assert!(run(&base("a/b")).is_err());
+}

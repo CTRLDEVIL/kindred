@@ -6,7 +6,10 @@ pub use home::{ConfigHome, ConfigRole, open_config_home, process_config_home};
 pub use migrate::{
     FolderMove, migrate_app_folders, move_folder, move_old_folders_into, plan_folder_move,
 };
-pub use paths::{cache_dir, config_dir, config_path, data_dir, main_config_path};
+pub use paths::{
+    cache_dir, config_dir, config_dir_override, config_dir_override_from, config_path, data_dir,
+    main_config_path,
+};
 
 pub const CONFIG_DIR_ENV_SUFFIX: &str = "CONFIG_DIR";
 pub const CONFIG_FILE_NAME: &str = "launcher.toml";

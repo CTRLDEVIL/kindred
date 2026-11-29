@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use crate::app_identity::AppIdentity;
 use crate::config::{
-    CONFIG_DIR_ENV_SUFFIX, CONFIG_FILE_NAME, LOCK_FILE_NAME, LOCK_RETRY_COUNT, LOCK_RETRY_PAUSE_MS,
-    SECOND_LAUNCHER_DIR_NAME,
+    CONFIG_FILE_NAME, LOCK_FILE_NAME, LOCK_RETRY_COUNT, LOCK_RETRY_PAUSE_MS,
+    SECOND_LAUNCHER_DIR_NAME, config_dir_override,
 };
 
 static PROCESS_HOME: OnceLock<Option<ConfigHome>> = OnceLock::new();
@@ -44,11 +44,7 @@ pub fn process_config_home(app: &AppIdentity) -> Option<&'static ConfigHome> {
         .get_or_init(|| {
             open_config_home(
                 app.app_dir_name,
-                app.env_prefixes
-                    .read_env_os_noting_old_name(CONFIG_DIR_ENV_SUFFIX, |note| {
-                        eprintln!("{note}");
-                    })
-                    .as_deref(),
+                config_dir_override(app).as_deref(),
                 dirs::config_dir(),
                 LOCK_RETRY_COUNT,
             )

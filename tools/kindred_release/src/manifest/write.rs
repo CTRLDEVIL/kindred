@@ -29,7 +29,7 @@ pub fn build_manifest_json(request: &ManifestRequest) -> Result<Value, ReleaseEr
     let files = request
         .files
         .iter()
-        .map(file_json)
+        .map(|spec| file_json(spec, request.launcher_folder.as_deref()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(json!({
         "channel": request.channel,
@@ -42,12 +42,16 @@ pub fn build_manifest_json(request: &ManifestRequest) -> Result<Value, ReleaseEr
     }))
 }
 
-fn file_json(spec: &FileSpec) -> Result<Value, ReleaseError> {
+fn file_json(spec: &FileSpec, launcher_folder: Option<&str>) -> Result<Value, ReleaseError> {
     let bytes = fs::read(&spec.path).map_err(|source| ReleaseError::Io {
         path: spec.path.clone(),
         source,
     })?;
-    let name = file_name(&spec.path)?;
+    let plain_name = file_name(&spec.path)?;
+    let name = match launcher_folder {
+        Some(folder) if spec.kind == "launcher" => format!("{folder}/{plain_name}"),
+        _ => plain_name,
+    };
     let mut file = json!({
         "name": name,
         "kind": spec.kind,

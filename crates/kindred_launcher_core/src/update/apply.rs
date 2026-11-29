@@ -97,7 +97,7 @@ fn replace_from_staging(
             "hook dll or game files for a game this launcher knows".to_owned(),
         ));
     }
-    let staged_launcher = staging.join(&update.plan.launcher.name);
+    let staged_launcher = staging.join(update.plan.launcher.local_name());
     if replace_launcher {
         let downloaded = download_verified(
             &update.file_url(&update.plan.launcher.name),
@@ -155,7 +155,7 @@ fn download_hooks(
         let Some(profile) = games.iter().find(|game| game.game_id() == hook.game_id) else {
             continue;
         };
-        let staged_path = staging.join(&hook.file.name);
+        let staged_path = staging.join(hook.file.local_name());
         download_verified(
             &update.file_url(&hook.file.name),
             &hook.file,

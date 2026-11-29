@@ -22,6 +22,7 @@ pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
 }
 
 pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
+    resume_pending_start(launcher);
     let Some(view) = S::link_view(launcher) else {
         launcher.lobby.partner_gone();
         return;
@@ -60,9 +61,29 @@ pub fn press_start<S: LobbyGame>(launcher: &mut Launcher<S>) {
     if !launcher.lobby.start_allowed(view.role, can_start) {
         return;
     }
+    launcher.lobby.start_latched = false;
     let request = request_for(launcher, CopyRole::Host);
-    if start_game(launcher, &request) {
+    begin_host_start(launcher, &request);
+}
+
+fn begin_host_start<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest) {
+    if start_game(launcher, request) {
         launcher.lobby.start_waits_for_own_game = Some(request.mode);
+    }
+}
+
+fn resume_pending_start<S: LobbyGame>(launcher: &mut Launcher<S>) {
+    if launcher.payload_busy() {
+        return;
+    }
+    let Some(request) = launcher.lobby.pending_start.take() else {
+        return;
+    };
+    match request.role {
+        CopyRole::Host => begin_host_start(launcher, &request),
+        CopyRole::Guest => {
+            start_game(launcher, &request);
+        }
     }
 }
 
@@ -173,6 +194,11 @@ fn start_game<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest)
             true
         }
         Err(error) => {
+            if launcher.payload_busy() {
+                launcher.lobby.pending_start = Some(request.clone());
+            } else {
+                launcher.lobby.start_latched = true;
+            }
             launcher.lobby.note = Some(error);
             false
         }

@@ -7,10 +7,10 @@ use crate::parts::{
     line_button, option_line, section_heading, update_line, value_line,
 };
 use crate::style::{body_font, small_font};
-use kindred_launcher_core::update::{ChangeKind, WhatsNew, short_commit};
+use kindred_launcher_core::update::{ChangeKind, WhatsNew};
 
 use crate::launcher::{Launcher, UpdateState};
-use crate::platform::own_channel_label;
+use crate::platform::{own_build_name, own_channel_label};
 use crate::setup::identity;
 
 const HEADING_TO_OPTIONS_PX: f32 = 8.0;
@@ -27,11 +27,7 @@ const NO_UPDATE_SOURCE_TEXT: &str = "From git: pull and rebuild";
 pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     section_heading(ui, "Updates", None);
     ui.add_space(HEADING_TO_OPTIONS_PX);
-    let version = format!(
-        "{} ({})",
-        env!("CARGO_PKG_VERSION"),
-        short_commit(identity().build_commit)
-    );
+    let version = format!("{} ({})", env!("CARGO_PKG_VERSION"), own_build_name());
     value_line(
         ui,
         "Launcher",
@@ -148,7 +144,7 @@ fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
 fn draw_update_state<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let control = match &launcher.updater.state {
         UpdateState::Available(update) => Some((
-            format!("Update ready: {}", short_commit(&update.manifest.commit)),
+            format!("Update ready: {}", update.manifest.build_name()),
             UpdateLineState::Offered,
         )),
         UpdateState::Updating => Some(("Installing…".to_owned(), UpdateLineState::Running)),

@@ -8,7 +8,7 @@ use crate::log_upload::{
     render_sent_marker,
 };
 
-use crate::logs::SENT_MARKER_FILE_NAME;
+use crate::logs::{ROTATION_LOCK_SUFFIX, SENT_MARKER_FILE_NAME};
 
 pub struct UploadJob {
     pub dir: PathBuf,
@@ -39,8 +39,10 @@ pub fn list_log_entries(dir: &Path) -> Vec<LogFileEntry> {
         .filter_map(|entry| {
             let metadata = entry.metadata().ok()?;
             metadata.is_file().then_some(())?;
+            let name = entry.file_name().into_string().ok()?;
+            (!name.ends_with(ROTATION_LOCK_SUFFIX)).then_some(())?;
             Some(LogFileEntry {
-                name: entry.file_name().into_string().ok()?,
+                name,
                 modified_secs: unix_seconds(metadata.modified().ok()?),
             })
         })

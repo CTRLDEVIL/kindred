@@ -12,6 +12,7 @@ pub use upload::{
 };
 pub use writer::LogWriter;
 
+pub const ROTATION_LOCK_SUFFIX: &str = ".lock";
 pub const LOG_FILES_KEPT: usize = 5;
 pub const LAUNCHER_LOG_BEFORE_ROLE: &str = "launcher.log";
 pub const SENT_MARKER_FILE_NAME: &str = "logs-sent.txt";

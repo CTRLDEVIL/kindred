@@ -64,3 +64,23 @@ fn only_a_launcher_inside_a_cargo_target_folder_keeps_itself_on_update() {
         "/home/friend/.local/share/app/launcher/launcher"
     )));
 }
+
+#[test]
+fn any_folder_under_a_cargo_cache_tag_counts_as_a_target_dir() {
+    use kindred_launcher_core::update::runs_from_cargo_target_dir;
+    let root = std::env::temp_dir().join(format!("kindred_cache_tag_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let build = root.join("build-targets").join("repo");
+    std::fs::create_dir_all(build.join("debug")).expect("target dir creates");
+    let exe = build.join("debug").join("launcher");
+    assert!(!runs_from_cargo_target_dir(&exe));
+    std::fs::write(
+        build.join("CACHEDIR.TAG"),
+        "Signature: 8a477f597d28d172789f06886806bc55\n# This file is a cache directory tag created by cargo.\n",
+    )
+    .expect("tag writes");
+    assert!(runs_from_cargo_target_dir(&exe));
+    std::fs::write(build.join("CACHEDIR.TAG"), "Signature: something-else\n").expect("tag writes");
+    assert!(!runs_from_cargo_target_dir(&exe));
+    let _ = std::fs::remove_dir_all(&root);
+}

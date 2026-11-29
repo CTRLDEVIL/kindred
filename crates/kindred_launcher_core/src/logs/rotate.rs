@@ -11,13 +11,17 @@ pub fn rotate_log(path: &Path) -> io::Result<()> {
     };
     let oldest = LOG_FILES_KEPT - 1;
     let _ = std::fs::remove_file(numbered(oldest));
-    for number in (1..oldest).rev() {
-        if numbered(number).exists() {
-            std::fs::rename(numbered(number), numbered(number + 1))?;
+    let mut first_error = None;
+    let mut step = |from: PathBuf, to: PathBuf| {
+        if from.exists()
+            && let Err(error) = std::fs::rename(from, to)
+        {
+            first_error.get_or_insert(error);
         }
+    };
+    for number in (1..oldest).rev() {
+        step(numbered(number), numbered(number + 1));
     }
-    if path.exists() {
-        std::fs::rename(path, numbered(1))?;
-    }
-    Ok(())
+    step(path.to_path_buf(), numbered(1));
+    first_error.map_or(Ok(()), Err)
 }

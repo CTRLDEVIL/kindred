@@ -7,6 +7,7 @@ use kindred_launcher_core::install::{
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 
+use crate::launcher::payload::{PayloadFetch, ensure_payload_blocking};
 use crate::platform::{add_override, fetch_dll_from_ci, remove_override};
 use crate::saved::cache_dir;
 
@@ -37,6 +38,15 @@ pub fn run_install<P: GameProfile + 'static>(
     settings: &Settings,
     dll_source: Option<PathBuf>,
 ) -> ActionReport {
+    run_install_with_payload(game, settings, dll_source, None)
+}
+
+pub fn run_install_with_payload<P: GameProfile + 'static>(
+    game: GameInstall<P>,
+    settings: &Settings,
+    dll_source: Option<PathBuf>,
+    fetch: Option<PayloadFetch>,
+) -> ActionReport {
     let mut report = ActionReport::default();
     let Some(ledger_file) = ledger_path() else {
         report.fail("no cache folder on this system");
@@ -45,7 +55,7 @@ pub fn run_install<P: GameProfile + 'static>(
     let source = match dll_source {
         Some(path) => path,
         None if game.profile.game_payload().is_some() => {
-            return finish_payload_install(game, settings, report);
+            return finish_payload_install(game, settings, report, fetch);
         }
         None if !cfg!(debug_assertions) => {
             report.fail(format!(
@@ -103,7 +113,17 @@ fn finish_payload_install<P: GameProfile + 'static>(
     game: GameInstall<P>,
     settings: &Settings,
     mut report: ActionReport,
+    fetch: Option<PayloadFetch>,
 ) -> ActionReport {
+    if let Some(fetch) = fetch {
+        match ensure_payload_blocking(&fetch) {
+            Ok(lines) => report.lines.extend(lines),
+            Err(error) => {
+                report.fail(format!("could not install the game files: {error}"));
+                return report;
+            }
+        }
+    }
     let loader = game.game_dir.join(game.profile.loader_dll_name());
     if !dll_origin(game.profile, &loader).is_ours() {
         report.fail(format!(

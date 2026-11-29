@@ -5,6 +5,7 @@ use eframe::egui::{Color32, FontId, Id, Label, Response, RichText, Ui};
 use crate::game_setup::draw_game_search;
 use crate::launcher::Session;
 use crate::palette::{ink, ink_muted, not_ready};
+
 use crate::parts::{
     LINE_BUTTON_HEIGHT_PX, LineTone, UpdateLineState, caps_label, copy_line, fact_line, field_line,
     line_button, section_heading, update_line,
@@ -15,6 +16,7 @@ use kindred_launcher_core::install::ModStatus;
 
 use crate::launcher::{Launcher, UpdateState};
 
+const BUILD_FROM_SERVER_TEXT: &str = "From the build server";
 const FOLDER_LINE_WIDTH_PX: f32 = 384.0;
 const COPY_LINE_INSET_PX: f32 = 12.0;
 const FOLDER_FIELD_WIDTH_PX: f32 = 360.0;
@@ -208,6 +210,9 @@ fn draw_mod_facts<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     }
     let (build_text, build_ink) = match &launcher.dll_source {
         Some(path) => (middle_cut(&home_as_tilde(path)), ink()),
+        None if launcher.profile.game_payload().is_some() => {
+            (BUILD_FROM_SERVER_TEXT.to_owned(), ink_muted())
+        }
         None => (
             format!("No {} beside launcher", launcher.profile.hook_dll_name()),
             not_ready(),

@@ -1,6 +1,6 @@
 use kindred_wire::{LOBBY_MODE_CONTINUE, LOBBY_MODE_NEW_GAME};
 
-use crate::lobby::{SaveEntry, Seat};
+use crate::lobby::{LaunchRequest, SaveEntry, Seat};
 use crate::two_copies::CopyRole;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -16,6 +16,8 @@ pub struct LobbyState {
     pub note: Option<String>,
     pub send_seat: bool,
     pub send_save: bool,
+    pub start_latched: bool,
+    pub pending_start: Option<LaunchRequest>,
 }
 
 impl LobbyState {

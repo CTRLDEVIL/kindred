@@ -18,6 +18,7 @@ pub struct ManifestRequest {
     pub commit: String,
     pub commit_time: u64,
     pub changes: Option<PathBuf>,
+    pub launcher_folder: Option<String>,
     pub files: Vec<FileSpec>,
 }
 
@@ -51,6 +52,7 @@ pub fn parse_manifest_request(
         commit: one(named, "--commit")?,
         commit_time,
         changes: optional(named, "--changes").map(PathBuf::from),
+        launcher_folder: launcher_folder(named)?,
         files,
     })
 }
@@ -60,6 +62,23 @@ fn optional(named: &[(String, String)], flag: &str) -> Option<String> {
         .iter()
         .find(|(name, _)| name == flag)
         .map(|(_, value)| value.clone())
+}
+
+fn launcher_folder(named: &[(String, String)]) -> Result<Option<String>, ReleaseError> {
+    let Some(folder) = optional(named, "--launcher-folder") else {
+        return Ok(None);
+    };
+    let plain = !folder.is_empty()
+        && folder != "."
+        && folder != ".."
+        && !folder.contains(['/', '\\', ':', '\0']);
+    if plain {
+        Ok(Some(folder))
+    } else {
+        Err(ReleaseError::Usage(format!(
+            "--launcher-folder {folder}: expected one plain folder name"
+        )))
+    }
 }
 
 fn one(named: &[(String, String)], flag: &str) -> Result<String, ReleaseError> {

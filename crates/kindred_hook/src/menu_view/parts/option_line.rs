@@ -1,11 +1,11 @@
 use imgui::{DrawListMut, Ui};
 use kindred_ui_style::{ControlLook, OptionNesting, rgba_to_f32};
 
+use crate::menu_view::ink;
 use crate::menu_view::menu_sizes::{
     MENU_BRANCH_LABEL_LEFT_PX, MENU_LABEL_LEFT_PX, MENU_LABEL_TO_SWITCH_GAP_PX,
     MENU_LINE_HEIGHT_PX, MENU_ON_OFF_SQUARE_SIDE_PX, MENU_TREE_ARM_END_X_PX, MENU_TREE_X_PX,
 };
-use crate::menu_view::ink;
 use crate::menu_view::menu_theme::menu_palette;
 use crate::menu_view::parts::{paint_open_square, paint_square, paint_unavailable_ground};
 

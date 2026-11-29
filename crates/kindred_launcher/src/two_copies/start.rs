@@ -1,13 +1,12 @@
 use std::path::Path;
 
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::install::{InstallOutcome, Ledger, install_dll};
 use kindred_launcher_core::second_copy::{CopyCommand, build_command, start_second_copy_logged};
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::wine_path::unix_to_wine_path;
 
-use crate::launcher::{Launcher, Session, ledger_path};
+use crate::launcher::{Launcher, Session};
 use crate::saved::logs_dir;
 use crate::setup::identity;
 use crate::two_copies::guest_plan::GuestPlan;
@@ -165,27 +164,8 @@ impl<S: Session> Launcher<S> {
         }
     }
 
-    fn install_mod_before_start(&mut self, game: &GameInstall<S::Game>) -> Result<(), String> {
-        let source = self
-            .dll_source
-            .clone()
-            .ok_or_else(|| "no mod DLL was found next to the launcher to install".to_owned())?;
-        let ledger_file =
-            ledger_path().ok_or_else(|| "no cache folder on this system".to_owned())?;
-        let outcome = install_dll(
-            game.profile,
-            &game.game_dir,
-            &source,
-            &Ledger::new(&ledger_file),
-        )
-        .map_err(|error| format!("could not install the mod before starting: {error}"))?;
-        match outcome {
-            InstallOutcome::Installed => self.note("installed the mod before starting"),
-            InstallOutcome::Updated => self.note("updated the mod before starting"),
-            InstallOutcome::AlreadyCurrent => {}
-        }
-        self.refresh();
-        Ok(())
+    fn install_mod_before_start(&mut self, _game: &GameInstall<S::Game>) -> Result<(), String> {
+        self.prepare_mod_for_start()
     }
 
     pub(super) fn note(&mut self, text: &str) {

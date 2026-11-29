@@ -3,13 +3,15 @@ pub const MANIFEST_HELP: &str =
 
 usage: kindred_release manifest --out <file> --channel <name> --version <text>
          --commit <sha> --commit-time <unix seconds>
-         [--changes <file.toml>] --file <spec> [--file <spec> ...]
+         [--changes <file.toml>] [--launcher-folder <name>]
+         --file <spec> [--file <spec> ...]
 
 --file <spec> is <kind>:<platform>[:<game>]=<path>
   kind      launcher, hook or binary
   platform  windows, linux, ...
   game      game id, for game payload files
   The manifest lists the file under its file name, with its size and sha256.
+  --launcher-folder <name> lists launcher files as <name>/<file name>.
   example: --file hook:windows:dishonored=target/dishonored_together.dll
 
 --changes <file.toml> lists the release notes, one table per change:

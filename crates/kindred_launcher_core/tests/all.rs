@@ -1,5 +1,7 @@
 #[path = "channel.rs"]
 mod channel;
+#[path = "config_dir_env.rs"]
+mod config_dir_env;
 #[path = "copy_feedback.rs"]
 mod copy_feedback;
 #[path = "custom_launch.rs"]
@@ -8,6 +10,8 @@ mod custom_launch;
 mod game_search;
 #[path = "launch_wrapper.rs"]
 mod launch_wrapper;
+#[path = "log_rotation.rs"]
+mod log_rotation;
 #[path = "log_upload.rs"]
 mod log_upload;
 #[path = "made_up_game.rs"]
@@ -48,6 +52,8 @@ mod steam_discovery;
 mod steam_launch;
 #[path = "update_changes.rs"]
 mod update_changes;
+#[path = "update_installed.rs"]
+mod update_installed;
 #[path = "update_payload.rs"]
 mod update_payload;
 #[path = "update_source.rs"]
