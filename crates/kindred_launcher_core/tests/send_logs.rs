@@ -55,6 +55,7 @@ fn the_zip_holds_rotated_logs_and_skips_key_files_and_the_manifest_says_so() {
     write(&config, "session_token.txt", b"abc");
     write(&config, "cert.pem", b"abc");
     write(&config, "dinput8.dll", b"MZ");
+    write(&config, "launcher/app_binary", b"\x7fELF....");
     let packed = pack_send_logs(&inputs(&logs, &config)).expect("packs");
     let held = names(&packed.zip);
     for wanted in [

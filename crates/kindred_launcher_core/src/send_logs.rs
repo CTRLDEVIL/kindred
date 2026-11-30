@@ -9,7 +9,7 @@ use std::path::PathBuf;
 pub use collect::{Found, Skipped, expand_extra, walk_dir, wildcard_match};
 pub use name::{send_logs_app_segment, send_logs_file_name, send_logs_id, send_logs_url};
 pub use pack::{PackInputs, Packed, pack_send_logs};
-pub use skip::{binary_extension_reason, secret_name_reason};
+pub use skip::{binary_extension_reason, executable_magic_reason, secret_name_reason};
 pub use upload::{put_send_logs, send_logs_failure_text};
 
 pub const SEND_LOGS_ARGUMENT: &str = "--send-logs";

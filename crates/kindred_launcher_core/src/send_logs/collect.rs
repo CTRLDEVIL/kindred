@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::send_logs::{
-    ExtraPath, SEND_LOGS_WALK_MAX_DEPTH, binary_extension_reason, secret_name_reason,
+    ExtraPath, SEND_LOGS_WALK_MAX_DEPTH, binary_extension_reason, executable_magic_reason,
+    secret_name_reason,
 };
 
 #[derive(Debug, Clone)]
@@ -81,7 +82,11 @@ fn walk_into(
             }
         } else if metadata.is_file() {
             let reason = apply_name_rules
-                .then(|| secret_name_reason(&name).or_else(|| binary_extension_reason(&name)))
+                .then(|| {
+                    secret_name_reason(&name)
+                        .or_else(|| binary_extension_reason(&name))
+                        .or_else(|| executable_magic_reason(&path))
+                })
                 .flatten();
             match reason {
                 Some(reason) => skipped.push(skip(entry_label, reason)),
