@@ -1,8 +1,9 @@
 use eframe::egui;
 use kindred_launcher_core::LauncherScale;
 use kindred_launcher_core::self_check::SELF_CHECK_ARGUMENT;
+use kindred_launcher_core::send_logs::{send_logs_offered, send_logs_requested};
 
-use crate::launcher::{Session, run_self_check};
+use crate::launcher::{Session, run_self_check, run_send_logs_headless};
 use crate::saved::{SavedConfig, config_path, migrate_app_folders};
 use crate::setup::LauncherConfig;
 use crate::style::apply_launcher_look;
@@ -15,6 +16,11 @@ pub fn run<S: Session>(config: LauncherConfig<S>) -> eframe::Result {
         .any(|argument| argument == SELF_CHECK_ARGUMENT)
     {
         std::process::exit(run_self_check(&config));
+    }
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let send_logs_offered = send_logs_offered(config.dev_build, S::send_logs_spec().as_ref());
+    if send_logs_requested(&arguments, send_logs_offered) {
+        std::process::exit(run_send_logs_headless(&config));
     }
     config.install();
     migrate_app_folders();

@@ -14,7 +14,7 @@ use kindred_launcher_core::steam::GameInstall;
 use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
-    ActionReport, DevArgs, GameSearch, LogUploader, Screen, Session, Updater, ledger_path,
+    ActionReport, DevArgs, GameSearch, LogUploader, Screen, SendLogs, Session, Updater, ledger_path,
     run_install_with_payload, run_uninstall,
 };
 use crate::lobby::LobbyState;
@@ -52,6 +52,7 @@ pub struct Launcher<S: Session> {
     pub work: Option<Task<ActionReport>>,
     pub updater: Updater,
     pub log_uploader: LogUploader,
+    pub send_logs: SendLogs,
     pub log_writer: Option<LogWriter>,
     pub log_written: usize,
     pub two_copies: TwoCopies,
@@ -115,6 +116,7 @@ impl<S: Session> Launcher<S> {
             work: None,
             updater: Updater::default(),
             log_uploader: LogUploader::new(launcher_started_at),
+            send_logs: SendLogs::default(),
             log_writer,
             log_written: 0,
             two_copies: TwoCopies::default(),
@@ -175,6 +177,7 @@ impl<S: Session> Launcher<S> {
         self.tick_setup();
         self.tick_game_search();
         self.tick_log_upload(ctx);
+        self.tick_send_logs(ctx);
         S::poll_background(self);
         self.step_two_copies(now_seconds);
         self.write_new_log_lines();

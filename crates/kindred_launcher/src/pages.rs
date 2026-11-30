@@ -8,6 +8,7 @@ mod settings_dev_channel;
 mod settings_fields;
 mod settings_game;
 mod settings_prerequisites;
+mod settings_send_logs;
 mod settings_updates;
 mod settings_window;
 mod shell;

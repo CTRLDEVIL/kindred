@@ -36,6 +36,8 @@ mod scratch;
 mod seat_art;
 #[path = "self_check.rs"]
 mod self_check;
+#[path = "send_logs.rs"]
+mod send_logs;
 #[path = "setup_command.rs"]
 mod setup_command;
 #[path = "setup_fingerprint.rs"]

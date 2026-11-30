@@ -8,6 +8,7 @@ mod restart;
 mod role;
 mod run_state;
 mod screen;
+mod send_logs;
 mod self_check;
 mod session;
 mod state;
@@ -29,6 +30,7 @@ pub use restart::{
 pub use role::Role;
 pub use run_state::GameRunState;
 pub use screen::Screen;
+pub use send_logs::{SendLogs, run_send_logs_headless};
 pub use self_check::run_self_check;
 pub use session::{OwnGameState, Session, SettingsSlot};
 pub use state::{GAME_POLL_SECONDS, Launcher};

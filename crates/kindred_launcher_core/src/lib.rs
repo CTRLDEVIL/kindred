@@ -12,6 +12,7 @@ pub mod profile;
 pub mod proton;
 pub mod run_state;
 pub mod scale;
+pub mod send_logs;
 pub mod second_copy;
 pub mod self_check;
 pub mod settings;

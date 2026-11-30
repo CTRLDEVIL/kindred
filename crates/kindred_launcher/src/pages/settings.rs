@@ -6,6 +6,7 @@ use crate::motion::page_section;
 use crate::pages::settings_fields::{draw_fields_section, shown_fields};
 use crate::pages::settings_game::draw_game_section;
 use crate::pages::settings_prerequisites::draw_prerequisites_section;
+use crate::pages::settings_send_logs::draw_send_logs_section;
 use crate::pages::settings_updates::draw_updates_section;
 use crate::pages::settings_window::draw_window_section;
 use crate::two_copies::{draw_two_copies_section, two_copies_shown};
@@ -62,6 +63,10 @@ pub fn draw_settings<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms:
                 }
                 ui.add_space(SETTINGS_SECTION_GAP_PX);
                 page_section(ui, 4, |ui| draw_window_section(ui, launcher));
+                if launcher.send_logs_shown() {
+                    ui.add_space(SETTINGS_SECTION_GAP_PX);
+                    page_section(ui, 5, |ui| draw_send_logs_section(ui, launcher));
+                }
                 if S::has_settings_extra(SettingsSlot::RightEnd, launcher) {
                     ui.add_space(SETTINGS_SECTION_GAP_PX);
                     S::draw_settings_extra(SettingsSlot::RightEnd, ui, launcher, forms);
