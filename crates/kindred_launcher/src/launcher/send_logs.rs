@@ -95,7 +95,12 @@ impl<S: Session> Launcher<S> {
                     .and_then(std::path::Path::parent)
                     .map(PathBuf::from),
                 data_dir: data_dir(),
-                extras: spec.extra_paths.clone(),
+                extras: spec
+                    .extra_paths
+                    .iter()
+                    .cloned()
+                    .chain(S::send_logs_extras(self))
+                    .collect(),
                 info: vec![
                     ("app".to_owned(), identity().display_name.to_owned()),
                     ("launcher version".to_owned(), own_build_name()),

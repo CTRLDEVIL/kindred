@@ -3,7 +3,7 @@ use std::hash::Hash;
 use eframe::egui::{Context, Rect, Ui};
 
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::send_logs::SendLogsSpec;
+use kindred_launcher_core::send_logs::{ExtraPath, SendLogsSpec};
 
 use crate::home::GameCard;
 use crate::launcher::{Launcher, RestartRequest};
@@ -89,6 +89,10 @@ pub trait Session: Sized + 'static {
 
     fn send_logs_spec() -> Option<SendLogsSpec> {
         None
+    }
+
+    fn send_logs_extras(_launcher: &Launcher<Self>) -> Vec<ExtraPath> {
+        Vec::new()
     }
 
     fn two_copies_spec() -> Option<TwoCopiesSpec> {
