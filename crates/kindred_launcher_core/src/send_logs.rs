@@ -30,24 +30,26 @@ pub const BINARY_FILE_EXTENSIONS: [&str; 7] = ["dll", "exe", "so", "dylib", "pdb
 pub const LOGS_ARCHIVE_PREFIX: &str = "logs";
 pub const CONFIG_ARCHIVE_PREFIX: &str = "config";
 pub const DATA_ARCHIVE_PREFIX: &str = "data";
-pub const EXTRA_ARCHIVE_PREFIX: &str = "extra";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtraPath {
+    pub folder: &'static str,
     pub pattern: PathBuf,
     pub newest: Option<usize>,
 }
 
 impl ExtraPath {
-    pub fn all_matching(pattern: PathBuf) -> Self {
+    pub fn all_matching(folder: &'static str, pattern: PathBuf) -> Self {
         Self {
+            folder,
             pattern,
             newest: None,
         }
     }
 
-    pub fn newest_matching(pattern: PathBuf, count: usize) -> Self {
+    pub fn newest_matching(folder: &'static str, pattern: PathBuf, count: usize) -> Self {
         Self {
+            folder,
             pattern,
             newest: Some(count),
         }

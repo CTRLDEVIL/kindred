@@ -6,7 +6,7 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::send_logs::{
-    CONFIG_ARCHIVE_PREFIX, DATA_ARCHIVE_PREFIX, EXTRA_ARCHIVE_PREFIX, ExtraPath, Found,
+    CONFIG_ARCHIVE_PREFIX, DATA_ARCHIVE_PREFIX, ExtraPath, Found,
     LOGS_ARCHIVE_PREFIX, SEND_LOGS_FILE_CAP_BYTES, SEND_LOGS_MANIFEST_NAME,
     SEND_LOGS_TOTAL_CAP_BYTES, Skipped, expand_extra, walk_dir,
 };
@@ -94,11 +94,8 @@ fn gather(inputs: &PackInputs) -> (Vec<Found>, Vec<Skipped>) {
     if let Some(data) = &inputs.data_dir {
         take(walk_dir(data, DATA_ARCHIVE_PREFIX, true, &exclude));
     }
-    for (index, extra) in inputs.extras.iter().enumerate() {
-        take(expand_extra(
-            extra,
-            &format!("{EXTRA_ARCHIVE_PREFIX}{index}"),
-        ));
+    for extra in &inputs.extras {
+        take(expand_extra(extra, extra.folder));
     }
     (found, skipped)
 }
