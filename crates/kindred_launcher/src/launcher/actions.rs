@@ -4,9 +4,11 @@ use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{
     InstallOutcome, LEDGER_FILE_NAME, Ledger, dll_origin, install_dll, uninstall_dll,
 };
+use kindred_launcher_core::plain_error::PlainError;
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::steam::GameInstall;
 
+use crate::launcher::FailureLines;
 use crate::launcher::payload::{PayloadFetch, ensure_payload_blocking};
 use crate::platform::{add_override, fetch_dll_from_ci, remove_override};
 use crate::saved::cache_dir;
@@ -14,6 +16,7 @@ use crate::saved::cache_dir;
 #[derive(Debug, Clone, Default)]
 pub struct ActionReport {
     pub lines: Vec<String>,
+    pub details: Vec<(usize, String)>,
     pub failed: bool,
     pub fetched_dll: Option<PathBuf>,
 }
@@ -26,6 +29,19 @@ impl ActionReport {
     fn fail(&mut self, text: impl Into<String>) {
         self.lines.push(text.into());
         self.failed = true;
+    }
+
+    fn fail_plain(&mut self, plain: PlainError) {
+        self.details.push((self.lines.len(), plain.detail));
+        self.lines.push(plain.player);
+        self.failed = true;
+    }
+
+    pub fn into_failure_lines(self) -> FailureLines {
+        FailureLines {
+            lines: self.lines,
+            details: self.details,
+        }
     }
 }
 
@@ -77,10 +93,11 @@ pub fn run_install_with_payload<P: GameProfile + 'static>(
                 path
             }
             Err(error) => {
-                report.fail(format!(
-                    "no {} next to the launcher and CI download failed: {error}",
+                let what = format!(
+                    "get {}, which is not next to the launcher",
                     game.profile.hook_dll_name()
-                ));
+                );
+                report.fail_plain(PlainError::from_text(&what, &error));
                 return report;
             }
         },
@@ -97,14 +114,14 @@ pub fn run_install_with_payload<P: GameProfile + 'static>(
             report.line("the mod is already installed and current")
         }
         Err(error) => {
-            report.fail(format!("install failed: {error}"));
+            report.fail_plain(error.plain("install the mod"));
             return report;
         }
     }
     match add_override(&game, settings) {
         Ok(true) => report.line("added the Proton DLL override"),
         Ok(false) => {}
-        Err(error) => report.fail(format!("DLL override failed: {error}")),
+        Err(error) => report.fail_plain(error.plain("add the Proton DLL override")),
     }
     report
 }
@@ -136,7 +153,7 @@ fn finish_payload_install<P: GameProfile + 'static>(
     match add_override(&game, settings) {
         Ok(true) => report.line("added the Proton DLL override"),
         Ok(false) => {}
-        Err(error) => report.fail(format!("DLL override failed: {error}")),
+        Err(error) => report.fail_plain(error.plain("add the Proton DLL override")),
     }
     report
 }
@@ -154,14 +171,14 @@ pub fn run_uninstall<P: GameProfile + 'static>(
         Ok(true) => report.line("removed the mod DLL"),
         Ok(false) => report.line("the mod DLL was not installed"),
         Err(error) => {
-            report.fail(format!("uninstall failed: {error}"));
+            report.fail_plain(error.plain("remove the mod"));
             return report;
         }
     }
     match remove_override(&game, settings) {
         Ok(true) => report.line("removed the Proton DLL override"),
         Ok(false) => {}
-        Err(error) => report.fail(format!("removing the DLL override failed: {error}")),
+        Err(error) => report.fail_plain(error.plain("remove the Proton DLL override")),
     }
     report
 }

@@ -14,8 +14,8 @@ use kindred_launcher_core::steam::GameInstall;
 use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
-    ActionReport, DevArgs, GameSearch, LogUploader, Screen, SendLogs, Session, Updater, ledger_path,
-    run_install_with_payload, run_uninstall,
+    ActionReport, DevArgs, FailureLog, GameSearch, LogUploader, Screen, SendLogs, Session, Updater,
+    ledger_path, run_install_with_payload, run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::prerequisites::PrerequisiteStep;
@@ -47,6 +47,7 @@ pub struct Launcher<S: Session> {
     pub game_polled_at: f64,
     pub game_poll: Option<Receiver<bool>>,
     pub log: Vec<String>,
+    pub failures: FailureLog,
     pub export_note: Option<String>,
     pub override_text: String,
     pub work: Option<Task<ActionReport>>,
@@ -111,6 +112,7 @@ impl<S: Session> Launcher<S> {
             game_polled_at: f64::NEG_INFINITY,
             game_poll: None,
             log: Vec::new(),
+            failures: FailureLog::default(),
             export_note: None,
             override_text,
             work: None,
@@ -167,7 +169,8 @@ impl<S: Session> Launcher<S> {
             if let Some(path) = report.fetched_dll.clone() {
                 self.dll_source = Some(path);
             }
-            self.log.extend(report.lines);
+            self.failures
+                .record_lines(&mut self.log, report.into_failure_lines());
             self.refresh();
         }
         self.banner_art.load_new_cards(&self.cards, ctx);
@@ -185,6 +188,7 @@ impl<S: Session> Launcher<S> {
             let dropped = self.log.len() - MAX_LOG_LINES;
             self.log.drain(..dropped);
             self.log_written = self.log_written.saturating_sub(dropped);
+            self.failures.drop_old_details(dropped);
         }
         S::tick(self, now_seconds, ctx);
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(GAME_POLL_SECONDS));
@@ -333,9 +337,11 @@ impl<S: Session> Launcher<S> {
         let Some(writer) = self.log_writer.as_mut() else {
             return;
         };
-        for line in self.log.iter().skip(self.log_written) {
+        for (index, line) in self.log.iter().enumerate().skip(self.log_written) {
+            self.failures.write_details_before(writer, index);
             let _ = writer.write_line(line);
         }
+        self.failures.write_details_before(writer, self.log.len());
         self.log_written = self.log.len();
     }
 

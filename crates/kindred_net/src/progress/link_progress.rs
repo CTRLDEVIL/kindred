@@ -30,6 +30,15 @@ pub enum LookupMeans {
     TicketAddresses,
 }
 
+/// Why the app's own relay is, or is no longer, the home relay, for an app that runs its own relay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RelayChoice {
+    OursAnswered { after: Duration },
+    OursSilent { waited: Duration },
+    OursFailedMidSession { down_for: Duration },
+    OursKeptHome,
+}
+
 /// One thing the network did while a session was being set up, as the networking library or the session
 /// reported it. Ids are the short form, relays are named by their server, and addresses are only counted.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +55,7 @@ pub enum LinkProgress {
         relay: String,
         after: Duration,
     },
+    RelayDecided(RelayChoice),
     DirectAddressFound {
         kind: AddressKind,
         count: usize,
@@ -128,6 +138,29 @@ impl AddressKind {
     }
 }
 
+impl RelayChoice {
+    pub fn words(self) -> String {
+        match self {
+            RelayChoice::OursAnswered { after } => format!(
+                "our relay answered after {} ms and is the home relay; the official relays join as backup",
+                after.as_millis()
+            ),
+            RelayChoice::OursSilent { waited } => format!(
+                "our relay did not answer in {} s: the official relays are the home relay",
+                waited.as_secs()
+            ),
+            RelayChoice::OursFailedMidSession { down_for } => format!(
+                "our relay has been down for {} s: the official relays take over for this session",
+                down_for.as_secs()
+            ),
+            RelayChoice::OursKeptHome => {
+                "the official relays are held back so that our relay stays the home relay"
+                    .to_owned()
+            }
+        }
+    }
+}
+
 impl LookupMeans {
     pub fn words(self) -> &'static str {
         match self {
@@ -164,6 +197,7 @@ impl LinkProgress {
             LinkProgress::RelayAnswered { relay, after } => {
                 format!("relay {relay} answered after {} ms", after.as_millis())
             }
+            LinkProgress::RelayDecided(choice) => choice.words(),
             LinkProgress::DirectAddressFound { kind, count } => {
                 format!("direct address {count} found ({})", kind.words())
             }

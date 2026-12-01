@@ -1,5 +1,6 @@
 mod actions;
 mod dev_args;
+mod failures;
 mod fetching;
 mod game_search;
 mod game_setup;
@@ -8,8 +9,8 @@ mod restart;
 mod role;
 mod run_state;
 mod screen;
-mod send_logs;
 mod self_check;
+mod send_logs;
 mod session;
 mod state;
 mod updates;
@@ -19,6 +20,7 @@ pub use actions::{
     ActionReport, ledger_path, run_install, run_install_with_payload, run_uninstall,
 };
 pub use dev_args::DevArgs;
+pub use failures::{FailureLines, FailureLog};
 pub use game_search::{GameSearch, GameSearchState};
 pub use payload::{
     BootstrapPlan, PAYLOAD_INSTALLING_NOTE, PayloadFetch, ensure_payload_blocking, plan_bootstrap,
@@ -30,8 +32,8 @@ pub use restart::{
 pub use role::Role;
 pub use run_state::GameRunState;
 pub use screen::Screen;
-pub use send_logs::{SendLogs, run_send_logs_headless};
 pub use self_check::run_self_check;
+pub use send_logs::{SendLogs, run_send_logs_headless};
 pub use session::{OwnGameState, Session, SettingsSlot};
 pub use state::{GAME_POLL_SECONDS, Launcher};
 pub use updates::{UpdateState, Updater};

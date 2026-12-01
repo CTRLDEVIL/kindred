@@ -11,6 +11,9 @@ mod loopback;
 mod progress;
 #[path = "refusal_log.rs"]
 mod refusal_log;
+#[cfg(feature = "iroh")]
+#[path = "relay_policy.rs"]
+mod relay_policy;
 #[path = "session.rs"]
 mod session;
 

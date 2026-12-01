@@ -28,6 +28,8 @@ const NOT_FOUND_HOST_LOOKUP_PORT: u16 = 47_557;
 const NOT_FOUND_GUEST_LOOKUP_PORT: u16 = 47_558;
 const REFUSED_LOOKUP_PORT: u16 = 47_559;
 const KEY_JOIN_LOOKUP_PORT: u16 = 47_560;
+const OWN_RELAY_TICKET_LOOKUP_PORT: u16 = 47_561;
+const TEST_OWN_RELAY_URL: &str = "https://test-relay.example.com";
 
 fn local_transport(local_lookup_port: u16) -> IrohTransport {
     IrohTransport::new(IrohConfig {
@@ -35,6 +37,7 @@ fn local_transport(local_lookup_port: u16) -> IrohTransport {
         invite_prefixes: TEST_INVITE_PREFIXES,
         use_relays_and_lookup: false,
         local_lookup_port,
+        own_relay_url: None,
     })
     .expect("endpoint binds")
 }
@@ -331,4 +334,21 @@ fn a_key_nobody_answers_for_is_not_found_and_says_why() {
     let mut guest_events = Vec::new();
     guest.poll(&mut guest_events);
     assert!(!connected(&guest_events));
+}
+
+#[test]
+fn an_own_relay_is_named_in_the_log_line_by_its_first_name_part() {
+    let own: iroh::RelayUrl = TEST_OWN_RELAY_URL.parse().expect("the constant parses");
+    assert_eq!(kindred_net::relay_label(&own), "test-relay");
+}
+
+#[test]
+fn an_older_ticket_with_an_own_relay_as_home_relay_reads() {
+    let host = local_transport(OWN_RELAY_TICKET_LOOKUP_PORT);
+    let own: iroh::RelayUrl = TEST_OWN_RELAY_URL.parse().expect("the constant parses");
+    let addr = EndpointAddr::new(key_of(&host)).with_relay_url(own);
+    assert!(kindred_net::invite_reads(
+        &TEST_INVITE_PREFIXES,
+        older_form_ticket(&addr).as_str()
+    ));
 }

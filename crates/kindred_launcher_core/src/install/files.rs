@@ -4,6 +4,7 @@ use crate::profile::GameProfile;
 use thiserror::Error;
 
 use crate::install::{Ledger, OLD_LOADER_DLL_SUFFIX, dll_origin, sha256_file};
+use crate::plain_error::{ErrorCause, PlainError, plain_error, plain_error_with_cause};
 
 #[derive(Debug, Error)]
 pub enum InstallError {
@@ -17,6 +18,21 @@ pub enum InstallError {
     LoaderIsAGameFile,
     #[error("the copied file does not match the source")]
     CopyMismatch,
+}
+
+impl InstallError {
+    /// The error in words a player can act on; `what` is what the launcher tried, as "install the mod".
+    pub fn plain(&self, what: &str) -> PlainError {
+        match self {
+            Self::Io(error) => plain_error(what, error),
+            Self::CopyMismatch => {
+                plain_error_with_cause(what, ErrorCause::BadDownload, &self.to_string())
+            }
+            Self::ForeignFileInTheWay | Self::LoaderIsAGameFile => {
+                PlainError::plain(self.to_string())
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -4,6 +4,9 @@ use kindred_launcher_core::log_upload::{
     parse_sent_marker, pick_since, pick_unsent, render_sent_marker, role_of_files,
     upload_file_name, upload_url,
 };
+use kindred_launcher_core::logs::{UploadJob, UploadOutcome, bundle_signature, run_upload};
+
+use crate::scratch::fresh_dir;
 
 const TITLE_LINE: &str = "example log bundle";
 
@@ -190,4 +193,34 @@ fn the_switch_is_offered_only_with_both_the_server_and_the_token() {
     assert!(!log_upload_offered(Some("https://h/m.json"), None));
     assert!(!log_upload_offered(Some("  "), Some("t")));
     assert!(!log_upload_offered(Some("https://h/m.json"), Some(" ")));
+}
+
+#[test]
+fn the_bundle_signature_changes_only_when_a_file_does() {
+    let dir = fresh_dir("bundle_signature");
+    std::fs::write(dir.join("game-host.log"), "first\n").unwrap();
+    let names = vec!["game-host.log".to_owned()];
+    let first = bundle_signature(&dir, &names);
+    assert_eq!(bundle_signature(&dir, &names), first);
+    std::fs::write(dir.join("game-host.log"), "first and more\n").unwrap();
+    assert_ne!(bundle_signature(&dir, &names), first);
+}
+
+#[test]
+fn logs_whose_signature_was_already_sent_are_not_sent_again() {
+    let dir = fresh_dir("upload_once");
+    std::fs::write(dir.join("game-host.log"), "first\n").unwrap();
+    let names = vec!["game-host.log".to_owned()];
+    let signature_file = dir.join("sent-signature.txt");
+    std::fs::write(&signature_file, bundle_signature(&dir, &names)).unwrap();
+    let job = UploadJob {
+        dir: dir.clone(),
+        names,
+        header: header(),
+        url: "http://127.0.0.1:9/never".to_owned(),
+        token: "secret-test-token".to_owned(),
+        sent_marker_secs: 1234,
+        signature_file,
+    };
+    assert_eq!(run_upload(&job), UploadOutcome::AlreadySent);
 }

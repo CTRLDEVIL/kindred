@@ -1,5 +1,7 @@
 #[path = "channel.rs"]
 mod channel;
+#[path = "clash.rs"]
+mod clash;
 #[path = "config_dir_env.rs"]
 mod config_dir_env;
 #[path = "copy_feedback.rs"]
@@ -20,6 +22,8 @@ mod made_up_game;
 mod motion;
 #[path = "own_dll.rs"]
 mod own_dll;
+#[path = "plain_error.rs"]
+mod plain_error;
 #[path = "platform_launch.rs"]
 mod platform_launch;
 #[path = "prerequisites.rs"]

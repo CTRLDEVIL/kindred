@@ -34,6 +34,8 @@ mod panel_hub;
 mod panel_view;
 #[path = "pe_identity.rs"]
 mod pe_identity;
+#[path = "ping.rs"]
+mod ping;
 #[path = "relay_inbox.rs"]
 mod relay_inbox;
 #[path = "stall_watch.rs"]

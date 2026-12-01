@@ -181,12 +181,15 @@ fn draw_update_state<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let Some((text, ink)) = plain else {
         return;
     };
-    ui.horizontal(|ui| {
+    // The vertical wraps a long failure message inside the page instead of running past its edge.
+    ui.horizontal_top(|ui| {
         ui.add_space(BUTTONS_LEFT_PX);
-        ui.label(
-            eframe::egui::RichText::new(text)
-                .font(body_font())
-                .color(ink),
-        );
+        ui.vertical(|ui| {
+            ui.label(
+                eframe::egui::RichText::new(text)
+                    .font(body_font())
+                    .color(ink),
+            );
+        });
     });
 }

@@ -50,6 +50,10 @@ pub trait NetGame: Send + Sized + 'static {
 
     fn on_launcher_linked(&mut self);
 
+    /// Called with the shared state locked each time the launcher's session rules arrive, so a game can derive
+    /// its own settings from them.
+    fn on_rules_taken(&mut self, _shared: &mut NetSharedOf<Self>) {}
+
     fn on_idle(
         &mut self,
         link: &LinkAccess<'_, Self>,

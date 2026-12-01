@@ -287,7 +287,8 @@ impl<S: Session> Launcher<S> {
         let report = run_install(game, &self.settings, self.dll_source.clone());
         let failed = report.failed;
         let last = report.lines.last().cloned();
-        self.log.extend(report.lines);
+        self.failures
+            .record_lines(&mut self.log, report.into_failure_lines());
         self.refresh();
         if failed {
             return Err(last.unwrap_or_else(|| "Mod install failed".to_owned()));

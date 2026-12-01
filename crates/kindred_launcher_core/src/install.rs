@@ -1,3 +1,4 @@
+mod clash;
 mod files;
 mod game_watch;
 mod hashing;
@@ -7,6 +8,7 @@ mod own_dll;
 mod running;
 mod source;
 
+pub use clash::{file_names_in, proxy_dlls_in_the_way};
 pub use files::{InstallError, InstallOutcome, ModStatus, install_dll, mod_status, uninstall_dll};
 pub use game_watch::{
     GAME_GONE_POLLS_BEFORE_EXIT, GAME_NEVER_APPEARED_SECONDS, GAME_WATCH_SETTLE_SECONDS, GameWatch,

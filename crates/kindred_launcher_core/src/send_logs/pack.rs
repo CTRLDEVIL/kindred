@@ -6,9 +6,9 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::send_logs::{
-    CONFIG_ARCHIVE_PREFIX, DATA_ARCHIVE_PREFIX, ExtraPath, Found,
-    LOGS_ARCHIVE_PREFIX, SEND_LOGS_FILE_CAP_BYTES, SEND_LOGS_MANIFEST_NAME,
-    SEND_LOGS_TOTAL_CAP_BYTES, Skipped, expand_extra, walk_dir,
+    CONFIG_ARCHIVE_PREFIX, DATA_ARCHIVE_PREFIX, ExtraPath, Found, LOGS_ARCHIVE_PREFIX,
+    SEND_LOGS_FILE_CAP_BYTES, SEND_LOGS_MANIFEST_NAME, SEND_LOGS_TOTAL_CAP_BYTES, Skipped,
+    expand_extra, walk_dir,
 };
 
 pub struct PackInputs {

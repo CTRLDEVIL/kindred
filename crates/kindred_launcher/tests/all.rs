@@ -1,6 +1,8 @@
+mod card_notes;
 mod card_setup;
 mod custom_game;
 mod dev_args;
+mod failures;
 mod game_setup;
 mod home;
 mod lobby;

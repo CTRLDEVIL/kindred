@@ -15,6 +15,7 @@ pub mod menu_view;
 pub mod net;
 pub mod overlay_input;
 pub mod panels;
+pub mod ping;
 pub mod relay;
 pub mod stall_watch;
 

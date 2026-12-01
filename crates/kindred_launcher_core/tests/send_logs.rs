@@ -143,7 +143,11 @@ fn extras_take_the_newest_matches_of_a_glob() {
             .expect("sets the time");
     }
     let mut pack = inputs(&root.join("none"), &root.join("none"));
-    pack.extras = vec![ExtraPath::newest_matching("crash-dumps", extra.join("*.dmp"), 2)];
+    pack.extras = vec![ExtraPath::newest_matching(
+        "crash-dumps",
+        extra.join("*.dmp"),
+        2,
+    )];
     let packed = pack_send_logs(&pack).expect("packs");
     let held = names(&packed.zip);
     assert!(held.contains(&"crash-dumps/c.dmp".to_owned()));

@@ -2,6 +2,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use sha2::{Digest, Sha256};
+
 use crate::log_upload::{
     BundleFile, BundleHeader, LOG_FILE_TAIL_CAP_BYTES, LogFileEntry, MAX_UPLOAD_BODY_BYTES,
     UPLOAD_TIMEOUT_SECONDS, UPLOAD_TOKEN_HEADER, build_bundle, gzip_text, parse_sent_marker,
@@ -17,11 +19,13 @@ pub struct UploadJob {
     pub url: String,
     pub token: String,
     pub sent_marker_secs: u64,
+    pub signature_file: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UploadOutcome {
     Sent { kilobytes: usize },
+    AlreadySent,
     Failed(String),
 }
 
@@ -98,7 +102,31 @@ pub fn put_logs(url: &str, token: &str, body: &[u8]) -> Result<(), String> {
         })
 }
 
+/// Names, sizes and change times of the files a bundle would hold, hashed: equal signatures mean the same logs.
+pub fn bundle_signature(dir: &Path, names: &[String]) -> String {
+    let mut sorted: Vec<&String> = names.iter().collect();
+    sorted.sort();
+    let mut hasher = Sha256::new();
+    for name in sorted {
+        let Ok(metadata) = std::fs::metadata(dir.join(name)) else {
+            continue;
+        };
+        let modified = metadata.modified().map_or(0, unix_seconds);
+        hasher.update(format!("{name}\n{}\n{modified}\n", metadata.len()));
+    }
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 pub fn run_upload(job: &UploadJob) -> UploadOutcome {
+    let signature = bundle_signature(&job.dir, &job.names);
+    let last_sent = std::fs::read_to_string(&job.signature_file).ok();
+    if last_sent.as_deref().map(str::trim) == Some(signature.as_str()) {
+        return UploadOutcome::AlreadySent;
+    }
     let body = match gzip_bundle_of(&job.dir, &job.names, &job.header, LOG_FILE_TAIL_CAP_BYTES) {
         Ok(body) => body,
         Err(error) => return UploadOutcome::Failed(error.to_string()),
@@ -107,6 +135,7 @@ pub fn run_upload(job: &UploadJob) -> UploadOutcome {
         return UploadOutcome::Failed(reason);
     }
     let _ = write_sent_marker(&job.dir, job.sent_marker_secs);
+    let _ = std::fs::write(&job.signature_file, &signature);
     UploadOutcome::Sent {
         kilobytes: body.len().div_ceil(1024),
     }

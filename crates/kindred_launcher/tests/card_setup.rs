@@ -27,6 +27,7 @@ fn card_with_game(needs_setup: bool) -> GameCard<SoloGame> {
         ready_build: None,
         exe_supported: true,
         needs_setup,
+        other_mod_files: Vec::new(),
     }
 }
 
