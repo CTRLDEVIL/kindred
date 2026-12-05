@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::proton::WrappedCommand;
 use crate::settings::{
@@ -9,6 +9,32 @@ pub const ISOLATION_HELPER_NAME: &str = "kindred_isolation_helper";
 pub const UMU_RUNTIME_UPDATE_ENV: &str = "UMU_RUNTIME_UPDATE";
 const NAMESPACE_PROGRAM: &str = "unshare";
 const ROOT_UID: u32 = 0;
+
+/// A loopback port the isolated game reaches inside its namespace, relayed to a Unix socket the
+/// launcher listens on outside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoopbackForward {
+    pub port: u16,
+    pub socket: PathBuf,
+}
+
+impl LoopbackForward {
+    pub fn to_arg(&self) -> String {
+        format!("{}={}", self.port, self.socket.display())
+    }
+
+    pub fn parse(arg: &str) -> Result<Self, String> {
+        let (port, socket) = arg
+            .split_once('=')
+            .ok_or_else(|| format!("forward `{arg}` is not port=socket"))?;
+        Ok(Self {
+            port: port
+                .parse()
+                .map_err(|_| format!("forward `{arg}` has no valid port"))?,
+            socket: PathBuf::from(socket),
+        })
+    }
+}
 
 pub fn isolation_fields() -> Vec<SettingField> {
     vec![
@@ -32,6 +58,7 @@ pub fn isolated(
     inner: WrappedCommand,
     helper: Option<&Path>,
     settings: &Settings,
+    forwards: &[LoopbackForward],
 ) -> WrappedCommand {
     let (uid, gid) = own_ids();
     let mut args: Vec<String> = [
@@ -58,6 +85,9 @@ pub fn isolated(
             .unwrap_or_default()
             .to_owned(),
     ]);
+    for forward in forwards {
+        args.extend(["--forward".to_owned(), forward.to_arg()]);
+    }
     args.push("--".to_owned());
     args.push(inner.program);
     args.extend(inner.args);
