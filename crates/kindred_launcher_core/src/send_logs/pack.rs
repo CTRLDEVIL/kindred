@@ -84,7 +84,7 @@ fn gather(inputs: &PackInputs) -> (Vec<Found>, Vec<Skipped>) {
     };
     if let Some(logs) = &inputs.logs_dir {
         let (mut logs_found, logs_skipped) = walk_dir(logs, LOGS_ARCHIVE_PREFIX, true, &[]);
-        logs_found.sort_by(|left, right| right.modified.cmp(&left.modified));
+        logs_found.sort_by_key(|log| std::cmp::Reverse(log.modified));
         take((logs_found, logs_skipped));
     }
     let exclude: Vec<PathBuf> = inputs.logs_dir.iter().cloned().collect();
