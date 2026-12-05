@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use crate::profile::{LaunchWrapper, ProtonChoice};
-use crate::proton::newest_proton_build;
+use crate::proton::{isolated, newest_proton_build};
 use crate::settings::{
-    MANGOHUD_SETTING_ID, PROTON_LOG_SETTING_ID, PROTON_PATH_SETTING_ID, Settings,
+    ISOLATE_NETWORK_SETTING_ID, MANGOHUD_SETTING_ID, PROTON_LOG_SETTING_ID, PROTON_PATH_SETTING_ID,
+    Settings,
 };
 use crate::wine_path::expand_tilde;
 
@@ -30,6 +31,7 @@ pub struct WrapperContext {
     pub settings: Settings,
     pub steam_roots: Vec<PathBuf>,
     pub home: String,
+    pub isolation_helper: Option<PathBuf>,
 }
 
 impl WrapperContext {
@@ -38,6 +40,26 @@ impl WrapperContext {
     }
 
     pub fn wrap_for(&self, windows: bool, program: String, args: Vec<String>) -> WrappedCommand {
+        let wrapped = self.wrap_without_isolation_for(windows, program, args);
+        // Checked after every wrapper shape, so isolation never silently drops for a non-umu
+        // profile; where `unshare` does not exist (Windows) the launch fails instead.
+        if self.settings.bool(ISOLATE_NETWORK_SETTING_ID) {
+            return isolated(wrapped, self.isolation_helper.as_deref(), &self.settings);
+        }
+        wrapped
+    }
+
+    /// For setup children (installers, tools) that may need the network; only the game is isolated.
+    pub fn wrap_without_isolation(&self, program: String, args: Vec<String>) -> WrappedCommand {
+        self.wrap_without_isolation_for(cfg!(windows), program, args)
+    }
+
+    fn wrap_without_isolation_for(
+        &self,
+        windows: bool,
+        program: String,
+        args: Vec<String>,
+    ) -> WrappedCommand {
         let LaunchWrapper::Umu { proton, game_id } = &self.wrapper else {
             return plain(program, args);
         };

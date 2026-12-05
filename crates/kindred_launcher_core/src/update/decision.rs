@@ -33,6 +33,7 @@ pub fn own_build(app: &AppIdentity) -> OwnBuild {
 }
 
 pub fn is_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
+    let versions_known = own.version.is_some() && manifest.version.is_some();
     if let (Some(own_version), Some(manifest_version)) = (&own.version, &manifest.version) {
         if own_version == manifest_version {
             return false;
@@ -41,7 +42,9 @@ pub fn is_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
             return version_is_later(manifest_version, own_version);
         }
     }
-    if manifest.commit == own.commit || own.installed_commit.as_ref() == Some(&manifest.commit) {
+    let installed_by_this_launcher =
+        !versions_known && own.installed_commit.as_ref() == Some(&manifest.commit);
+    if manifest.commit == own.commit || installed_by_this_launcher {
         return false;
     }
     own.commit_time == 0 || manifest.commit_time > own.commit_time

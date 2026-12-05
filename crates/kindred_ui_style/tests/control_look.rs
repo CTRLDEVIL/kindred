@@ -1,7 +1,7 @@
 use kindred_ui_style::{
     BarTitleFont, ConsoleStrings, ControlLook, DisplayFace, GameLook, GameMark, KINDRED_THEME,
-    LabelMark, OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting, Palette,
-    SerifFace, Theme, TitleFace, TitleRule,
+    LabelMark, LobbyStyle, OPTION_BRANCH_LABEL_LEFT_PX, OPTION_TOP_LABEL_LEFT_PX, OptionNesting,
+    Palette, SerifFace, Theme, TitleFace, TitleRule,
 };
 
 #[test]
@@ -69,10 +69,13 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
         game_id: "listed",
         mark: GameMark::Diamond,
         title_face: TitleFace::Serif,
+        title_words: None,
     }];
     let theme = Theme {
         palette: grey_palette(),
         display_face: None,
+        text_face: None,
+        text_strong_face: None,
         title_extra_letter_spacing_px: 0.0,
         serif_face: SerifFace {
             family_name: "Test Serif",
@@ -81,6 +84,7 @@ fn a_theme_gives_each_listed_game_its_look_and_others_the_neutral_one() {
         art_tint: [255; 4],
         game_looks: &LOOKS,
         control_style: KINDRED_THEME.control_style,
+        lobby_style: LobbyStyle::PLAIN,
         console_strings: ConsoleStrings {
             failed_word: "FAILED",
             lobby_label: "LOBBY",

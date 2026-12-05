@@ -96,6 +96,16 @@ pub fn medium_family() -> FontFamily {
     FontFamily::Name(SANS_MEDIUM_FONT_NAME.into())
 }
 
+pub fn display_family() -> FontFamily {
+    title_family_or(medium_family())
+}
+
+pub fn strong_family() -> FontFamily {
+    theme().text_strong_face.map_or_else(medium_family, |face| {
+        FontFamily::Name(face.family_name.into())
+    })
+}
+
 /// A small heading for pages not yet drawn with the section heading: medium capitals.
 pub fn heading_text(text: impl Into<String>) -> RichText {
     RichText::new(text.into().to_uppercase()).font(FontId::new(
@@ -131,10 +141,16 @@ fn install_launcher_fonts(ctx: &Context) {
         (SANS_LIGHT_FONT_NAME, SANS_LIGHT_FONT_BYTES),
         (SANS_MEDIUM_FONT_NAME, SANS_MEDIUM_FONT_BYTES),
     ];
-    let display = theme()
-        .display_face
+    let extra_faces = [
+        theme().display_face,
+        theme().text_face,
+        theme().text_strong_face,
+    ];
+    let extra = extra_faces
+        .into_iter()
+        .flatten()
         .map(|face| (face.family_name, face.bytes));
-    for (name, bytes) in faces.into_iter().chain(display) {
+    for (name, bytes) in faces.into_iter().chain(extra) {
         fonts
             .font_data
             .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
@@ -145,15 +161,23 @@ fn install_launcher_fonts(ctx: &Context) {
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    let display_family = theme()
+    let display_entry = theme()
         .display_family_name()
         .map(|name| (title_family_or(FontFamily::Proportional), name));
+    let text_name = theme().text_face.map(|face| face.family_name);
     let named = [
         (serif_family(), theme().serif_face.family_name),
-        (light_family(), SANS_LIGHT_FONT_NAME),
-        (medium_family(), SANS_MEDIUM_FONT_NAME),
+        (light_family(), text_name.unwrap_or(SANS_LIGHT_FONT_NAME)),
+        (medium_family(), text_name.unwrap_or(SANS_MEDIUM_FONT_NAME)),
     ];
-    for (family, name) in named.into_iter().chain(display_family) {
+    let strong_family_entry = theme()
+        .text_strong_face
+        .map(|face| (strong_family(), face.family_name));
+    for (family, name) in named
+        .into_iter()
+        .chain(display_entry)
+        .chain(strong_family_entry)
+    {
         let mut list = vec![name.to_owned()];
         list.extend(fallback.iter().cloned());
         fonts.families.insert(family, list);
@@ -162,7 +186,7 @@ fn install_launcher_fonts(ctx: &Context) {
         .families
         .entry(FontFamily::Proportional)
         .or_default()
-        .insert(0, SANS_REGULAR_FONT_NAME.to_owned());
+        .insert(0, text_name.unwrap_or(SANS_REGULAR_FONT_NAME).to_owned());
     ctx.set_fonts(fonts);
 }
 

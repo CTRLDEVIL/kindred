@@ -14,7 +14,7 @@ const COMMANDS_TO_LOG_GAP_PX: f32 = 22.0;
 const LOG_LINE_PADDING_PX: f32 = 6.0;
 const LOG_LINE_MIN_HEIGHT_PX: f32 = 30.0;
 
-pub(super) fn draw_logs<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+pub fn draw_logs<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add_space(PAGE_TOP_GAP_PX);
     page_section(ui, 0, |ui| draw_commands(ui, launcher));

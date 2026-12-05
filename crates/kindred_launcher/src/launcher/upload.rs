@@ -8,12 +8,14 @@ use kindred_launcher_core::log_upload::{
     upload_file_name, upload_url,
 };
 use kindred_launcher_core::logs::{
-    UploadJob, UploadOutcome, list_log_entries, read_sent_marker, run_upload, unix_seconds,
+    SENT_SIGNATURE_FILE_NAME, UploadJob, UploadOutcome, list_log_entries, read_sent_marker,
+    run_upload, unix_seconds,
 };
+use kindred_launcher_core::plain_error::PlainError;
 
 use crate::launcher::{Launcher, Role, Session};
 use crate::platform::build_config;
-use crate::saved::logs_dir;
+use crate::saved::{cache_dir, logs_dir};
 use crate::setup::identity;
 use crate::tasks::Task;
 
@@ -107,12 +109,18 @@ impl<S: Session> Launcher<S> {
     pub(super) fn tick_log_upload(&mut self, ctx: &Context) {
         if let Some(outcome) = self.log_uploader.task.as_ref().and_then(Task::try_take) {
             self.log_uploader.task = None;
-            self.log.push(match outcome {
-                UploadOutcome::Sent { kilobytes } => {
-                    format!("logs sent to the build server ({kilobytes} KB)")
+            match outcome {
+                UploadOutcome::Sent { kilobytes } => self
+                    .log
+                    .push(format!("logs sent to the build server ({kilobytes} KB)")),
+                UploadOutcome::AlreadySent => {
+                    self.log.push("these logs were already sent".to_owned());
                 }
-                UploadOutcome::Failed(reason) => format!("could not send logs: {reason}"),
-            });
+                UploadOutcome::Failed(reason) => self.failures.record(
+                    &mut self.log,
+                    PlainError::from_text("send the logs", &reason),
+                ),
+            }
         }
         if std::mem::replace(&mut self.log_uploader.unsent_checked, true) {
             return;
@@ -150,6 +158,9 @@ impl<S: Session> Launcher<S> {
             return;
         };
         let started: chrono::DateTime<chrono::Utc> = self.log_uploader.launcher_started_at.into();
+        let signature_file = cache_dir()
+            .unwrap_or_else(|| dir.clone())
+            .join(SENT_SIGNATURE_FILE_NAME);
         let job = UploadJob {
             dir,
             names,
@@ -166,6 +177,7 @@ impl<S: Session> Launcher<S> {
             url,
             token: token.to_owned(),
             sent_marker_secs: now.timestamp().max(0).unsigned_abs(),
+            signature_file,
         };
         self.log_uploader.task = Some(Task::spawn(move || run_upload(&job), ctx.clone()));
     }

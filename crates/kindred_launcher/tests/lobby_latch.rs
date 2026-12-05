@@ -5,6 +5,7 @@ use kindred_launcher::lobby::{
     LaunchRequest, LobbyGame, LobbyLinkView, LobbyTone, SaveEntry, Seat, press_start, step_lobby,
 };
 use kindred_launcher::two_copies::CopyRole;
+use kindred_launcher_core::banner_art::SeatFocus;
 use kindred_wire::LobbyPayload;
 
 use crate::one_game::{SoloSession, solo_launcher};
@@ -13,10 +14,24 @@ const SEATS: [Seat; 2] = [
     Seat {
         id: 0,
         label: "First",
+        character_id: "first",
+        focus: SeatFocus {
+            x: 0.5,
+            y: 0.5,
+            height_share: 1.0,
+        },
+        glyph: None,
     },
     Seat {
         id: 1,
         label: "Second",
+        character_id: "second",
+        focus: SeatFocus {
+            x: 0.5,
+            y: 0.5,
+            height_share: 1.0,
+        },
+        glyph: None,
     },
 ];
 const LAUNCH_FAILURE_TEXT: &str = "the game files are missing";
@@ -56,7 +71,10 @@ impl LobbyGame for SoloSession {
             ticket: None,
             status_line: String::new(),
             status_tone: LobbyTone::Plain,
-            partner_line: Some("Partner".to_owned()),
+            own_name: "Own".to_owned(),
+            partner_name: Some("Partner".to_owned()),
+            partner_line: Some("Ready".to_owned()),
+            partner_ping_ms: None,
             game_line: String::new(),
             game_tone: LobbyTone::Plain,
             in_process_pair: false,

@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::plain_error::{ErrorCause, PlainError, plain_error, plain_error_with_cause};
+
 #[derive(Debug, Error)]
 pub enum UpdateError {
     #[error("could not reach the update server: {0}")]
@@ -20,6 +22,25 @@ pub enum UpdateError {
     GameRunning(String),
     #[error("could not write the update: {0}")]
     Io(String),
+}
+
+impl UpdateError {
+    /// The error in words a player can act on; `what` is what the launcher tried.
+    pub fn plain(&self, what: &str) -> PlainError {
+        match self {
+            Self::ServerRefused(_) => {
+                plain_error_with_cause(what, ErrorCause::ServerAnsweredAnError, &self.to_string())
+            }
+            Self::BadManifest(_)
+            | Self::BadSignature
+            | Self::FileMismatch(_)
+            | Self::StaleCopy(_) => {
+                plain_error_with_cause(what, ErrorCause::BadDownload, &self.to_string())
+            }
+            Self::MissingFile(_) | Self::GameRunning(_) => PlainError::plain(self.to_string()),
+            Self::Network(_) | Self::Io(_) => plain_error(what, self),
+        }
+    }
 }
 
 impl From<std::io::Error> for UpdateError {

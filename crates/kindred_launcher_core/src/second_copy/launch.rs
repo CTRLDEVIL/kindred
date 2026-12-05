@@ -17,7 +17,9 @@ use crate::second_copy::{
     required_tool_app_id, runtime_entry_point, steam_client_root,
 };
 use crate::settings::Settings;
-use crate::steam::{GameInstall, candidate_steam_roots, hide_console_window};
+use crate::steam::{
+    GameInstall, candidate_steam_roots, hide_console_window, steam_running_refusal,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CopyExit {
@@ -116,6 +118,9 @@ pub fn build_command<P: GameProfile + 'static>(
     new_game: Option<(u8, &str)>,
     log_path: Option<&str>,
 ) -> Result<CopyCommand, String> {
+    if let Some(refusal) = steam_running_refusal(settings) {
+        return Err(refusal);
+    }
     if !game.exe_path().is_file() {
         return Err(format!("game exe not found: {}", game.exe_path().display()));
     }

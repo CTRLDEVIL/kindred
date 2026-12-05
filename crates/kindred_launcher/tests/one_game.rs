@@ -390,6 +390,7 @@ pub fn solo_launcher() -> Launcher<SoloSession> {
         ready_build: None,
         exe_supported: false,
         needs_setup: false,
+        other_mod_files: Vec::new(),
     }];
     launcher
 }
@@ -411,6 +412,7 @@ pub fn custom_solo_launcher() -> Launcher<SoloSession> {
         ready_build: None,
         exe_supported: false,
         needs_setup: false,
+        other_mod_files: Vec::new(),
     }];
     launcher
 }

@@ -4,6 +4,8 @@ mod action_queue;
 mod area_change;
 #[path = "crash_report.rs"]
 mod crash_report;
+#[path = "detour_smoke.rs"]
+mod detour_smoke;
 #[path = "hook_marker.rs"]
 mod hook_marker;
 #[path = "hosted_config.rs"]
@@ -34,6 +36,8 @@ mod panel_hub;
 mod panel_view;
 #[path = "pe_identity.rs"]
 mod pe_identity;
+#[path = "ping.rs"]
+mod ping;
 #[path = "relay_inbox.rs"]
 mod relay_inbox;
 #[path = "stall_watch.rs"]

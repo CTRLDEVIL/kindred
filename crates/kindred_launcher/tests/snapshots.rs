@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
@@ -9,15 +10,23 @@ use egui_kittest::wgpu::WgpuTestRenderer;
 use fade_scan::{ScanRegion, boosted, region_image, scan_fade};
 use kindred_launcher::home::{RowArtLight, paint_row_art};
 use kindred_launcher::launcher::{Launcher, Screen};
-use kindred_launcher::pages::{SIDE_GUTTER_PX, draw, draw_settings};
+use kindred_launcher::lobby::{
+    LaunchRequest, LobbyGame, LobbyLinkView, LobbyOption, LobbyTone, SaveEntry, Seat,
+    draw_lobby_page,
+};
+use kindred_launcher::pages::{
+    SIDE_GUTTER_PX, TOP_BAR_HEIGHT_PX, draw, draw_settings, draw_tab_bar,
+};
 use kindred_launcher::palette::ground;
+use kindred_launcher::parts::{DOUBLE_RULE_HEIGHT_PX, paint_double_rule};
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep, draw_prerequisite_step};
 use kindred_launcher::style::apply_launcher_look;
 use kindred_launcher::theme::set_theme;
-use kindred_launcher::two_copies::draw_stop_games_button;
+use kindred_launcher::two_copies::{CopyRole, draw_stop_games_button};
 use kindred_launcher_core::GameProfile;
-use kindred_launcher_core::banner_art::ArtFocus;
+use kindred_launcher_core::banner_art::{ArtFocus, SeatFocus};
 use kindred_ui_style::KINDRED_THEME;
+use kindred_wire::LobbyPayload;
 
 #[path = "fade_scan.rs"]
 mod fade_scan;
@@ -36,6 +45,64 @@ use kindred_launcher_core::setup::{
 use one_game::{FIELDED_SOLO_GAME, SOLO_GAME, SoloSession, custom_solo_launcher, solo_launcher};
 
 const WINDOW_SIZE_PX: (u32, u32) = (1180, 760);
+const LOBBY_SEATS: [Seat; 2] = [
+    Seat {
+        id: 0,
+        label: "First",
+        character_id: "first",
+        focus: SeatFocus {
+            x: 0.3,
+            y: 0.5,
+            height_share: 0.8,
+        },
+        glyph: None,
+    },
+    Seat {
+        id: 1,
+        label: "Second",
+        character_id: "second",
+        focus: SeatFocus {
+            x: 0.7,
+            y: 0.5,
+            height_share: 0.8,
+        },
+        glyph: None,
+    },
+];
+
+static HERO_SEATS_IN_USE: AtomicBool = AtomicBool::new(false);
+const HERO_SEATS: [Seat; 2] = [
+    Seat {
+        id: 0,
+        label: "Corvo",
+        character_id: "corvo",
+        focus: SeatFocus {
+            x: 0.436,
+            y: 0.5,
+            height_share: 0.78,
+        },
+        glyph: None,
+    },
+    Seat {
+        id: 1,
+        label: "Emily",
+        character_id: "emily",
+        focus: SeatFocus {
+            x: 0.671,
+            y: 0.5,
+            height_share: 0.78,
+        },
+        glyph: None,
+    },
+];
+const STEAM_HERO_PATH_UNDER_HOME: &str =
+    ".steam/steam/appcache/librarycache/403640/library_hero.jpg";
+const LOBBY_TABS: [(usize, &str); 4] = [
+    (0, "New game"),
+    (1, "Continue"),
+    (2, "Settings"),
+    (3, "Logs"),
+];
 const STOP_BUTTON_SIZE_PX: (u32, u32) = (320, 80);
 const STEP_SIZE_PX: (u32, u32) = (560, 580);
 const FAKE_SHA256: &str = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -498,4 +565,148 @@ fn save_snapshot(image: &image::RgbaImage, name: &str) {
     image
         .save(folder.join(format!("{name}.png")))
         .expect("png written");
+}
+
+impl LobbyGame for SoloSession {
+    fn seats() -> &'static [Seat] {
+        if HERO_SEATS_IN_USE.load(Ordering::SeqCst) {
+            &HERO_SEATS
+        } else {
+            &LOBBY_SEATS
+        }
+    }
+    fn scan_saves(_launcher: &Launcher<Self>) -> Vec<SaveEntry> {
+        Vec::new()
+    }
+    fn remembered_save(_launcher: &Launcher<Self>) -> Option<u32> {
+        None
+    }
+    fn seat_allowed(_seat: u8, _save: Option<&SaveEntry>, _role: CopyRole) -> bool {
+        true
+    }
+    fn can_start(_launcher: &Launcher<Self>) -> Result<(), String> {
+        Ok(())
+    }
+    fn launch(_launcher: &mut Launcher<Self>, _request: &LaunchRequest) -> Result<(), String> {
+        Ok(())
+    }
+    fn link_view(_launcher: &Launcher<Self>) -> Option<LobbyLinkView> {
+        Some(LobbyLinkView {
+            role: CopyRole::Host,
+            ticket: Some("dt1-q7m2xd-p93fal-w8ltk3-qv7rbn-4hd0se".to_owned()),
+            status_line: "Connected".to_owned(),
+            status_tone: LobbyTone::Good,
+            own_name: "Jay".to_owned(),
+            partner_name: Some("Mira".to_owned()),
+            partner_line: Some("Ready".to_owned()),
+            partner_ping_ms: Some(38),
+            game_line: "Ready".to_owned(),
+            game_tone: LobbyTone::Good,
+            in_process_pair: false,
+        })
+    }
+    fn lobby_options(_launcher: &Launcher<Self>) -> Vec<LobbyOption> {
+        [
+            ("Names over players", true, false),
+            ("Distance", false, true),
+            ("Ping", true, true),
+        ]
+        .into_iter()
+        .map(|(label, on, nested)| LobbyOption {
+            label: label.to_owned(),
+            on,
+            nested,
+        })
+        .collect()
+    }
+    fn send_lobby(_launcher: &mut Launcher<Self>, _payload: LobbyPayload) {}
+    fn take_lobby_inbox(_launcher: &mut Launcher<Self>) -> Vec<LobbyPayload> {
+        Vec::new()
+    }
+    fn leave_lobby(_launcher: &mut Launcher<Self>) {}
+}
+
+fn steam_hero_image() -> Option<ColorImage> {
+    let home = std::env::var_os("HOME")?;
+    let image = image::open(Path::new(&home).join(STEAM_HERO_PATH_UNDER_HOME)).ok()?;
+    let rgba = image.to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    Some(ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))
+}
+
+fn lobby_launcher(banner: ColorImage) -> Launcher<SoloSession> {
+    let mut launcher = solo_launcher();
+    launcher
+        .banner_art
+        .insert_image(SOLO_GAME.game_id(), Some(banner));
+    launcher.lobby.saves = (1..=4)
+        .map(|id| SaveEntry {
+            id,
+            label: format!("SLOT{id:02}"),
+            detail: "Lv 12  3h".to_owned(),
+            seat: Some(0),
+        })
+        .collect();
+    launcher.lobby.save = Some(2);
+    launcher.lobby.own_seat = Some(0);
+    launcher.lobby.partner_present = true;
+    launcher.lobby.partner_seat = Some(1);
+    launcher
+}
+
+fn render_lobby(launcher: Launcher<SoloSession>, name: &str) {
+    let mut harness = Harness::builder()
+        .with_size(vec2(WINDOW_SIZE_PX.0 as f32, WINDOW_SIZE_PX.1 as f32))
+        .with_accessibility_check(false)
+        .renderer(WgpuTestRenderer::new())
+        .with_context_setup(apply_launcher_look)
+        .build_ui_state(draw_lobby_shell, launcher);
+    harness.run();
+    let image = harness.render().expect("off-screen render");
+    save_snapshot(&image, name);
+}
+
+#[test]
+fn the_lobby_draws_two_portrait_seats_and_the_saves_on_the_left() {
+    HERO_SEATS_IN_USE.store(false, Ordering::SeqCst);
+    render_lobby(lobby_launcher(test_banner(BRIGHT_BANNER)), "solo-lobby");
+    let Some(hero) = steam_hero_image() else {
+        return;
+    };
+    HERO_SEATS_IN_USE.store(true, Ordering::SeqCst);
+    render_lobby(lobby_launcher(hero), "solo-lobby-dishonored-hero");
+    HERO_SEATS_IN_USE.store(false, Ordering::SeqCst);
+}
+
+fn draw_lobby_shell(ui: &mut Ui, launcher: &mut Launcher<SoloSession>) {
+    let mut tab = 1;
+    eframe::egui::Panel::top("lobby-snapshot-bar")
+        .exact_size(TOP_BAR_HEIGHT_PX)
+        .frame(
+            eframe::egui::Frame::NONE
+                .fill(ground())
+                .inner_margin(eframe::egui::Margin::symmetric(SIDE_GUTTER_PX as i8, 0)),
+        )
+        .show_separator_line(false)
+        .show(ui, |ui| draw_tab_bar(ui, &mut tab, launcher, &LOBBY_TABS));
+    eframe::egui::CentralPanel::default()
+        .frame(eframe::egui::Frame::NONE.fill(ground()))
+        .show(ui, |ui| {
+            let whole = ui.max_rect();
+            paint_double_rule(
+                ui.painter(),
+                whole.left() + SIDE_GUTTER_PX..=whole.right() - SIDE_GUTTER_PX,
+                whole.top(),
+            );
+            let page = Rect::from_min_max(
+                pos2(
+                    whole.left() + SIDE_GUTTER_PX,
+                    whole.top() + DOUBLE_RULE_HEIGHT_PX + 16.0,
+                ),
+                pos2(whole.right() - SIDE_GUTTER_PX, whole.bottom()),
+            );
+            ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
+                draw_lobby_page(ui, launcher);
+            });
+        });
 }

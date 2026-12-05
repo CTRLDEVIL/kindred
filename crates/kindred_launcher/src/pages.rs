@@ -8,12 +8,15 @@ mod settings_dev_channel;
 mod settings_fields;
 mod settings_game;
 mod settings_prerequisites;
+mod settings_send_logs;
 mod settings_updates;
 mod settings_window;
 mod shell;
+mod split_title;
 mod top_bar;
 
 pub use game_title::game_title_job;
+pub use logs::draw_logs;
 pub use settings::draw_settings;
 pub use shell::{SIDE_GUTTER_PX, draw};
 pub use top_bar::{TOP_BAR_HEIGHT_PX, draw_tab_bar};

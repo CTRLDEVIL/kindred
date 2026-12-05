@@ -6,7 +6,7 @@ use kindred_wire::EnvPrefixes;
 
 use crate::banner_art::{ArtFocus, BannerFacts};
 use crate::prerequisites::Prerequisite;
-use crate::profile::{GamePayload, LaunchMethod};
+use crate::profile::{GamePayload, LaunchMethod, ShadowSpec};
 use crate::settings::{SettingField, Settings};
 use crate::setup::SetupStep;
 
@@ -57,6 +57,10 @@ pub trait GameProfile: Debug + Sync {
     }
 
     fn game_payload(&self) -> Option<GamePayload> {
+        None
+    }
+
+    fn shadow_folder(&self) -> Option<ShadowSpec> {
         None
     }
 

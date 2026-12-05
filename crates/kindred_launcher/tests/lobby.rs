@@ -1,14 +1,29 @@
 use kindred_launcher::lobby::{LobbyState, SaveEntry, Seat};
 use kindred_launcher::two_copies::CopyRole;
+use kindred_launcher_core::banner_art::SeatFocus;
 
 const SEATS: [Seat; 2] = [
     Seat {
         id: 0,
         label: "Corvo",
+        character_id: "corvo",
+        focus: SeatFocus {
+            x: 0.5,
+            y: 0.5,
+            height_share: 1.0,
+        },
+        glyph: None,
     },
     Seat {
         id: 1,
         label: "Emily",
+        character_id: "emily",
+        focus: SeatFocus {
+            x: 0.5,
+            y: 0.5,
+            height_share: 1.0,
+        },
+        glyph: None,
     },
 ];
 

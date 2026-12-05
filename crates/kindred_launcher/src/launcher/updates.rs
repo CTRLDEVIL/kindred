@@ -16,8 +16,8 @@ use kindred_launcher_core::update::Channel;
 
 use crate::launcher::payload::PayloadState;
 use crate::launcher::{
-    Launcher, RESTART_TAB_ARGUMENT, RESTART_TAB_SETTINGS, RESTART_UPDATED_ARGUMENT, Session,
-    run_install,
+    FailureLines, Launcher, RESTART_TAB_ARGUMENT, RESTART_TAB_SETTINGS, RESTART_UPDATED_ARGUMENT,
+    Session, run_install,
 };
 use crate::platform::{
     apply_hook_update, apply_update, build_config, check_for_update, own_build, own_build_name,
@@ -27,7 +27,7 @@ use crate::setup::identity;
 use crate::tasks::Task;
 
 type CheckResult = Result<Option<AvailableUpdate>, UpdateError>;
-type ApplyResult = Result<Vec<String>, UpdateError>;
+type ApplyResult = Result<FailureLines, UpdateError>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum UpdateState {
@@ -263,8 +263,9 @@ impl<S: Session> Launcher<S> {
                 }
             }
             Err(error) => {
-                self.log.push(format!("update check failed: {error}"));
-                self.updater.state = UpdateState::Failed(error.to_string());
+                let plain = error.plain("check for a launcher update");
+                self.updater.state = UpdateState::Failed(plain.player.clone());
+                self.failures.record(&mut self.log, plain);
                 if mod_update_requested {
                     self.log
                         .push("installing the mod that came with the launcher".to_owned());
@@ -277,7 +278,7 @@ impl<S: Session> Launcher<S> {
     fn finish_apply(&mut self, result: ApplyResult, ctx: &Context) {
         match result {
             Ok(lines) => {
-                self.log.extend(lines);
+                self.failures.record_lines(&mut self.log, lines);
                 let short = self.updater.updating_to.take().unwrap_or_default();
                 self.log.push(format!("Mod updated to {short}"));
                 self.updater.state = UpdateState::Updated(short.clone());
@@ -309,8 +310,9 @@ impl<S: Session> Launcher<S> {
                 }
             }
             Err(error) => {
-                self.log.push(format!("update failed: {error}"));
-                self.updater.state = UpdateState::Failed(error.to_string());
+                let plain = error.plain("apply the update");
+                self.updater.state = UpdateState::Failed(plain.player.clone());
+                self.failures.record(&mut self.log, plain);
             }
         }
     }
@@ -323,16 +325,16 @@ fn run_update<P: GameProfile + 'static>(
     reinstall_into: Vec<(GameInstall<P>, Settings)>,
     hook_only: bool,
 ) -> ApplyResult {
-    let mut lines = if hook_only {
-        apply_hook_update(update, exe, payload)?
+    let mut lines = FailureLines::default();
+    if hook_only {
+        lines.lines = apply_hook_update(update, exe, payload)?;
     } else {
-        let mut lines = apply_update(update, exe, payload)?;
-        lines.push("downloaded and verified the new launcher".to_owned());
-        lines
-    };
+        lines.lines = apply_update(update, exe, payload)?;
+        lines.line("downloaded and verified the new launcher");
+    }
     for (game, settings) in reinstall_into {
         if game_running(game.profile) {
-            lines.push(format!(
+            lines.line(format!(
                 "{} started during the update, the mod was not reinstalled",
                 game.profile.display_name()
             ));
@@ -341,14 +343,14 @@ fn run_update<P: GameProfile + 'static>(
         if reinstall_decision(&update.plan, game.profile)
             == ReinstallDecision::ManifestHasNoHookForThisGame
         {
-            lines.push(untouched_install_line(game.profile));
+            lines.line(untouched_install_line(game.profile));
             continue;
         }
         let dll = exe
             .parent()
             .map(|dir| dir.join(game.profile.hook_dll_name()));
         let report = run_install(game, &settings, dll);
-        lines.extend(report.lines);
+        lines.append(report.into_failure_lines());
     }
     Ok(lines)
 }

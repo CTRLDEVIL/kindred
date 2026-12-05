@@ -1,3 +1,4 @@
+mod clash;
 mod files;
 mod game_watch;
 mod hashing;
@@ -5,8 +6,10 @@ mod ledger;
 mod mismatch;
 mod own_dll;
 mod running;
+mod shadow;
 mod source;
 
+pub use clash::{file_names_in, proxy_dlls_in_the_way};
 pub use files::{InstallError, InstallOutcome, ModStatus, install_dll, mod_status, uninstall_dll};
 pub use game_watch::{
     GAME_GONE_POLLS_BEFORE_EXIT, GAME_NEVER_APPEARED_SECONDS, GAME_WATCH_SETTLE_SECONDS, GameWatch,
@@ -20,6 +23,7 @@ pub use running::{
     cmdline_runs_exe, end_process_group, end_processes, exe_names_running, game_pids, game_running,
     open_url, pids_from_tasklist_csv, steam_run_url,
 };
+pub use shadow::refresh_shadow_folder;
 pub use source::{
     ci_artifact_name, dll_next_to_executable, fetch_dll_from_ci, newer_dll, newest_cached_ci_dll,
 };

@@ -4,7 +4,7 @@ use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use iroh::endpoint::presets;
-use iroh::{Endpoint, EndpointAddr, RelayMode, Watcher};
+use iroh::{Endpoint, EndpointAddr, RelayMode, RelayUrl, Watcher};
 use tokio::net::UdpSocket;
 use tokio::runtime::{Builder, Runtime};
 
@@ -16,6 +16,9 @@ use crate::iroh_adapter::local_answer::{answer_local_lookups, bind_local_answer}
 use crate::iroh_adapter::local_lookup::LocalNetworkLookup;
 use crate::iroh_adapter::own_address::{relay_label, report_own_address};
 use crate::iroh_adapter::path_report::report_paths;
+use crate::iroh_adapter::relay_governor::govern_relays;
+use crate::iroh_adapter::relay_map::own_relay_only_map;
+use crate::iroh_adapter::relay_notes::RelayNotes;
 use crate::iroh_adapter::{
     BYE_CODE, CLOSE_WAIT_SECONDS, IrohConfig, KEY_PUBLISHED_WAIT, RELAY_CHOICE_WAIT_SECONDS,
     WORKER_THREADS,
@@ -35,6 +38,7 @@ pub struct IrohTransport {
     events_rx: Receiver<TransportEvent>,
     bound_at: Instant,
     progress: Option<ProgressSink>,
+    relay_notes: Arc<RelayNotes>,
     answering_local_lookups: bool,
 }
 
@@ -46,7 +50,10 @@ impl IrohTransport {
             .enable_all()
             .build()
             .map_err(transport_error)?;
-        let endpoint = runtime.block_on(bind_endpoint(config))?;
+        let own_relay = config
+            .own_relay_url
+            .and_then(|url| url.parse::<RelayUrl>().ok());
+        let endpoint = runtime.block_on(bind_endpoint(config, own_relay.clone()))?;
         let bound_at = Instant::now();
         let local = PeerId(*endpoint.id().as_bytes());
         let peers = PeerTable::default();
@@ -56,6 +63,16 @@ impl IrohTransport {
             Arc::clone(&peers),
             events_tx.clone(),
         ));
+        let relay_notes = Arc::new(RelayNotes::default());
+        if config.use_relays_and_lookup
+            && let Some(own) = own_relay
+        {
+            runtime.spawn(govern_relays(
+                endpoint.clone(),
+                own,
+                Arc::clone(&relay_notes),
+            ));
+        }
         Ok(Self {
             runtime,
             endpoint,
@@ -66,6 +83,7 @@ impl IrohTransport {
             events_rx,
             bound_at,
             progress: None,
+            relay_notes,
             answering_local_lookups: false,
         })
     }
@@ -216,6 +234,7 @@ impl Transport for IrohTransport {
         );
         self.runtime
             .spawn(report_own_address(self.endpoint.clone(), sink.clone()));
+        self.relay_notes.attach(sink.clone());
         self.progress = Some(sink);
     }
 }
@@ -230,11 +249,16 @@ impl Drop for IrohTransport {
     }
 }
 
-async fn bind_endpoint(config: IrohConfig) -> Result<Endpoint, NetError> {
-    let builder = if config.use_relays_and_lookup {
-        Endpoint::builder(presets::N0)
-    } else {
-        Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled)
+async fn bind_endpoint(
+    config: IrohConfig,
+    own_relay: Option<RelayUrl>,
+) -> Result<Endpoint, NetError> {
+    let builder = match (config.use_relays_and_lookup, own_relay) {
+        (true, Some(own)) => {
+            Endpoint::builder(presets::N0).relay_mode(RelayMode::Custom(own_relay_only_map(&own)))
+        }
+        (true, None) => Endpoint::builder(presets::N0),
+        (false, _) => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled),
     };
     builder
         .address_lookup(LocalNetworkLookup {

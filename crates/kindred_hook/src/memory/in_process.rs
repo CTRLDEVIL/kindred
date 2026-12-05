@@ -12,11 +12,11 @@ use crate::build_gate::VerifiedBuild;
 
 #[derive(Debug)]
 pub struct InProcessMemory {
-    module_base: u64,
+    module_base: usize,
 }
 
 struct CommittedRegion {
-    end: u64,
+    end: usize,
     protection: PAGE_PROTECTION_FLAGS,
 }
 
@@ -29,7 +29,7 @@ impl InProcessMemory {
 }
 
 impl GameMemory for InProcessMemory {
-    fn module_base(&self) -> u64 {
+    fn module_base(&self) -> usize {
         self.module_base
     }
 
@@ -37,7 +37,7 @@ impl GameMemory for InProcessMemory {
         unsafe_code,
         reason = "reads this process's own memory through the Win32 API"
     )]
-    fn read(&self, address: u64, buffer: &mut [u8]) -> Result<(), MemoryError> {
+    fn read(&self, address: usize, buffer: &mut [u8]) -> Result<(), MemoryError> {
         let mut bytes_read = 0_usize;
         // SAFETY: the pseudo handle is always valid, the buffer is a live &mut [u8], and the API
         // returns an error instead of faulting when the source range is not mapped.
@@ -56,12 +56,12 @@ impl GameMemory for InProcessMemory {
         Ok(())
     }
 
-    fn write(&mut self, address: u64, bytes: &[u8]) -> Result<(), MemoryError> {
+    fn write(&mut self, address: usize, bytes: &[u8]) -> Result<(), MemoryError> {
         let unwritable = MemoryError::Unwritable { address };
         if bytes.is_empty() {
             return Ok(());
         }
-        let end = address.checked_add(bytes.len() as u64).ok_or(unwritable)?;
+        let end = address.checked_add(bytes.len()).ok_or(unwritable)?;
         let mut widened = Vec::new();
         let mut executable = false;
         let mut cursor = address;
@@ -99,7 +99,7 @@ impl GameMemory for InProcessMemory {
 }
 
 #[expect(unsafe_code, reason = "queries this process's own address space")]
-fn committed_region(address: u64) -> Option<CommittedRegion> {
+fn committed_region(address: usize) -> Option<CommittedRegion> {
     let mut info: MEMORY_BASIC_INFORMATION = MEMORY_BASIC_INFORMATION::default();
     // SAFETY: VirtualQuery only fills the local struct and fails cleanly on any address.
     let filled = unsafe {
@@ -113,7 +113,7 @@ fn committed_region(address: u64) -> Option<CommittedRegion> {
         return None;
     }
     Some(CommittedRegion {
-        end: (info.BaseAddress as u64).checked_add(info.RegionSize as u64)?,
+        end: (info.BaseAddress as usize).checked_add(info.RegionSize)?,
         protection: info.Protect,
     })
 }
@@ -123,32 +123,26 @@ fn committed_region(address: u64) -> Option<CommittedRegion> {
     reason = "changes the protection of this process's own pages"
 )]
 fn change_protection(
-    address: u64,
-    len: u64,
+    address: usize,
+    len: usize,
     protection: PAGE_PROTECTION_FLAGS,
 ) -> Option<PAGE_PROTECTION_FLAGS> {
     let mut previous: PAGE_PROTECTION_FLAGS = 0;
     // SAFETY: the range lies inside one committed region that VirtualQuery just reported, and a
     // bad range makes the API return 0 instead of faulting.
-    let changed = unsafe {
-        VirtualProtect(
-            address as *const c_void,
-            len as usize,
-            protection,
-            &mut previous,
-        )
-    };
+    let changed =
+        unsafe { VirtualProtect(address as *const c_void, len, protection, &mut previous) };
     (changed != 0).then_some(previous)
 }
 
-fn restore_protection(widened: &[(u64, u64, PAGE_PROTECTION_FLAGS)]) {
+fn restore_protection(widened: &[(usize, usize, PAGE_PROTECTION_FLAGS)]) {
     for &(address, len, previous) in widened {
         let _ = change_protection(address, len, previous);
     }
 }
 
 #[expect(unsafe_code, reason = "copies into this process's own memory")]
-fn copy_into_own_memory(address: u64, bytes: &[u8]) {
+fn copy_into_own_memory(address: usize, bytes: &[u8]) {
     // SAFETY: every page of the destination range was just reported committed and writable (or
     // made writable), and `bytes` is a live slice that cannot overlap game memory we write to.
     // A plain copy replaces WriteProcessMemory, which Wine routes through wineserver.
@@ -158,7 +152,7 @@ fn copy_into_own_memory(address: u64, bytes: &[u8]) {
 }
 
 #[expect(unsafe_code, reason = "flushes this process's instruction cache")]
-fn flush_instruction_cache(address: u64, len: usize) {
+fn flush_instruction_cache(address: usize, len: usize) {
     // SAFETY: the pseudo handle is always valid; the call only invalidates cached code.
     unsafe {
         FlushInstructionCache(GetCurrentProcess(), address as *const c_void, len);

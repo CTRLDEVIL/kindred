@@ -3,6 +3,7 @@ use std::process::Command;
 
 use thiserror::Error;
 
+use crate::plain_error::{PlainError, plain_error};
 use crate::profile::GameProfile;
 use crate::proton::{DLL_OVERRIDE_VALUE, find_proton_files_dir, prefix_is_busy};
 use crate::settings::Settings;
@@ -25,6 +26,17 @@ struct ProtonTools {
     wine: PathBuf,
     wineserver: PathBuf,
     prefix: PathBuf,
+}
+
+impl OverrideError {
+    /// The error in words a player can act on; `what` is what the launcher tried.
+    pub fn plain(&self, what: &str) -> PlainError {
+        match self {
+            Self::Io(error) => plain_error(what, error),
+            Self::Wine(text) => PlainError::from_text(what, text),
+            Self::PrefixBusy | Self::NoProton => PlainError::plain(self.to_string()),
+        }
+    }
 }
 
 impl ProtonTools {

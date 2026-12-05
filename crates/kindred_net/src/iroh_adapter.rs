@@ -10,13 +10,24 @@ mod local_lookup;
 mod local_lookup_packet;
 mod own_address;
 mod path_report;
+mod relay_governor;
+mod relay_map;
+mod relay_notes;
+mod relay_policy;
 mod transport;
 
 pub use config::IrohConfig;
 pub use invite_codec::invite_reads;
+pub use own_address::relay_label;
+pub use relay_map::{backup_relays, own_relay_only_map};
+pub use relay_policy::{HomeRelay, RelayPolicy, RelayStep};
 pub use transport::IrohTransport;
 
 const RELAY_CHOICE_WAIT_SECONDS: u64 = 15;
+pub const OUR_RELAY_ANSWER_WAIT: Duration = Duration::from_secs(5);
+pub const BACKUP_RELAY_DISCOVERY_WINDOW: Duration = Duration::from_secs(6);
+pub const OUR_RELAY_DOWN_GRACE: Duration = Duration::from_secs(8);
+const RELAY_POLICY_RECHECK_INTERVAL: Duration = Duration::from_millis(500);
 const CLOSE_WAIT_SECONDS: u64 = 3;
 const WORKER_THREADS: usize = 2;
 const PROTOCOL_ERROR_CODE: u32 = 1;

@@ -12,10 +12,10 @@ use kindred_launcher_core::settings::{SettingValue, Settings};
 use kindred_launcher_core::steam::GameInstall;
 
 use crate::game_setup::SetupFlow;
-use crate::home::{BannerArtStore, GameCard, build_card};
+use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
-    ActionReport, DevArgs, GameSearch, LogUploader, Screen, Session, Updater, ledger_path,
-    run_install_with_payload, run_uninstall,
+    ActionReport, DevArgs, FailureLog, GameSearch, LogUploader, Screen, SendLogs, Session, Updater,
+    ledger_path, run_install_with_payload, run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::prerequisites::PrerequisiteStep;
@@ -35,6 +35,7 @@ pub struct Launcher<S: Session> {
     pub screen: Screen,
     pub cards: Vec<GameCard<S::Game>>,
     pub banner_art: BannerArtStore,
+    pub portrait_art: PortraitArtStore,
     pub game_page_art: BannerArtStore,
     pub setup_page_art: BannerArtStore,
     pub game: Option<GameInstall<S::Game>>,
@@ -46,11 +47,13 @@ pub struct Launcher<S: Session> {
     pub game_polled_at: f64,
     pub game_poll: Option<Receiver<bool>>,
     pub log: Vec<String>,
+    pub failures: FailureLog,
     pub export_note: Option<String>,
     pub override_text: String,
     pub work: Option<Task<ActionReport>>,
     pub updater: Updater,
     pub log_uploader: LogUploader,
+    pub send_logs: SendLogs,
     pub log_writer: Option<LogWriter>,
     pub log_written: usize,
     pub two_copies: TwoCopies,
@@ -97,6 +100,7 @@ impl<S: Session> Launcher<S> {
             screen: Screen::Home,
             cards: Vec::new(),
             banner_art: BannerArtStore::default(),
+            portrait_art: PortraitArtStore::default(),
             game_page_art: BannerArtStore::default(),
             setup_page_art: BannerArtStore::default(),
             game: None,
@@ -108,11 +112,13 @@ impl<S: Session> Launcher<S> {
             game_polled_at: f64::NEG_INFINITY,
             game_poll: None,
             log: Vec::new(),
+            failures: FailureLog::default(),
             export_note: None,
             override_text,
             work: None,
             updater: Updater::default(),
             log_uploader: LogUploader::new(launcher_started_at),
+            send_logs: SendLogs::default(),
             log_writer,
             log_written: 0,
             two_copies: TwoCopies::default(),
@@ -163,7 +169,8 @@ impl<S: Session> Launcher<S> {
             if let Some(path) = report.fetched_dll.clone() {
                 self.dll_source = Some(path);
             }
-            self.log.extend(report.lines);
+            self.failures
+                .record_lines(&mut self.log, report.into_failure_lines());
             self.refresh();
         }
         self.banner_art.load_new_cards(&self.cards, ctx);
@@ -173,6 +180,7 @@ impl<S: Session> Launcher<S> {
         self.tick_setup();
         self.tick_game_search();
         self.tick_log_upload(ctx);
+        self.tick_send_logs(ctx);
         S::poll_background(self);
         self.step_two_copies(now_seconds);
         self.write_new_log_lines();
@@ -180,6 +188,7 @@ impl<S: Session> Launcher<S> {
             let dropped = self.log.len() - MAX_LOG_LINES;
             self.log.drain(..dropped);
             self.log_written = self.log_written.saturating_sub(dropped);
+            self.failures.drop_old_details(dropped);
         }
         S::tick(self, now_seconds, ctx);
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(GAME_POLL_SECONDS));
@@ -328,9 +337,11 @@ impl<S: Session> Launcher<S> {
         let Some(writer) = self.log_writer.as_mut() else {
             return;
         };
-        for line in self.log.iter().skip(self.log_written) {
+        for (index, line) in self.log.iter().enumerate().skip(self.log_written) {
+            self.failures.write_details_before(writer, index);
             let _ = writer.write_line(line);
         }
+        self.failures.write_details_before(writer, self.log.len());
         self.log_written = self.log.len();
     }
 

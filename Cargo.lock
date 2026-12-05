@@ -2442,6 +2442,7 @@ dependencies = [
  "flate2",
  "kindred_hook",
  "kindred_wire",
+ "rustix 1.1.6",
  "self-replace",
  "serde",
  "serde_json",

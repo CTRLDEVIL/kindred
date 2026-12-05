@@ -8,7 +8,11 @@ mod session;
 mod transport;
 
 #[cfg(feature = "iroh")]
-pub use iroh_adapter::{IrohConfig, IrohTransport, LOCAL_LOOKUP_PORT, invite_reads};
+pub use iroh_adapter::{
+    BACKUP_RELAY_DISCOVERY_WINDOW, HomeRelay, IrohConfig, IrohTransport, LOCAL_LOOKUP_PORT,
+    OUR_RELAY_ANSWER_WAIT, OUR_RELAY_DOWN_GRACE, RelayPolicy, RelayStep, backup_relays,
+    invite_reads, own_relay_only_map, relay_label,
+};
 pub use local_link::{
     LINK_ADDRESS, LINK_GAME_PEER, LINK_INVITE_PREFIX, LINK_LAUNCHER_PEER, LINK_VERSION,
     LocalLinkTransport,
@@ -16,7 +20,7 @@ pub use local_link::{
 pub use loopback::{LoopbackNetwork, LoopbackTransport};
 pub use progress::{
     AddressKind, AddressReach, LinkProgress, LookupMeans, PathRoute, ProgressBoard, ProgressEntry,
-    ProgressSink,
+    ProgressSink, RelayChoice,
 };
 pub use session::{
     HANDSHAKE_TIMEOUT, KEEPALIVE_INTERVAL, LeaveReason, MEMBER_PING_LIST_INTERVAL, PEER_TIMEOUT,

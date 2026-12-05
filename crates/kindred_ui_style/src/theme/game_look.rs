@@ -15,4 +15,5 @@ pub struct GameLook {
     pub game_id: &'static str,
     pub mark: GameMark,
     pub title_face: TitleFace,
+    pub title_words: Option<(&'static str, &'static str)>,
 }

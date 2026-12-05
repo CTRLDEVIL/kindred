@@ -1,7 +1,7 @@
 use kindred_wire::LobbyPayload;
 
 use crate::launcher::{Launcher, Session};
-use crate::lobby::{SaveEntry, Seat};
+use crate::lobby::{LobbyMeter, LobbyOption, SaveEntry, Seat};
 use crate::two_copies::CopyRole;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +17,10 @@ pub struct LobbyLinkView {
     pub ticket: Option<String>,
     pub status_line: String,
     pub status_tone: LobbyTone,
+    pub own_name: String,
+    pub partner_name: Option<String>,
     pub partner_line: Option<String>,
+    pub partner_ping_ms: Option<u32>,
     pub game_line: String,
     pub game_tone: LobbyTone,
     pub in_process_pair: bool,
@@ -33,6 +36,26 @@ pub struct LaunchRequest {
 
 pub trait LobbyGame: Session {
     fn seats() -> &'static [Seat];
+
+    fn bundled_portrait(_character_id: &str) -> Option<&'static [u8]> {
+        None
+    }
+
+    fn saves_heading() -> &'static str {
+        "Saves"
+    }
+
+    fn lobby_options(_launcher: &Launcher<Self>) -> Vec<LobbyOption> {
+        Vec::new()
+    }
+
+    fn set_lobby_option(_launcher: &mut Launcher<Self>, _index: usize, _on: bool) {}
+
+    fn lobby_meters(_launcher: &Launcher<Self>) -> Vec<LobbyMeter> {
+        Vec::new()
+    }
+
+    fn set_lobby_meter(_launcher: &mut Launcher<Self>, _index: usize, _percent: u16) {}
 
     fn scan_saves(launcher: &Launcher<Self>) -> Vec<SaveEntry>;
 

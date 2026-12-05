@@ -1,5 +1,7 @@
 #[path = "channel.rs"]
 mod channel;
+#[path = "clash.rs"]
+mod clash;
 #[path = "config_dir_env.rs"]
 mod config_dir_env;
 #[path = "copy_feedback.rs"]
@@ -8,6 +10,8 @@ mod copy_feedback;
 mod custom_launch;
 #[path = "game_search.rs"]
 mod game_search;
+#[path = "isolated_launch.rs"]
+mod isolated_launch;
 #[path = "launch_wrapper.rs"]
 mod launch_wrapper;
 #[path = "log_rotation.rs"]
@@ -20,6 +24,8 @@ mod made_up_game;
 mod motion;
 #[path = "own_dll.rs"]
 mod own_dll;
+#[path = "plain_error.rs"]
+mod plain_error;
 #[path = "platform_launch.rs"]
 mod platform_launch;
 #[path = "prerequisites.rs"]
@@ -32,8 +38,12 @@ mod run_state;
 mod run_state_child;
 #[path = "scratch/mod.rs"]
 mod scratch;
+#[path = "seat_art.rs"]
+mod seat_art;
 #[path = "self_check.rs"]
 mod self_check;
+#[path = "send_logs.rs"]
+mod send_logs;
 #[path = "setup_command.rs"]
 mod setup_command;
 #[path = "setup_fingerprint.rs"]
@@ -46,8 +56,12 @@ mod setup_runner;
 mod setup_support;
 #[path = "setup_verify.rs"]
 mod setup_verify;
+#[path = "shadow_folder.rs"]
+mod shadow_folder;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
+#[path = "steam_guard.rs"]
+mod steam_guard;
 #[path = "steam_launch.rs"]
 mod steam_launch;
 #[path = "update_changes.rs"]

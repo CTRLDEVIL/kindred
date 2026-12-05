@@ -1,11 +1,16 @@
 use eframe::egui::{Color32, Painter, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use kindred_ui_style::{METER_CELL_GAP_PX, METER_CELL_HEIGHT_PX, METER_CELL_WIDTH_PX};
+use kindred_ui_style::{
+    METER_CELL_GAP_PX, METER_CELL_HEIGHT_PX, METER_CELL_WIDTH_PX, OptionMeterStyle,
+};
 
 use crate::palette::{from_shared, ink_unavailable};
 use crate::parts::ControlLook;
 use crate::theme::theme;
 
 pub use kindred_ui_style::METER_ROW_HEIGHT_PX;
+
+const BLOCK_HEIGHT_PX: f32 = 12.0;
+const BLOCK_GAP_PX: f32 = 4.0;
 
 /// A row of `cells` boxes standing in for a slider: `value` out of `max` fills them from the left. Clicking or
 /// dragging over it sets the value to the cell under the pointer when the look is editable.
@@ -18,18 +23,32 @@ pub fn segmented_meter(
 ) -> Response {
     let editable = look.editable();
     let cells = cells.max(1);
-    let width = meter_width(cells);
+    let blocks = hard_blocks();
+    let width = if blocks {
+        ui.available_width()
+    } else {
+        meter_width(cells)
+    };
+    let height = if blocks {
+        BLOCK_HEIGHT_PX
+    } else {
+        METER_ROW_HEIGHT_PX
+    };
     let sense = if editable {
         Sense::click_and_drag()
     } else {
         Sense::hover()
     };
-    let (rect, mut response) = ui.allocate_exact_size(vec2(width, METER_ROW_HEIGHT_PX), sense);
+    let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
     if editable
         && (response.clicked() || response.dragged())
         && let Some(pointer) = response.interact_pointer_pos()
     {
-        let pitch = METER_CELL_WIDTH_PX + METER_CELL_GAP_PX;
+        let pitch = if blocks {
+            (width + BLOCK_GAP_PX) / cells as f32
+        } else {
+            METER_CELL_WIDTH_PX + METER_CELL_GAP_PX
+        };
         let cell = ((pointer.x - rect.left()) / pitch)
             .floor()
             .clamp(-1.0, cells as f32 - 1.0);
@@ -47,6 +66,10 @@ pub fn segmented_meter(
 
 /// The meter's `cells` boxes across `rect`, the first `filled` of them solid in `fill`.
 pub fn paint_meter_cells(painter: &Painter, rect: Rect, cells: u32, filled: u32, fill: Color32) {
+    if hard_blocks() {
+        paint_hard_blocks(painter, rect, cells, filled, fill);
+        return;
+    }
     for index in 0..cells {
         let left = rect.left() + index as f32 * (METER_CELL_WIDTH_PX + METER_CELL_GAP_PX);
         let cell = Rect::from_min_size(
@@ -69,4 +92,30 @@ pub fn paint_meter_cells(painter: &Painter, rect: Rect, cells: u32, filled: u32,
 pub fn meter_width(cells: u32) -> f32 {
     let cells = cells.max(1);
     cells as f32 * METER_CELL_WIDTH_PX + (cells - 1) as f32 * METER_CELL_GAP_PX
+}
+
+fn hard_blocks() -> bool {
+    theme().lobby_style.option_meter == OptionMeterStyle::HardBlocks
+}
+
+fn paint_hard_blocks(painter: &Painter, rect: Rect, cells: u32, filled: u32, fill: Color32) {
+    let cells = cells.max(1);
+    let width = (rect.width() - (cells - 1) as f32 * BLOCK_GAP_PX) / cells as f32;
+    for index in 0..cells {
+        let left = rect.left() + index as f32 * (width + BLOCK_GAP_PX);
+        let block = Rect::from_min_size(
+            pos2(left, rect.center().y - BLOCK_HEIGHT_PX / 2.0),
+            vec2(width, BLOCK_HEIGHT_PX),
+        );
+        if index < filled {
+            painter.rect_filled(block, 0.0, fill);
+        } else {
+            painter.rect_stroke(
+                block,
+                0.0,
+                Stroke::new(1.0, ink_unavailable()),
+                StrokeKind::Inside,
+            );
+        }
+    }
 }

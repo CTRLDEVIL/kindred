@@ -31,7 +31,9 @@ pub use sizes::{
     OPTION_TREE_ARM_END_X_PX, OPTION_TREE_X_PX, ROUNDING_PX,
 };
 pub use theme::{
-    BarTitleFont, BarTitleStyle, ConsoleStrings, ControlStyle, DisabledLook, DisplayFace, GameLook,
-    GameMark, KINDRED_THEME, LabelCase, LabelMark, Palette, SerifFace, ShadowStyle, Theme,
+    BarTitleFont, BarTitleStyle, CardFrame, ConsoleStrings, ControlStyle, DisabledLook,
+    DisplayFace, GameLook, GameMark, KINDRED_THEME, LabelCase, LabelMark, LobbyBarStyle,
+    LobbyHeadingStyle, LobbyMetrics, LobbyStyle, NarrowMetrics, OptionMeterStyle, OptionRowStyle,
+    Palette, SaveRowStyle, SeatNameFont, SeatTabStyle, SerifFace, ShadowStyle, StatusStyle, Theme,
     TitleFace, TitleRule,
 };

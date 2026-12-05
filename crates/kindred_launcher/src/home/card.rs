@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::install::{
-    Ledger, ModStatus, dll_next_to_executable, mod_status, newer_dll, newest_cached_ci_dll,
-    sha256_file,
+    Ledger, ModStatus, dll_next_to_executable, file_names_in, mod_status, newer_dll,
+    newest_cached_ci_dll, proxy_dlls_in_the_way, sha256_file,
 };
 use kindred_launcher_core::setup::{SETUP_STATE_FILE_NAME, SetupState};
 use kindred_launcher_core::steam::{GameInstall, detect_game};
@@ -22,6 +22,7 @@ pub struct GameCard<G: GameProfile + 'static> {
     pub ready_build: Option<String>,
     pub exe_supported: bool,
     pub needs_setup: bool,
+    pub other_mod_files: Vec<String>,
 }
 
 impl<G: GameProfile + 'static> Clone for GameCard<G> {
@@ -35,6 +36,7 @@ impl<G: GameProfile + 'static> Clone for GameCard<G> {
             ready_build: self.ready_build.clone(),
             exe_supported: self.exe_supported,
             needs_setup: self.needs_setup,
+            other_mod_files: self.other_mod_files.clone(),
         }
     }
 }
@@ -49,6 +51,7 @@ impl<G: GameProfile + 'static> PartialEq for GameCard<G> {
             && self.ready_build == other.ready_build
             && self.exe_supported == other.exe_supported
             && self.needs_setup == other.needs_setup
+            && self.other_mod_files == other.other_mod_files
     }
 }
 
@@ -60,7 +63,8 @@ pub fn build_card<G: GameProfile + 'static, S>(
     ledger_file: Option<&Path>,
 ) -> GameCard<G> {
     let install = detect_game(profile, config.game_dir_for(profile).as_deref());
-    let dll_source = newer_dll(
+    let dll_source = dll_source_for(
+        profile.game_payload().is_some(),
         dll_next_to_executable(profile),
         cache_dir().and_then(|dir| newest_cached_ci_dll(profile, &dir)),
     );
@@ -92,6 +96,13 @@ pub fn build_card<G: GameProfile + 'static, S>(
         .as_ref()
         .is_some_and(GameInstall::exe_build_supported);
     let needs_setup = needs_setup(profile, config, install.as_ref());
+    let other_mod_files = install.as_ref().map_or_else(Vec::new, |game| {
+        proxy_dlls_in_the_way(
+            &file_names_in(&game.game_dir),
+            profile.loader_dll_name(),
+            status,
+        )
+    });
     GameCard {
         profile,
         install,
@@ -101,7 +112,19 @@ pub fn build_card<G: GameProfile + 'static, S>(
         ready_build,
         exe_supported,
         needs_setup,
+        other_mod_files,
     }
+}
+
+pub fn dll_source_for(
+    has_payload: bool,
+    sibling: Option<PathBuf>,
+    cached_ci: Option<PathBuf>,
+) -> Option<PathBuf> {
+    if has_payload {
+        return cached_ci;
+    }
+    newer_dll(sibling, cached_ci)
 }
 
 pub fn status_with_payload(
