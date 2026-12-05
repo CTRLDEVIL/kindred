@@ -6,6 +6,7 @@ mod ledger;
 mod mismatch;
 mod own_dll;
 mod running;
+mod shadow;
 mod source;
 
 pub use clash::{file_names_in, proxy_dlls_in_the_way};
@@ -22,6 +23,7 @@ pub use running::{
     cmdline_runs_exe, end_process_group, end_processes, exe_names_running, game_pids, game_running,
     open_url, pids_from_tasklist_csv, steam_run_url,
 };
+pub use shadow::refresh_shadow_folder;
 pub use source::{
     ci_artifact_name, dll_next_to_executable, fetch_dll_from_ci, newer_dll, newest_cached_ci_dll,
 };

@@ -56,6 +56,8 @@ mod setup_runner;
 mod setup_support;
 #[path = "setup_verify.rs"]
 mod setup_verify;
+#[path = "shadow_folder.rs"]
+mod shadow_folder;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
 #[path = "steam_guard.rs"]
