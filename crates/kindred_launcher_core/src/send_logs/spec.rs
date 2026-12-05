@@ -9,6 +9,13 @@ pub struct ExtraPath {
     pub newest: Option<usize>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SendLogsSpec {
+    pub url: &'static str,
+    pub key: Option<&'static str>,
+    pub extra_paths: Vec<ExtraPath>,
+}
+
 impl ExtraPath {
     pub fn all_matching(folder: &'static str, pattern: PathBuf) -> Self {
         Self {
@@ -25,13 +32,6 @@ impl ExtraPath {
             newest: Some(count),
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SendLogsSpec {
-    pub url: &'static str,
-    pub key: Option<&'static str>,
-    pub extra_paths: Vec<ExtraPath>,
 }
 
 impl SendLogsSpec {
