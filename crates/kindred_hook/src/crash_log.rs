@@ -1,3 +1,4 @@
+mod cpu;
 mod exit_hooks;
 mod handlers;
 mod panic_hook;

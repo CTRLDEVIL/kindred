@@ -4,6 +4,8 @@ mod action_queue;
 mod area_change;
 #[path = "crash_report.rs"]
 mod crash_report;
+#[path = "detour_smoke.rs"]
+mod detour_smoke;
 #[path = "hook_marker.rs"]
 mod hook_marker;
 #[path = "hosted_config.rs"]

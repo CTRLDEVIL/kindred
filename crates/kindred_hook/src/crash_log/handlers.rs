@@ -225,24 +225,7 @@ fn registers_of(info: *const EXCEPTION_POINTERS) -> Option<CrashRegisters> {
     }
     // SAFETY: the context record is valid for the duration of the handler.
     let context = unsafe { &*context };
-    Some(CrashRegisters {
-        rax: context.Rax,
-        rbx: context.Rbx,
-        rcx: context.Rcx,
-        rdx: context.Rdx,
-        rsi: context.Rsi,
-        rdi: context.Rdi,
-        rbp: context.Rbp,
-        rsp: context.Rsp,
-        r8: context.R8,
-        r9: context.R9,
-        r10: context.R10,
-        r11: context.R11,
-        r12: context.R12,
-        r13: context.R13,
-        r14: context.R14,
-        r15: context.R15,
-    })
+    Some(super::cpu::registers(context))
 }
 
 #[expect(
@@ -256,14 +239,15 @@ fn capture_stack(info: *const EXCEPTION_POINTERS) -> Vec<StackFrame> {
         return Vec::new();
     }
     // SAFETY: the context record is valid for the duration of the handler.
-    let stack_pointer = unsafe { (*context).Rsp };
+    let stack_pointer = super::cpu::stack_pointer(unsafe { &*context });
     scan_stack(stack_pointer)
 }
 
 pub(super) fn scan_stack(stack_pointer: u64) -> Vec<StackFrame> {
     let mut words = Vec::with_capacity(CRASH_REPORT_STACK_SCAN_WORDS);
     for index in 0..CRASH_REPORT_STACK_SCAN_WORDS {
-        let Some(word) = read_word(stack_pointer + 8 * index as u64) else {
+        let Some(word) = read_word(stack_pointer + (super::cpu::STACK_WORD_BYTES * index) as u64)
+        else {
             break;
         };
         words.push(word);
@@ -276,19 +260,19 @@ pub(super) fn scan_stack(stack_pointer: u64) -> Vec<StackFrame> {
     reason = "reads a word of the process through ReadProcessMemory, which fails instead of faulting"
 )]
 pub(super) fn read_word(address: u64) -> Option<u64> {
-    let mut word = 0_u64;
+    let mut word = 0_usize;
     let mut read = 0_usize;
-    // SAFETY: the destination is an 8-byte local; a failed read leaves it zero and reports false.
+    // SAFETY: the destination is a pointer-sized local; a failed read leaves it zero and reports false.
     let ok = unsafe {
         ReadProcessMemory(
             GetCurrentProcess(),
-            address as *const core::ffi::c_void,
-            (&mut word as *mut u64).cast(),
-            8,
+            address as usize as *const core::ffi::c_void,
+            (&mut word as *mut usize).cast(),
+            size_of::<usize>(),
             &mut read,
         )
     };
-    (ok != 0 && read == 8).then_some(word)
+    (ok != 0 && read == size_of::<usize>()).then_some(word as u64)
 }
 
 #[expect(

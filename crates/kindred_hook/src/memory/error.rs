@@ -2,8 +2,8 @@ use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryError {
-    Unreadable { address: u64 },
-    Unwritable { address: u64 },
+    Unreadable { address: usize },
+    Unwritable { address: usize },
 }
 
 impl fmt::Display for MemoryError {

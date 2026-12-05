@@ -3,13 +3,16 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, STILL_ACTIVE};
 use windows_sys::Win32::System::Diagnostics::Debug::{
-    CONTEXT, CONTEXT_CONTROL_AMD64, CONTEXT_INTEGER_AMD64, GetThreadContext, ReadProcessMemory,
+    CONTEXT, GetThreadContext, ReadProcessMemory,
 };
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetExitCodeThread, OpenThread, ResumeThread, SuspendThread,
     THREAD_GET_CONTEXT, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME,
 };
 
+use crate::crash_log::cpu::{
+    CONTEXT_CONTROL, CONTEXT_INTEGER, STACK_WORD_BYTES, instruction_pointer, stack_pointer,
+};
 use crate::crash_log::handlers::{frames_in_stack_words, module_at, write_durable_line};
 use crate::crash_report::CRASH_REPORT_STACK_SCAN_WORDS;
 use crate::diagnostics::log_line;
@@ -144,7 +147,7 @@ fn freeze_and_read(handle: HANDLE) -> Result<FrozenView, &'static str> {
     let mut stack_words = vec![0_u64; CRASH_REPORT_STACK_SCAN_WORDS];
     // SAFETY: CONTEXT is plain data; all zeroes is a valid value before the flags are set.
     let mut context = AlignedContext(unsafe { core::mem::zeroed() });
-    context.0.ContextFlags = CONTEXT_CONTROL_AMD64 | CONTEXT_INTEGER_AMD64;
+    context.0.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
     // SAFETY: the handle has suspend access; every suspend below is matched by one resume.
     if unsafe { SuspendThread(handle) } == SUSPEND_FAILED {
         return Err("the thread could not be suspended");
@@ -155,20 +158,23 @@ fn freeze_and_read(handle: HANDLE) -> Result<FrozenView, &'static str> {
     if read {
         for (index, word) in stack_words.iter_mut().enumerate() {
             let mut done = 0_usize;
-            // SAFETY: the destination is one u64 of our buffer; a failed read reports 0 and
+            let mut raw = 0_usize;
+            // SAFETY: the destination is a pointer-sized local; a failed read reports 0 and
             // leaves it untouched, and ends the copy.
             let ok = unsafe {
                 ReadProcessMemory(
                     GetCurrentProcess(),
-                    (context.0.Rsp + 8 * index as u64) as *const core::ffi::c_void,
-                    (word as *mut u64).cast(),
-                    8,
+                    (stack_pointer(&context.0) + (STACK_WORD_BYTES * index) as u64) as usize
+                        as *const core::ffi::c_void,
+                    (&mut raw as *mut usize).cast(),
+                    STACK_WORD_BYTES,
                     &mut done,
                 )
             };
             if ok == 0 {
                 break;
             }
+            *word = raw as u64;
             copied = index + 1;
         }
     }
@@ -179,7 +185,7 @@ fn freeze_and_read(handle: HANDLE) -> Result<FrozenView, &'static str> {
     }
     stack_words.truncate(copied);
     Ok(FrozenView {
-        instruction: context.0.Rip,
+        instruction: instruction_pointer(&context.0),
         stack_words,
     })
 }
