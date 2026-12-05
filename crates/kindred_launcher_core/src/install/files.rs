@@ -20,21 +20,6 @@ pub enum InstallError {
     CopyMismatch,
 }
 
-impl InstallError {
-    /// The error in words a player can act on; `what` is what the launcher tried, as "install the mod".
-    pub fn plain(&self, what: &str) -> PlainError {
-        match self {
-            Self::Io(error) => plain_error(what, error),
-            Self::CopyMismatch => {
-                plain_error_with_cause(what, ErrorCause::BadDownload, &self.to_string())
-            }
-            Self::ForeignFileInTheWay | Self::LoaderIsAGameFile => {
-                PlainError::plain(self.to_string())
-            }
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallOutcome {
     Installed,
@@ -48,6 +33,21 @@ pub enum ModStatus {
     Current,
     Outdated,
     Foreign,
+}
+
+impl InstallError {
+    /// The error in words a player can act on; `what` is what the launcher tried, as "install the mod".
+    pub fn plain(&self, what: &str) -> PlainError {
+        match self {
+            Self::Io(error) => plain_error(what, error),
+            Self::CopyMismatch => {
+                plain_error_with_cause(what, ErrorCause::BadDownload, &self.to_string())
+            }
+            Self::ForeignFileInTheWay | Self::LoaderIsAGameFile => {
+                PlainError::plain(self.to_string())
+            }
+        }
+    }
 }
 
 pub fn mod_status(

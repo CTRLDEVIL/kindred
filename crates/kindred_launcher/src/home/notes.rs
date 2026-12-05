@@ -20,14 +20,6 @@ pub struct CardNotes {
     pub play_without_coop: bool,
 }
 
-pub fn exe_guard(exe_identity_known: bool, update_build: Option<&str>) -> ExeGuard {
-    match (exe_identity_known, update_build) {
-        (true, _) => ExeGuard::Clear,
-        (false, None) => ExeGuard::GameChanged,
-        (false, Some(build)) => ExeGuard::GameChangedUpdateKnown(build.to_owned()),
-    }
-}
-
 impl ExeGuard {
     pub fn blocks_coop(&self) -> bool {
         *self != Self::Clear
@@ -44,6 +36,14 @@ impl ExeGuard {
         Some(format!(
             "The game has changed since this {app_name} build was made, usually after a game update. Co-op is off until {app_name} supports it. {next_step}"
         ))
+    }
+}
+
+pub fn exe_guard(exe_identity_known: bool, update_build: Option<&str>) -> ExeGuard {
+    match (exe_identity_known, update_build) {
+        (true, _) => ExeGuard::Clear,
+        (false, None) => ExeGuard::GameChanged,
+        (false, Some(build)) => ExeGuard::GameChangedUpdateKnown(build.to_owned()),
     }
 }
 

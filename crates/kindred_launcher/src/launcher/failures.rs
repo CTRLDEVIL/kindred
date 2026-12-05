@@ -11,6 +11,14 @@ pub struct FailureLines {
     pub details: Vec<(usize, String)>,
 }
 
+/// The raw details behind the plain failure lines in the launcher's log. The player sees only the plain line;
+/// the log file gets each detail just before it.
+#[derive(Debug, Default)]
+pub struct FailureLog {
+    details: Vec<(usize, String)>,
+    written: usize,
+}
+
 impl FailureLines {
     pub fn line(&mut self, text: impl Into<String>) {
         self.lines.push(text.into());
@@ -31,14 +39,6 @@ impl FailureLines {
                 .map(|(index, text)| (index + offset, text)),
         );
     }
-}
-
-/// The raw details behind the plain failure lines in the launcher's log. The player sees only the plain line;
-/// the log file gets each detail just before it.
-#[derive(Debug, Default)]
-pub struct FailureLog {
-    details: Vec<(usize, String)>,
-    written: usize,
 }
 
 impl FailureLog {

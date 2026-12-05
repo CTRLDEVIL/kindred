@@ -3,6 +3,9 @@ use std::path::Path;
 
 use crate::send_logs::{BINARY_FILE_EXTENSIONS, SECRET_FILE_EXTENSIONS, SECRET_NAME_PARTS};
 
+const ELF_MAGIC: [u8; 4] = [0x7f, b'E', b'L', b'F'];
+const PE_MAGIC: [u8; 2] = *b"MZ";
+
 pub fn secret_name_reason(name: &str) -> Option<&'static str> {
     let lower = name.to_ascii_lowercase();
     if SECRET_NAME_PARTS.iter().any(|part| lower.contains(part)) {
@@ -32,6 +35,3 @@ pub fn executable_magic_reason(path: &Path) -> Option<&'static str> {
     std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
     (head == ELF_MAGIC || head[..2] == PE_MAGIC).then_some("binary")
 }
-
-const ELF_MAGIC: [u8; 4] = [0x7f, b'E', b'L', b'F'];
-const PE_MAGIC: [u8; 2] = *b"MZ";

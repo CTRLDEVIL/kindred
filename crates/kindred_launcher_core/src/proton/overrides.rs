@@ -21,6 +21,13 @@ pub enum OverrideError {
     Io(#[from] std::io::Error),
 }
 
+struct ProtonTools {
+    user_reg_backup_suffix: String,
+    wine: PathBuf,
+    wineserver: PathBuf,
+    prefix: PathBuf,
+}
+
 impl OverrideError {
     /// The error in words a player can act on; `what` is what the launcher tried.
     pub fn plain(&self, what: &str) -> PlainError {
@@ -30,13 +37,6 @@ impl OverrideError {
             Self::PrefixBusy | Self::NoProton => PlainError::plain(self.to_string()),
         }
     }
-}
-
-struct ProtonTools {
-    user_reg_backup_suffix: String,
-    wine: PathBuf,
-    wineserver: PathBuf,
-    prefix: PathBuf,
 }
 
 impl ProtonTools {

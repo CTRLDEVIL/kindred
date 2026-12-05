@@ -30,17 +30,6 @@ impl fmt::Display for PlainError {
 
 impl Error for PlainError {}
 
-pub fn plain_error(what: &str, error: &(dyn Error + 'static)) -> PlainError {
-    plain_error_with_cause(what, cause_of_error(error), &error.to_string())
-}
-
-pub fn plain_error_with_cause(what: &str, cause: ErrorCause, detail: &str) -> PlainError {
-    PlainError {
-        player: player_text(what, cause),
-        detail: format!("{what}: {detail}"),
-    }
-}
-
 impl PlainError {
     pub fn plain(text: impl Into<String>) -> Self {
         let text = text.into();
@@ -52,6 +41,17 @@ impl PlainError {
 
     pub fn from_text(what: &str, detail: &str) -> Self {
         plain_error_with_cause(what, cause_of_text(detail), detail)
+    }
+}
+
+pub fn plain_error(what: &str, error: &(dyn Error + 'static)) -> PlainError {
+    plain_error_with_cause(what, cause_of_error(error), &error.to_string())
+}
+
+pub fn plain_error_with_cause(what: &str, cause: ErrorCause, detail: &str) -> PlainError {
+    PlainError {
+        player: player_text(what, cause),
+        detail: format!("{what}: {detail}"),
     }
 }
 
