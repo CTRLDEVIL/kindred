@@ -10,6 +10,8 @@ mod copy_feedback;
 mod custom_launch;
 #[path = "game_search.rs"]
 mod game_search;
+#[path = "isolated_launch.rs"]
+mod isolated_launch;
 #[path = "launch_wrapper.rs"]
 mod launch_wrapper;
 #[path = "log_rotation.rs"]
@@ -56,6 +58,8 @@ mod setup_support;
 mod setup_verify;
 #[path = "steam_discovery.rs"]
 mod steam_discovery;
+#[path = "steam_guard.rs"]
+mod steam_guard;
 #[path = "steam_launch.rs"]
 mod steam_launch;
 #[path = "update_changes.rs"]

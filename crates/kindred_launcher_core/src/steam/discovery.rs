@@ -3,7 +3,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::profile::{CustomLaunch, GameProfile, LaunchMethod, expand_placeholders};
-use crate::proton::WrapperContext;
+use crate::proton::{ISOLATION_HELPER_NAME, WrapperContext};
 use crate::settings::Settings;
 use crate::wine_path::home_text;
 use kindred_hook::build_gate::PE_HEADER_READ_LEN;
@@ -96,6 +96,7 @@ impl<P: GameProfile + 'static> GameInstall<P> {
             settings: settings.clone(),
             steam_roots: candidate_steam_roots(dirs::home_dir().as_deref(), None),
             home: home_text(),
+            isolation_helper: sibling_isolation_helper(),
         }
     }
 
@@ -109,6 +110,13 @@ impl<P: GameProfile + 'static> GameInstall<P> {
             ))
         })
     }
+}
+
+fn sibling_isolation_helper() -> Option<PathBuf> {
+    let helper = std::env::current_exe()
+        .ok()?
+        .with_file_name(ISOLATION_HELPER_NAME);
+    helper.is_file().then_some(helper)
 }
 
 pub fn candidate_steam_roots(

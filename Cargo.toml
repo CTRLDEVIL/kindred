@@ -46,6 +46,7 @@ serde_json = "1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 futures-lite = "2"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+rustix = { version = "1", default-features = false, features = ["std", "net"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 kindred_wire = { path = "crates/kindred_wire" }

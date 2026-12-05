@@ -38,7 +38,9 @@ pub fn run_command(
     };
     let args: Vec<String> = spec.args.iter().map(|arg| expand(arg)).collect();
     let wrapped = match (&spec.wrapper, &context.wrapper) {
-        (CommandWrapper::Inherit, Some(wrapper)) => wrapper.wrap(expand(&spec.program), args),
+        (CommandWrapper::Inherit, Some(wrapper)) => {
+            wrapper.wrap_without_isolation(expand(&spec.program), args)
+        }
         _ => WrappedCommand {
             program: expand(&spec.program),
             args,

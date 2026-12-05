@@ -242,6 +242,7 @@ fn context_for(wrapper: LaunchWrapper, roots: Vec<PathBuf>) -> WrapperContext {
         settings: Settings::default(),
         steam_roots: roots,
         home: "/home/u".to_owned(),
+        isolation_helper: None,
     }
 }
 
