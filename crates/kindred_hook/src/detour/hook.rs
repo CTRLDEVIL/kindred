@@ -26,7 +26,7 @@ impl Detour {
         if rva >= build.size_of_image() {
             return Err(DetourError::RvaOutsideImage { rva });
         }
-        let target = build.module_base() + rva as usize;
+        let target = (build.module_base() + u64::from(rva)) as usize;
         // SAFETY: the caller upholds the function and signature contract above.
         unsafe { Self::create_at_address(target, replacement) }
     }

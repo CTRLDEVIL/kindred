@@ -6,7 +6,7 @@ use crate::build_gate::{GateError, PE_HEADER_READ_LEN, PeIdentity};
 
 #[derive(Debug, Clone, Copy)]
 pub struct VerifiedBuild {
-    module_base: usize,
+    module_base: u64,
     size_of_image: u32,
 }
 
@@ -24,7 +24,7 @@ impl VerifiedBuild {
         self.size_of_image
     }
 
-    pub fn module_base(&self) -> usize {
+    pub fn module_base(&self) -> u64 {
         self.module_base
     }
 }
@@ -33,12 +33,12 @@ impl VerifiedBuild {
     unsafe_code,
     reason = "GetModuleHandleW(NULL) asks the loader for the running exe"
 )]
-fn main_module_base() -> Option<usize> {
+fn main_module_base() -> Option<u64> {
     // SAFETY: a null module name is documented to return the handle of the calling process's exe.
     let handle = unsafe { GetModuleHandleW(ptr::null()) };
     match handle as usize {
         0 => None,
-        base => Some(base),
+        base => Some(base as u64),
     }
 }
 
@@ -46,7 +46,7 @@ fn main_module_base() -> Option<usize> {
     unsafe_code,
     reason = "the PE headers are read straight out of the loaded image"
 )]
-fn module_header(module_base: usize) -> Vec<u8> {
+fn module_header(module_base: u64) -> Vec<u8> {
     // SAFETY: the loader maps the headers (SizeOfHeaders is 0x400, inside the first page) read-only
     // at the module base for the lifetime of the process.
     unsafe { core::slice::from_raw_parts(module_base as *const u8, PE_HEADER_READ_LEN) }.to_vec()

@@ -12,7 +12,7 @@ use crate::build_gate::VerifiedBuild;
 
 #[derive(Debug)]
 pub struct InProcessMemory {
-    module_base: usize,
+    module_base: u64,
 }
 
 struct CommittedRegion {
@@ -29,7 +29,7 @@ impl InProcessMemory {
 }
 
 impl GameMemory for InProcessMemory {
-    fn module_base(&self) -> usize {
+    fn module_base(&self) -> u64 {
         self.module_base
     }
 
@@ -37,27 +37,30 @@ impl GameMemory for InProcessMemory {
         unsafe_code,
         reason = "reads this process's own memory through the Win32 API"
     )]
-    fn read(&self, address: usize, buffer: &mut [u8]) -> Result<(), MemoryError> {
+    fn read(&self, address: u64, buffer: &mut [u8]) -> Result<(), MemoryError> {
+        let unreadable = MemoryError::Unreadable { address };
+        let pointer = usize::try_from(address).map_err(|_| unreadable)?;
         let mut bytes_read = 0_usize;
         // SAFETY: the pseudo handle is always valid, the buffer is a live &mut [u8], and the API
         // returns an error instead of faulting when the source range is not mapped.
         let ok = unsafe {
             ReadProcessMemory(
                 GetCurrentProcess(),
-                address as *const c_void,
+                pointer as *const c_void,
                 buffer.as_mut_ptr().cast(),
                 buffer.len(),
                 &mut bytes_read,
             )
         };
         if ok == 0 || bytes_read != buffer.len() {
-            return Err(MemoryError::Unreadable { address });
+            return Err(unreadable);
         }
         Ok(())
     }
 
-    fn write(&mut self, address: usize, bytes: &[u8]) -> Result<(), MemoryError> {
+    fn write(&mut self, address: u64, bytes: &[u8]) -> Result<(), MemoryError> {
         let unwritable = MemoryError::Unwritable { address };
+        let address = usize::try_from(address).map_err(|_| unwritable)?;
         if bytes.is_empty() {
             return Ok(());
         }
