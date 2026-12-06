@@ -243,6 +243,7 @@ fn context_for(wrapper: LaunchWrapper, roots: Vec<PathBuf>) -> WrapperContext {
         steam_roots: roots,
         home: "/home/u".to_owned(),
         isolation_helper: None,
+        loopback_forwards: Vec::new(),
     }
 }
 

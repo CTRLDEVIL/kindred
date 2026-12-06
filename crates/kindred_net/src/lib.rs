@@ -1,3 +1,4 @@
+mod datagram;
 #[cfg(feature = "iroh")]
 mod iroh_adapter;
 pub mod link_traffic;
@@ -7,6 +8,10 @@ mod progress;
 mod session;
 mod transport;
 
+pub use datagram::{
+    FRAGMENT_DATA_BYTES, FRAGMENT_HEADER_BYTES, FragmentingTransport, MAX_DATAGRAM_BYTES,
+    MAX_FRAGMENTS, MAX_PENDING_DATAGRAMS, REASSEMBLY_TIMEOUT, Reassembler,
+};
 #[cfg(feature = "iroh")]
 pub use iroh_adapter::{
     BACKUP_RELAY_DISCOVERY_WINDOW, HomeRelay, IrohConfig, IrohTransport, LOCAL_LOOKUP_PORT,
