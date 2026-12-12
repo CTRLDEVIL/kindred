@@ -1,16 +1,23 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
+use kindred_launcher::launcher::Launcher;
 use kindred_launcher::prerequisites::{ItemStatus, PrerequisiteStep};
+use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::prerequisites::{
     Artifact, Payload, Prerequisite, Requirement, STATE_DIR_NAME,
 };
+use kindred_launcher_core::settings::Settings;
+use kindred_launcher_core::steam::GameInstall;
 use sha2::{Digest, Sha256};
 
-use crate::one_game::solo_launcher;
+use crate::one_game::{
+    EXTRAS_SOLO_GAME, SOLO_EXTRA_BYTES, SOLO_EXTRA_DESTINATION, SOLO_EXTRA_ID, SOLO_EXTRAS_SUBDIR,
+    SOLO_GAME, SoloGame, SoloSession, solo_launcher,
+};
 
 const USER_AGENT: &str = "kindred-test/0";
 const WAIT_LIMIT_SECONDS: u64 = 20;
@@ -115,6 +122,24 @@ fn prerequisite(
             },
         },
     }
+}
+
+fn launcher_in(profile: &'static SoloGame, game_dir: &Path) -> Launcher<SoloSession> {
+    let mut launcher = solo_launcher();
+    launcher.profile = profile;
+    launcher.game = Some(GameInstall {
+        profile,
+        steamapps_dir: game_dir.to_path_buf(),
+        game_dir: game_dir.to_path_buf(),
+        proton_prefix: None,
+    });
+    launcher.refresh_prerequisites();
+    launcher
+}
+
+fn write_file(path: &Path, bytes: &[u8]) {
+    std::fs::create_dir_all(path.parent().expect("a parent")).expect("parent is creatable");
+    std::fs::write(path, bytes).expect("file is writable");
 }
 
 fn run_to_end(step: &mut PrerequisiteStep) -> Vec<String> {
@@ -279,4 +304,43 @@ fn a_game_without_a_manifest_shows_no_step() {
     let launcher = solo_launcher();
     assert!(launcher.prerequisites.is_empty());
     assert!(PrerequisiteStep::default().is_empty());
+}
+
+#[test]
+fn prerequisites_install_into_the_game_folder_by_default() {
+    let game_dir = fresh_dir("default_dir");
+    assert_eq!(
+        SOLO_GAME.prerequisites_dir(&game_dir, &Settings::default()),
+        game_dir
+    );
+    let launcher = launcher_in(&SOLO_GAME, &game_dir);
+    let context = launcher.setup_context().expect("a setup context");
+    assert_eq!(context.prerequisites_dir, game_dir);
+}
+
+#[test]
+fn a_profile_can_choose_its_own_prerequisites_folder() {
+    let game_dir = fresh_dir("own_dir");
+    let chosen = game_dir.join(SOLO_EXTRAS_SUBDIR);
+    write_file(&game_dir.join(SOLO_EXTRA_DESTINATION), SOLO_EXTRA_BYTES);
+    let mut launcher = launcher_in(&EXTRAS_SOLO_GAME, &game_dir);
+    assert_eq!(
+        launcher
+            .setup_context()
+            .expect("a setup context")
+            .prerequisites_dir,
+        chosen
+    );
+    assert_eq!(
+        status_of(&launcher.prerequisites, SOLO_EXTRA_ID),
+        ItemStatus::Missing
+    );
+    write_file(&chosen.join(SOLO_EXTRA_DESTINATION), SOLO_EXTRA_BYTES);
+    launcher.refresh_prerequisites();
+    assert_eq!(
+        status_of(&launcher.prerequisites, SOLO_EXTRA_ID),
+        ItemStatus::Verified
+    );
+    assert!(!game_dir.join(STATE_DIR_NAME).exists());
+    assert!(chosen.join(STATE_DIR_NAME).is_dir());
 }

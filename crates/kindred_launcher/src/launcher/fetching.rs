@@ -8,7 +8,10 @@ use crate::setup::identity;
 
 impl<S: Session> Launcher<S> {
     pub fn refresh_prerequisites(&mut self) {
-        let base_dir = self.game.as_ref().map(|game| game.game_dir.clone());
+        let base_dir = self.game.as_ref().map(|game| {
+            self.profile
+                .prerequisites_dir(&game.game_dir, &self.settings)
+        });
         self.prerequisites
             .replace(self.profile.prerequisites(), base_dir);
     }

@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use eframe::egui::{Context, Rect, RichText, Ui, UiBuilder, pos2, vec2};
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
@@ -13,6 +15,7 @@ use kindred_launcher_core::AppIdentity;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{ArtFocus, BannerFacts};
 use kindred_launcher_core::install::ModStatus;
+use kindred_launcher_core::prerequisites::{Artifact, Payload, Prerequisite, Requirement};
 use kindred_launcher_core::profile::{CustomLaunch, LaunchMethod};
 use kindred_launcher_core::settings::Settings;
 use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField};
@@ -21,6 +24,7 @@ use kindred_launcher_core::steam::GameInstall;
 use kindred_launcher_core::update::BuildInputs;
 use kindred_wire::EnvPrefixes;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 pub const SOLO_GAME_NAME: &str = "Solo Game";
 pub const SOLO_APP_NAME: &str = "Solo Together";
@@ -40,6 +44,11 @@ const SOLO_ROW_TITLE_SIZE_PX: f32 = 36.0;
 const SOLO_ROW_PLAY_SIZE_PX: (f32, f32) = (220.0, 54.0);
 const SOLO_ROW_PLAY_BOTTOM_GAP_PX: f32 = 8.0;
 
+pub const SOLO_EXTRAS_SUBDIR: &str = "extras";
+pub const SOLO_EXTRA_ID: &str = "solo-extra";
+pub const SOLO_EXTRA_DESTINATION: &str = "bin/extra.dll";
+pub const SOLO_EXTRA_BYTES: &[u8] = b"solo extra bytes";
+
 pub const CUSTOM_SOLO_GAME_DIR: &str = "/games/solo-custom";
 pub const CUSTOM_SOLO_PREFIX_TEMPLATE: &str = "{game_dir}/prefix";
 const CUSTOM_SOLO_GAME_NAME: &str = "Solo Custom";
@@ -49,30 +58,42 @@ pub static SOLO_GAME: SoloGame = SoloGame {
     fields: false,
     steps: false,
     skippable: false,
+    extras: false,
 };
 pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame {
     custom: true,
     fields: false,
     steps: false,
     skippable: false,
+    extras: false,
 };
 pub static FIELDED_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
     fields: true,
     steps: false,
     skippable: false,
+    extras: false,
 };
 pub static STEPS_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
     fields: false,
     steps: true,
     skippable: false,
+    extras: false,
 };
 pub static SKIPPABLE_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
     fields: false,
     steps: true,
     skippable: true,
+    extras: false,
+};
+pub static EXTRAS_SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: false,
+    steps: false,
+    skippable: false,
+    extras: true,
 };
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
@@ -110,6 +131,7 @@ pub struct SoloGame {
     pub fields: bool,
     pub steps: bool,
     pub skippable: bool,
+    pub extras: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,6 +143,37 @@ pub struct SoloSettings {
 pub struct SoloSession;
 
 impl GameProfile for SoloGame {
+    fn prerequisites(&self) -> Vec<Prerequisite> {
+        if !self.extras {
+            return Vec::new();
+        }
+        vec![Prerequisite {
+            id: SOLO_EXTRA_ID.to_owned(),
+            title: "Solo extra".to_owned(),
+            licence_notice: "Solo extra licence".to_owned(),
+            requirement: Requirement::Required,
+            artifact: Artifact {
+                url: "https://example.invalid/extra.dll".to_owned(),
+                sha256: Sha256::digest(SOLO_EXTRA_BYTES)
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect(),
+                size: Some(SOLO_EXTRA_BYTES.len() as u64),
+                payload: Payload::File {
+                    destination: SOLO_EXTRA_DESTINATION.to_owned(),
+                },
+            },
+        }]
+    }
+
+    fn prerequisites_dir(&self, game_dir: &Path, _settings: &Settings) -> PathBuf {
+        if self.extras {
+            game_dir.join(SOLO_EXTRAS_SUBDIR)
+        } else {
+            game_dir.to_path_buf()
+        }
+    }
+
     fn allow_skip_setup(&self) -> bool {
         self.skippable
     }
