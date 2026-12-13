@@ -18,6 +18,7 @@ mod download_queue;
 mod download_support;
 #[path = "game_search.rs"]
 mod game_search;
+#[cfg(target_os = "linux")]
 #[path = "isolated_launch.rs"]
 mod isolated_launch;
 #[path = "launch_wrapper.rs"]
