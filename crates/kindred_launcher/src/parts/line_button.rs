@@ -1,4 +1,4 @@
-use eframe::egui::{Response, Sense, Ui, vec2};
+use eframe::egui::{Response, Role, Sense, Ui, WidgetInfo, vec2};
 use kindred_ui_style::LINE_BUTTON_SIDE_PADDING_PX;
 
 use crate::palette::{hover_wash, ink, ink_muted, ink_unavailable, not_ready};
@@ -36,6 +36,7 @@ pub fn line_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
     let painter = ui.painter();
     let (rest_border, ink) = match (enabled, tone) {
         (false, _) => (ink_unavailable(), ink_unavailable()),

@@ -1,3 +1,4 @@
+pub mod downloads;
 pub mod game_setup;
 pub mod home;
 pub mod launcher;

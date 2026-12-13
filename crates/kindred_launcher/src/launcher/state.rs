@@ -11,6 +11,7 @@ use kindred_launcher_core::second_copy::LOGS_FOLDER_NAME;
 use kindred_launcher_core::settings::{SettingValue, Settings};
 use kindred_launcher_core::steam::GameInstall;
 
+use crate::downloads::DownloadList;
 use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
@@ -60,6 +61,7 @@ pub struct Launcher<S: Session> {
     pub dev: DevArgs,
     pub lobby: LobbyState,
     pub prerequisites: PrerequisiteStep,
+    pub downloads: DownloadList,
     pub game_setup: SetupFlow,
     pub game_search: GameSearch,
     pub session: S,
@@ -125,6 +127,7 @@ impl<S: Session> Launcher<S> {
             dev: DevArgs::default(),
             lobby: LobbyState::default(),
             prerequisites: PrerequisiteStep::default(),
+            downloads: DownloadList::default(),
             game_setup: SetupFlow::default(),
             game_search: GameSearch::default(),
             session,
@@ -177,6 +180,7 @@ impl<S: Session> Launcher<S> {
         self.poll_game_when_due(now_seconds);
         self.tick_updates(ctx);
         self.tick_prerequisites();
+        self.tick_downloads(ctx);
         self.tick_setup();
         self.tick_game_search();
         self.tick_log_upload(ctx);
@@ -263,6 +267,8 @@ impl<S: Session> Launcher<S> {
         if !self.can_switch_game() {
             return false;
         }
+        self.downloads.cancel();
+        self.downloads = DownloadList::default();
         self.profile = profile;
         self.override_text = self
             .config

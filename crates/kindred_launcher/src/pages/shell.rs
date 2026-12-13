@@ -5,10 +5,11 @@ use crate::launcher::Launcher;
 use crate::launcher::Screen;
 use crate::launcher::Session;
 use crate::motion::{mark_page, set_motion};
+use crate::pages::downloads::draw_downloads_page;
 use crate::pages::home::draw_home;
 use crate::pages::logs::draw_logs;
 use crate::pages::page_art::paint_page_art;
-use crate::pages::top_bar::{TOP_BAR_HEIGHT_PX, draw_home_bar, draw_logs_bar};
+use crate::pages::top_bar::{TOP_BAR_HEIGHT_PX, draw_downloads_bar, draw_home_bar, draw_logs_bar};
 use crate::palette::ground;
 use crate::parts::{DOUBLE_RULE_HEIGHT_PX, paint_double_rule, paint_grid_ground};
 
@@ -30,6 +31,7 @@ pub fn draw<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms: &mut S::
             Screen::Home => draw_home_bar(ui, launcher),
             Screen::Game => S::draw_game_bar(ui, launcher, forms),
             Screen::Logs => draw_logs_bar(ui, launcher),
+            Screen::Downloads => draw_downloads_bar(ui, launcher),
         });
     egui::CentralPanel::default()
         .frame(Frame::NONE.fill(ground()))
@@ -65,6 +67,7 @@ pub fn draw<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms: &mut S::
                     }
                     Screen::Game => S::draw_game_page(ui, launcher, forms),
                     Screen::Logs => draw_logs(ui, launcher),
+                    Screen::Downloads => draw_downloads_page(ui, launcher),
                 }
             });
         });

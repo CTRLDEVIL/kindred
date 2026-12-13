@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use kindred_launcher_core::download::{DEFAULT_FILES_AT_ONCE, MAX_FILES_AT_ONCE};
 use kindred_launcher_core::settings::{GAME_DIR_SETTING_ID, SettingField, SettingValue, Settings};
 use kindred_launcher_core::wine_path::home_text;
 use kindred_launcher_core::{GameProfile, LauncherScale};
@@ -27,6 +28,11 @@ pub struct SavedConfig<G> {
     pub motion: bool,
     #[serde(default, skip_serializing_if = "is_default_scale")]
     pub scale: LauncherScale,
+    #[serde(
+        default = "default_files_at_once",
+        skip_serializing_if = "is_default_files_at_once"
+    )]
+    pub files_at_once: usize,
     #[serde(flatten)]
     pub game: G,
 }
@@ -47,12 +53,21 @@ impl<G: Default> Default for SavedConfig<G> {
             game_settings: BTreeMap::new(),
             motion: true,
             scale: LauncherScale::default(),
+            files_at_once: DEFAULT_FILES_AT_ONCE,
             game: G::default(),
         }
     }
 }
 
 impl<G> SavedConfig<G> {
+    pub fn files_at_once(&self) -> usize {
+        self.files_at_once.clamp(1, MAX_FILES_AT_ONCE)
+    }
+
+    pub fn set_files_at_once(&mut self, files: usize) {
+        self.files_at_once = files.clamp(1, MAX_FILES_AT_ONCE);
+    }
+
     pub fn game_dir_for<P: GameProfile + ?Sized>(&self, profile: &P) -> Option<PathBuf> {
         if declares_game_dir(&profile.settings()) {
             return self.settings_for(profile, None).path(GAME_DIR_SETTING_ID);
@@ -151,6 +166,14 @@ fn enabled() -> bool {
 
 fn is_enabled(value: &bool) -> bool {
     *value
+}
+
+fn default_files_at_once() -> usize {
+    DEFAULT_FILES_AT_ONCE
+}
+
+fn is_default_files_at_once(value: &usize) -> bool {
+    *value == DEFAULT_FILES_AT_ONCE
 }
 
 fn is_default_scale(value: &LauncherScale) -> bool {

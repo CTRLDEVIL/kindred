@@ -57,6 +57,14 @@ pub trait GameProfile: Debug + Sync {
         game_dir.to_path_buf()
     }
 
+    fn download_manifest_url(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn download_dir(&self, game_dir: &Path, _settings: &Settings) -> PathBuf {
+        game_dir.to_path_buf()
+    }
+
     fn settings(&self) -> Vec<SettingField> {
         Vec::new()
     }

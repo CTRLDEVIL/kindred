@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use kindred_launcher_core::prerequisites::{
     ArchiveMember, Artifact, InstallOutcome, Payload, Prerequisite, PrerequisiteError, Requirement,
-    STATE_DIR_NAME, Status, copy_verified, install_from_file, status,
+    STATE_DIR_NAME, Status, install_from_file, status,
 };
 use sha2::{Digest, Sha256};
 
@@ -205,53 +205,6 @@ fn a_file_that_does_not_match_the_pin_is_left_alone_and_missing() {
         b"someone else's bytes"
     );
     assert!(!base.join(STATE_DIR_NAME).exists());
-}
-
-#[test]
-fn copy_verified_streams_and_accepts_a_matching_hash() {
-    let dir = fresh_dir("prereq_copy_ok");
-    let bytes = vec![7u8; 200_000];
-    let target = dir.join("out.bin");
-    let mut seen = 0;
-    copy_verified(
-        Cursor::new(bytes.clone()),
-        &target,
-        "blob",
-        &sha_of(&bytes),
-        Some(bytes.len() as u64),
-        &mut |written| seen = written,
-    )
-    .expect("verifies");
-    assert_eq!(seen, bytes.len() as u64);
-    assert_eq!(std::fs::read(&target).unwrap(), bytes);
-}
-
-#[test]
-fn copy_verified_deletes_the_file_on_a_hash_or_size_mismatch() {
-    let dir = fresh_dir("prereq_copy_bad");
-    let bytes = b"payload".to_vec();
-    let wrong_hash = dir.join("wrong_hash.bin");
-    let result = copy_verified(
-        Cursor::new(bytes.clone()),
-        &wrong_hash,
-        "blob",
-        &sha_of(b"other"),
-        None,
-        &mut |_| {},
-    );
-    assert!(matches!(result, Err(PrerequisiteError::HashMismatch(_))));
-    assert!(!wrong_hash.exists());
-    let wrong_size = dir.join("wrong_size.bin");
-    let result = copy_verified(
-        Cursor::new(bytes.clone()),
-        &wrong_size,
-        "blob",
-        &sha_of(&bytes),
-        Some(1),
-        &mut |_| {},
-    );
-    assert!(matches!(result, Err(PrerequisiteError::HashMismatch(_))));
-    assert!(!wrong_size.exists());
 }
 
 #[test]

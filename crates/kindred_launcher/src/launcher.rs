@@ -1,5 +1,6 @@
 mod actions;
 mod dev_args;
+mod downloads;
 mod failures;
 mod fetching;
 mod game_search;

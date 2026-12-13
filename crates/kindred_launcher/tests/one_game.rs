@@ -49,6 +49,8 @@ pub const SOLO_EXTRA_ID: &str = "solo-extra";
 pub const SOLO_EXTRA_DESTINATION: &str = "bin/extra.dll";
 pub const SOLO_EXTRA_BYTES: &[u8] = b"solo extra bytes";
 
+pub const SOLO_DOWNLOADS_URL: &str = "https://example.invalid/downloads/manifest.json";
+
 pub const CUSTOM_SOLO_GAME_DIR: &str = "/games/solo-custom";
 pub const CUSTOM_SOLO_PREFIX_TEMPLATE: &str = "{game_dir}/prefix";
 const CUSTOM_SOLO_GAME_NAME: &str = "Solo Custom";
@@ -59,6 +61,7 @@ pub static SOLO_GAME: SoloGame = SoloGame {
     steps: false,
     skippable: false,
     extras: false,
+    downloads: false,
 };
 pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame {
     custom: true,
@@ -66,6 +69,7 @@ pub static CUSTOM_SOLO_GAME: SoloGame = SoloGame {
     steps: false,
     skippable: false,
     extras: false,
+    downloads: false,
 };
 pub static FIELDED_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
@@ -73,6 +77,7 @@ pub static FIELDED_SOLO_GAME: SoloGame = SoloGame {
     steps: false,
     skippable: false,
     extras: false,
+    downloads: false,
 };
 pub static STEPS_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
@@ -80,6 +85,7 @@ pub static STEPS_SOLO_GAME: SoloGame = SoloGame {
     steps: true,
     skippable: false,
     extras: false,
+    downloads: false,
 };
 pub static SKIPPABLE_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
@@ -87,6 +93,7 @@ pub static SKIPPABLE_SOLO_GAME: SoloGame = SoloGame {
     steps: true,
     skippable: true,
     extras: false,
+    downloads: false,
 };
 pub static EXTRAS_SOLO_GAME: SoloGame = SoloGame {
     custom: false,
@@ -94,6 +101,15 @@ pub static EXTRAS_SOLO_GAME: SoloGame = SoloGame {
     steps: false,
     skippable: false,
     extras: true,
+    downloads: false,
+};
+pub static DOWNLOADS_SOLO_GAME: SoloGame = SoloGame {
+    custom: false,
+    fields: false,
+    steps: false,
+    skippable: false,
+    extras: false,
+    downloads: true,
 };
 static SOLO_GAMES: [&SoloGame; 1] = [&SOLO_GAME];
 static SOLO_PROFILES: [&dyn GameProfile; 1] = [&SOLO_GAME];
@@ -132,6 +148,7 @@ pub struct SoloGame {
     pub steps: bool,
     pub skippable: bool,
     pub extras: bool,
+    pub downloads: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,6 +189,10 @@ impl GameProfile for SoloGame {
         } else {
             game_dir.to_path_buf()
         }
+    }
+
+    fn download_manifest_url(&self) -> Option<&'static str> {
+        self.downloads.then_some(SOLO_DOWNLOADS_URL)
     }
 
     fn allow_skip_setup(&self) -> bool {

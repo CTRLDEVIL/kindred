@@ -1,11 +1,13 @@
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
-use crate::prerequisites::fetch::{copy_verified_unless_cancelled, open_download};
+use crate::download::{
+    FailureKind, FileJob, TransferEnd, TransferEvent, TransferSettings,
+    transfer_file_unless_cancelled,
+};
 use crate::prerequisites::state::{record_path, state_dir};
 use crate::prerequisites::{
-    ArchiveMember, PARTIAL_DOWNLOAD_SUFFIX, Payload, Prerequisite, PrerequisiteError, Status,
-    status,
+    ArchiveMember, Payload, Prerequisite, PrerequisiteError, Status, status,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,20 +46,39 @@ pub fn install_unless_cancelled(
         PrerequisiteError::Io(base_dir.display().to_string(), error.to_string())
     };
     std::fs::create_dir_all(state_dir(base_dir)).map_err(io_error)?;
-    let partial = state_dir(base_dir).join(format!("{}{PARTIAL_DOWNLOAD_SUFFIX}", prerequisite.id));
     let artifact = &prerequisite.artifact;
-    let reader = open_download(&artifact.url, user_agent)?;
-    copy_verified_unless_cancelled(
-        reader,
-        &partial,
-        &prerequisite.id,
-        &artifact.sha256,
-        artifact.size,
+    let downloaded = state_dir(base_dir).join(&prerequisite.id);
+    let job = FileJob {
+        name: prerequisite.id.clone(),
+        url: artifact.url.clone(),
+        destination: downloaded.clone(),
+        size: artifact.size,
+        sha256: Some(artifact.sha256.clone()),
+    };
+    let end = transfer_file_unless_cancelled(
+        &job,
+        &TransferSettings::new(user_agent),
         cancel,
-        on_progress,
-    )?;
-    let placed = place(prerequisite, base_dir, &partial);
-    let _ = std::fs::remove_file(&partial);
+        &mut |event| {
+            if let TransferEvent::Bytes(done) = event {
+                on_progress(done);
+            }
+        },
+    )
+    .map_err(|failure| match failure.kind {
+        FailureKind::Damaged => PrerequisiteError::HashMismatch(prerequisite.id.clone()),
+        FailureKind::Write => {
+            PrerequisiteError::Io(downloaded.display().to_string(), failure.plain.detail)
+        }
+        FailureKind::Other => {
+            PrerequisiteError::Network(prerequisite.id.clone(), failure.plain.detail)
+        }
+    })?;
+    if end != TransferEnd::Done {
+        return Err(PrerequisiteError::Cancelled(prerequisite.id.clone()));
+    }
+    let placed = place(prerequisite, base_dir, &downloaded);
+    let _ = std::fs::remove_file(&downloaded);
     placed.map(|()| InstallOutcome::Installed)
 }
 

@@ -2,6 +2,7 @@ mod card_notes;
 mod card_setup;
 mod custom_game;
 mod dev_args;
+mod downloads;
 mod failures;
 mod game_setup;
 mod home;

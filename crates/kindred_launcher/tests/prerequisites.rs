@@ -210,7 +210,11 @@ fn a_hash_mismatch_is_refused_and_nothing_is_placed() {
     step.start(USER_AGENT.to_owned(), || {});
     let lines = run_to_end(&mut step);
     assert!(matches!(status_of(&step, "runtime"), ItemStatus::Failed(_)));
-    assert!(lines.iter().any(|line| line.contains("pinned hash")));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("does not match its pinned hash"))
+    );
     assert!(!game_dir.join("bin/runtime.bin").exists());
     assert!(!step.required_ready());
     let leftovers = std::fs::read_dir(game_dir.join(STATE_DIR_NAME))
