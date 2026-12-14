@@ -151,3 +151,54 @@ fn the_guest_never_has_a_start_of_its_own() {
     assert!(lobby.seat_and_save_valid(CopyRole::Guest, true));
     assert!(!lobby.start_allowed(CopyRole::Guest, true));
 }
+
+mod seatless {
+    use kindred_launcher::lobby::{press_start, step_lobby};
+    use kindred_wire::{LobbyPayload, LobbyStart};
+
+    use crate::lobby_latch::{GUEST, INBOX, LAUNCHED, NO_PARTNER, SEATLESS, reset_thread_state};
+    use crate::one_game::solo_launcher;
+    use kindred_launcher::lobby::LaunchRequest;
+    use kindred_launcher::two_copies::CopyRole;
+    use kindred_wire::LOBBY_MODE_NEW_GAME;
+
+    #[test]
+    fn host_and_guest_both_start_with_no_seat_and_no_save() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        let mut host = solo_launcher();
+        step_lobby(&mut host);
+        press_start(&mut host);
+        GUEST.set(true);
+        let mut guest = solo_launcher();
+        INBOX.with_borrow_mut(|inbox| {
+            inbox.push(LobbyPayload::Start(LobbyStart {
+                mode: LOBBY_MODE_NEW_GAME,
+            }));
+        });
+        step_lobby(&mut guest);
+        let launched = LAUNCHED.take();
+        let request = |role| LaunchRequest {
+            role,
+            seat: None,
+            save: None,
+            mode: LOBBY_MODE_NEW_GAME,
+        };
+        assert_eq!(
+            launched,
+            vec![request(CopyRole::Host), request(CopyRole::Guest)]
+        );
+    }
+
+    #[test]
+    fn a_seatless_host_cannot_start_while_no_partner_is_present() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        NO_PARTNER.set(true);
+        let mut host = solo_launcher();
+        step_lobby(&mut host);
+        press_start(&mut host);
+        assert!(LAUNCHED.take().is_empty());
+        assert!(!host.lobby.start_allowed(CopyRole::Host, true));
+    }
+}

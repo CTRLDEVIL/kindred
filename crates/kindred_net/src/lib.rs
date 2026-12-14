@@ -1,3 +1,4 @@
+mod bridge;
 mod datagram;
 #[cfg(feature = "iroh")]
 mod iroh_adapter;
@@ -8,6 +9,12 @@ mod progress;
 mod session;
 mod transport;
 
+#[cfg(feature = "iroh")]
+pub use bridge::iroh_factory;
+pub use bridge::{
+    Bridge, BridgeConfig, BridgeGame, ConnectionState, LinkStatus, TransportFactory,
+    loopback_factory,
+};
 pub use datagram::{
     FRAGMENT_DATA_BYTES, FRAGMENT_HEADER_BYTES, FragmentingTransport, MAX_DATAGRAM_BYTES,
     MAX_FRAGMENTS, MAX_PENDING_DATAGRAMS, REASSEMBLY_TIMEOUT, Reassembler,

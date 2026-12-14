@@ -2,6 +2,7 @@ pub mod downloads;
 pub mod game_setup;
 pub mod home;
 pub mod launcher;
+pub mod link_file;
 pub mod lobby;
 pub mod motion;
 pub mod pages;

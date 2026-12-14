@@ -16,8 +16,8 @@ use std::time::Duration;
 
 pub use first_tick::first_state_tick;
 pub use link_config::{
-    ConfigError, LINK_ENV_SUFFIX, LOG_ENV_SUFFIX, LinkFiles, NAME_ENV_SUFFIX, game_folder,
-    parse_env_flag, parse_env_number,
+    ConfigError, LINK_CONFIG_KEY, LINK_ENV_SUFFIX, LOG_ENV_SUFFIX, LinkFiles, NAME_CONFIG_KEY,
+    NAME_ENV_SUFFIX, game_folder, parse_env_flag, parse_env_number,
 };
 pub use link_peer::LinkPeer;
 pub use net_clock::net_clock_ms;

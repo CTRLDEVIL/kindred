@@ -186,6 +186,7 @@ pub fn draw_players<S: LobbyGame>(
             name_open: occupant.name.is_none(),
             glyph: shown[index].and_then(|seat| seat.glyph),
             ledger: SeatLedger {
+                has_character: !seats.is_empty(),
                 character: occupant
                     .seat
                     .and_then(|id| seats.iter().find(|seat| seat.id == id))

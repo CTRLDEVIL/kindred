@@ -1,3 +1,4 @@
+use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kindred_launcher::launcher::Launcher;
@@ -37,11 +38,27 @@ const SEATS: [Seat; 2] = [
 const LAUNCH_FAILURE_TEXT: &str = "the game files are missing";
 const FRAMES_WITH_A_FAILING_START: usize = 50;
 
+thread_local! {
+    pub static SEATLESS: Cell<bool> = const { Cell::new(false) };
+    pub static NO_PARTNER: Cell<bool> = const { Cell::new(false) };
+    pub static GUEST: Cell<bool> = const { Cell::new(false) };
+    pub static LAUNCHED: RefCell<Vec<LaunchRequest>> = const { RefCell::new(Vec::new()) };
+    pub static INBOX: RefCell<Vec<LobbyPayload>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn reset_thread_state() {
+    SEATLESS.set(false);
+    GUEST.set(false);
+    NO_PARTNER.set(false);
+    LAUNCHED.take();
+    INBOX.take();
+}
+
 static LAUNCH_ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
 
 impl LobbyGame for SoloSession {
     fn seats() -> &'static [Seat] {
-        &SEATS
+        if SEATLESS.get() { &[] } else { &SEATS }
     }
 
     fn scan_saves(_launcher: &Launcher<Self>) -> Vec<SaveEntry> {
@@ -60,20 +77,28 @@ impl LobbyGame for SoloSession {
         Ok(())
     }
 
-    fn launch(_launcher: &mut Launcher<Self>, _request: &LaunchRequest) -> Result<(), String> {
+    fn launch(_launcher: &mut Launcher<Self>, request: &LaunchRequest) -> Result<(), String> {
+        if SEATLESS.get() {
+            LAUNCHED.with_borrow_mut(|launched| launched.push(request.clone()));
+            return Ok(());
+        }
         LAUNCH_ATTEMPTS.fetch_add(1, Ordering::SeqCst);
         Err(LAUNCH_FAILURE_TEXT.to_owned())
     }
 
     fn link_view(_launcher: &Launcher<Self>) -> Option<LobbyLinkView> {
         Some(LobbyLinkView {
-            role: CopyRole::Host,
+            role: if GUEST.get() {
+                CopyRole::Guest
+            } else {
+                CopyRole::Host
+            },
             ticket: None,
             status_line: String::new(),
             status_tone: LobbyTone::Plain,
             own_name: "Own".to_owned(),
             partner_name: Some("Partner".to_owned()),
-            partner_line: Some("Ready".to_owned()),
+            partner_line: (!NO_PARTNER.get()).then(|| "Ready".to_owned()),
             partner_ping_ms: None,
             game_line: String::new(),
             game_tone: LobbyTone::Plain,
@@ -84,7 +109,7 @@ impl LobbyGame for SoloSession {
     fn send_lobby(_launcher: &mut Launcher<Self>, _payload: LobbyPayload) {}
 
     fn take_lobby_inbox(_launcher: &mut Launcher<Self>) -> Vec<LobbyPayload> {
-        Vec::new()
+        INBOX.take()
     }
 
     fn leave_lobby(_launcher: &mut Launcher<Self>) {}
@@ -92,6 +117,7 @@ impl LobbyGame for SoloSession {
 
 #[test]
 fn a_failed_automatic_start_waits_for_the_user_instead_of_retrying_every_frame() {
+    reset_thread_state();
     let mut launcher = solo_launcher();
     launcher.dev.auto_start = true;
     launcher.lobby.partner_present = true;

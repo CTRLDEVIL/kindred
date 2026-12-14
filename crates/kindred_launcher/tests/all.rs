@@ -6,6 +6,7 @@ mod downloads;
 mod failures;
 mod game_setup;
 mod home;
+mod link_file;
 mod lobby;
 mod lobby_latch;
 mod one_game;

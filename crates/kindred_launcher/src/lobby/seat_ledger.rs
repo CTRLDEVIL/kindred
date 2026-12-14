@@ -35,14 +35,22 @@ pub enum PingCell {
 }
 
 pub struct SeatLedger<'a> {
+    pub has_character: bool,
     pub character: Option<&'a str>,
     pub character_steps: bool,
     pub status: Option<(&'a str, Color32)>,
     pub ping: PingCell,
 }
 
-pub fn ledger_height() -> f32 {
-    LEDGER_ROWS as f32 * ledger_row_height()
+pub fn ledger_height(has_character: bool) -> f32 {
+    shown_rows(has_character).count() as f32 * ledger_row_height()
+}
+
+fn shown_rows(has_character: bool) -> impl Iterator<Item = (usize, &'static str)> {
+    LEDGER_KEYS
+        .into_iter()
+        .enumerate()
+        .filter(move |(index, _)| *index > 0 || has_character)
 }
 
 fn ledger_row_height() -> f32 {
@@ -61,12 +69,13 @@ pub fn draw_seat_ledger(ui: &mut Ui, rect: Rect, ledger: &SeatLedger) -> Option<
     let row_height = ledger_row_height();
     let padding = LEDGER_SIDE_PADDING_PX * style.padding_scale;
     let mut stepped = None;
-    for (index, key) in LEDGER_KEYS.into_iter().enumerate() {
+    let row_count = shown_rows(ledger.has_character).count();
+    for (slot, (index, key)) in shown_rows(ledger.has_character).enumerate() {
         let row = Rect::from_min_size(
-            pos2(rect.left(), rect.top() + index as f32 * row_height),
+            pos2(rect.left(), rect.top() + slot as f32 * row_height),
             vec2(rect.width(), row_height),
         );
-        paint_row_frame(ui, row, index + 1 == LEDGER_ROWS);
+        paint_row_frame(ui, row, slot + 1 == row_count);
         let key_galley = caps_galley(ui.painter(), key, ink_muted());
         ui.painter().galley(
             pos2(
@@ -148,12 +157,9 @@ fn paint_plain(ui: &Ui, right: Pos2, text: &str, ink: Color32) {
 
 fn draw_framed_ledger(ui: &mut Ui, rect: Rect, ledger: &SeatLedger) -> Option<StepDirection> {
     let mut stepped = None;
-    for (index, key) in LEDGER_KEYS.into_iter().enumerate() {
+    for (slot, (index, key)) in shown_rows(ledger.has_character).enumerate() {
         let row = Rect::from_min_size(
-            pos2(
-                rect.left(),
-                rect.top() + index as f32 * FRAMED_ROW_HEIGHT_PX,
-            ),
+            pos2(rect.left(), rect.top() + slot as f32 * FRAMED_ROW_HEIGHT_PX),
             vec2(rect.width(), FRAMED_ROW_HEIGHT_PX),
         );
         ui.painter()
