@@ -60,7 +60,8 @@ pub fn draw_framed_seat(
     let painter = ui.painter();
     paint_card_body(painter, rect, frame);
     let inner = rect.shrink(frame.width_px);
-    let art_height = (inner.height() - NAME_BLOCK_HEIGHT_PX - ledger_height()).max(0.0);
+    let art_height =
+        (inner.height() - NAME_BLOCK_HEIGHT_PX - ledger_height(card.ledger.has_character)).max(0.0);
     let art_rect = Rect::from_min_size(inner.min, vec2(inner.width(), art_height));
     paint_art_picture(painter, art_rect, art, crop, 1.0);
     let tone =

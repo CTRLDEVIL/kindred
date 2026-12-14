@@ -1,3 +1,4 @@
+mod downloads;
 mod game_title;
 mod home;
 mod logs;
@@ -5,6 +6,7 @@ mod page_art;
 mod settings;
 #[cfg(feature = "dev-channel")]
 mod settings_dev_channel;
+mod settings_downloads;
 mod settings_fields;
 mod settings_game;
 mod settings_prerequisites;

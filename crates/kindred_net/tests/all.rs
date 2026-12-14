@@ -1,3 +1,7 @@
+#[path = "bridge.rs"]
+mod bridge;
+#[path = "datagram.rs"]
+mod datagram;
 #[cfg(feature = "iroh")]
 #[path = "iroh.rs"]
 mod iroh;

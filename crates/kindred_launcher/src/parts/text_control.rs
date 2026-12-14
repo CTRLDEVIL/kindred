@@ -1,4 +1,4 @@
-use eframe::egui::{Response, Sense, Ui};
+use eframe::egui::{Response, Role, Sense, Ui, WidgetInfo};
 
 use crate::palette::{ink, ink_muted, ink_unavailable};
 use crate::parts::caps_galley;
@@ -12,6 +12,7 @@ pub fn text_control(ui: &mut Ui, label: &str, enabled: bool) -> Response {
     };
     let size = caps_galley(ui.painter(), label, ink()).size();
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
     let ink = match (enabled, response.hovered()) {
         (false, _) => ink_unavailable(),
         (true, true) => ink(),

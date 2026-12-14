@@ -1,11 +1,12 @@
-use std::net::UdpSocket;
+use std::net::{TcpListener, UdpSocket};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
-use crate::proton::NameMap;
 use crate::proton::isolation_capture::start_capture;
 use crate::proton::isolation_dns::serve;
+use crate::proton::isolation_relay::forward_loopback_to_socket;
+use crate::proton::{LoopbackForward, NameMap};
 
 const SETUP_FAILED_EXIT: u8 = 125;
 const DNS_ADDRESS: &str = "127.0.0.1:53";
@@ -23,6 +24,7 @@ struct Request {
     uid: String,
     gid: String,
     names: NameMap,
+    forwards: Vec<LoopbackForward>,
     program: Vec<String>,
 }
 
@@ -33,6 +35,7 @@ pub fn run_isolation_helper(args: &[String]) -> ExitCode {
     let resolv_source = std::env::temp_dir().join(format!("kindred-resolv-{}", std::process::id()));
     let result = parse(args).and_then(|request| {
         prepare_namespace(&request.names, &resolv_source)?;
+        start_forwards(&request.forwards)?;
         run_game(&request)
     });
     let _ = std::fs::remove_file(&resolv_source);
@@ -49,6 +52,7 @@ fn parse(args: &[String]) -> Result<Request, String> {
     let mut uid = None;
     let mut gid = None;
     let mut names = NameMap::default();
+    let mut forwards = Vec::new();
     let mut rest = args.iter();
     while let Some(flag) = rest.next() {
         let mut value = || rest.next().cloned().ok_or(format!("{flag} needs a value"));
@@ -56,6 +60,7 @@ fn parse(args: &[String]) -> Result<Request, String> {
             "--uid" => uid = Some(value()?),
             "--gid" => gid = Some(value()?),
             "--names" => names = NameMap::parse(&value()?)?,
+            "--forward" => forwards.push(LoopbackForward::parse(&value()?)?),
             "--" => {
                 let program: Vec<String> = rest.cloned().collect();
                 if program.is_empty() {
@@ -65,6 +70,7 @@ fn parse(args: &[String]) -> Result<Request, String> {
                     uid: uid.ok_or("--uid is missing")?,
                     gid: gid.ok_or("--gid is missing")?,
                     names,
+                    forwards,
                     program,
                 });
             }
@@ -126,6 +132,20 @@ fn prepare_namespace(names: &NameMap, resolv_source: &Path) -> Result<(), String
     let names = names.clone();
     std::thread::spawn(move || serve(socket, names, log));
     point_resolver_at_loopback(resolv_source)
+}
+
+fn start_forwards(forwards: &[LoopbackForward]) -> Result<(), String> {
+    for forward in forwards {
+        let listener = TcpListener::bind(("127.0.0.1", forward.port))
+            .map_err(|error| format!("forward port {}: {error}", forward.port))?;
+        forward_loopback_to_socket(listener, forward.socket.clone());
+        log(&format!(
+            "relaying 127.0.0.1:{} to {}",
+            forward.port,
+            forward.socket.display()
+        ));
+    }
+    Ok(())
 }
 
 fn point_resolver_at_loopback(source: &Path) -> Result<(), String> {

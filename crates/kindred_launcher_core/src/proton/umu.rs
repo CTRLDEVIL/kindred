@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::profile::{LaunchWrapper, ProtonChoice};
-use crate::proton::{isolated, newest_proton_build};
+use crate::proton::{LoopbackForward, isolated, newest_proton_build};
 use crate::settings::{
     ISOLATE_NETWORK_SETTING_ID, MANGOHUD_SETTING_ID, PROTON_LOG_SETTING_ID, PROTON_PATH_SETTING_ID,
     Settings,
@@ -32,6 +32,7 @@ pub struct WrapperContext {
     pub steam_roots: Vec<PathBuf>,
     pub home: String,
     pub isolation_helper: Option<PathBuf>,
+    pub loopback_forwards: Vec<LoopbackForward>,
 }
 
 impl WrapperContext {
@@ -44,7 +45,12 @@ impl WrapperContext {
         // Checked after every wrapper shape, so isolation never silently drops for a non-umu
         // profile; where `unshare` does not exist (Windows) the launch fails instead.
         if self.settings.bool(ISOLATE_NETWORK_SETTING_ID) {
-            return isolated(wrapped, self.isolation_helper.as_deref(), &self.settings);
+            return isolated(
+                wrapped,
+                self.isolation_helper.as_deref(),
+                &self.settings,
+                &self.loopback_forwards,
+            );
         }
         wrapped
     }

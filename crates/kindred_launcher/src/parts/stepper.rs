@@ -1,4 +1,4 @@
-use eframe::egui::{Align2, Rect, Response, Sense, Ui, pos2, vec2};
+use eframe::egui::{Align2, Rect, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use crate::palette::{ink, ink_muted, ink_unavailable};
 use crate::parts::{paint_triangle_left, paint_triangle_right};
@@ -91,10 +91,11 @@ pub fn stepper(
 
 /// A stepper on a 30 px option line: the label at the left, the stepper at the right.
 pub fn stepper_line(ui: &mut Ui, label: &str, value: &str, enabled: bool) -> Option<StepDirection> {
-    let (rect, _) = ui.allocate_exact_size(
+    let (rect, line) = ui.allocate_exact_size(
         vec2(ui.available_width(), STEPPER_HEIGHT_PX),
         Sense::hover(),
     );
+    line.widget_info(|| WidgetInfo::labeled(Role::Label, enabled, label));
     let label_ink = if enabled { ink() } else { ink_unavailable() };
     ui.painter().text(
         pos2(rect.left() + STEPPER_LINE_LABEL_LEFT_PX, rect.center().y),

@@ -3,4 +3,5 @@ pub enum Screen {
     Home,
     Game,
     Logs,
+    Downloads,
 }
