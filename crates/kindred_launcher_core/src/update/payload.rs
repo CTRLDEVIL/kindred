@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::install::exe_names_running;
 use crate::profile::GameProfile;
 use crate::update::{
-    AvailableUpdate, PAYLOAD_STAGED_SUFFIX, UpdateError, UpdatePlan, download_verified,
+    AvailableUpdate, GameHook, PAYLOAD_STAGED_SUFFIX, UpdateError, UpdatePlan, download_verified,
     restore_hook_dll, swap_in_hook_dll, verify_file,
 };
 
@@ -272,6 +272,104 @@ fn stage_one_target(
     Ok(())
 }
 
+pub fn ensure_missing_hooks(
+    update: &AvailableUpdate,
+    launcher_dir: &Path,
+    targets: &[PayloadTarget],
+) -> Result<Vec<String>, UpdateError> {
+    ensure_missing_hooks_with(update, launcher_dir, targets, &payload_running)
+}
+
+fn ensure_missing_hooks_with(
+    update: &AvailableUpdate,
+    launcher_dir: &Path,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> Result<Vec<String>, UpdateError> {
+    let mut lines = Vec::new();
+    for (hook, target) in hooks_to_install(update, launcher_dir, targets) {
+        let file_name = hook.file.local_name();
+        if hook_target_running(targets, &hook.game_id, is_running) {
+            lines.push(format!(
+                "skipped {file_name} for {}: the game is running",
+                target.display_name
+            ));
+            continue;
+        }
+        let destination = launcher_dir.join(file_name);
+        let staged_path = staged_path_of(&destination);
+        std::fs::create_dir_all(launcher_dir)?;
+        download_verified(
+            &update.file_url(&hook.file.name),
+            &hook.file,
+            &staged_path,
+            &update.user_agent,
+        )?;
+        if hook_target_running(targets, &hook.game_id, is_running) {
+            let _ = std::fs::remove_file(&staged_path);
+            lines.push(format!(
+                "skipped {file_name} for {}: the game started during the download",
+                target.display_name
+            ));
+            continue;
+        }
+        match swap_in_hook_dll(&staged_path, &destination) {
+            Ok(backup) => {
+                if let Some(backup) = backup {
+                    let _ = std::fs::remove_file(backup);
+                }
+                lines.push(format!(
+                    "downloaded and verified {file_name} for {}",
+                    target.display_name
+                ));
+            }
+            Err(error) => {
+                let _ = std::fs::remove_file(&staged_path);
+                if verify_file(&destination, &hook.file).is_ok() {
+                    lines.push(format!(
+                        "another launcher put {file_name} in place first ({error})"
+                    ));
+                } else {
+                    return Err(error);
+                }
+            }
+        }
+    }
+    Ok(lines)
+}
+
+fn hooks_to_install<'a>(
+    update: &'a AvailableUpdate,
+    launcher_dir: &Path,
+    targets: &'a [PayloadTarget],
+) -> Vec<(&'a GameHook, &'a PayloadTarget)> {
+    update
+        .plan
+        .hooks
+        .iter()
+        .filter_map(|hook| {
+            let target = targets
+                .iter()
+                .find(|target| target.game_id == hook.game_id)?;
+            let destination = launcher_dir.join(hook.file.local_name());
+            verify_file(&destination, &hook.file)
+                .is_err()
+                .then_some((hook, target))
+        })
+        .collect()
+}
+
+fn hook_target_running(
+    targets: &[PayloadTarget],
+    game_id: &str,
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> bool {
+    targets
+        .iter()
+        .filter(|target| target.game_id == game_id)
+        .any(|target| is_running(target))
+}
+
 fn staged_path_of(destination: &Path) -> PathBuf {
     let mut name = destination.as_os_str().to_owned();
     name.push(format!(
@@ -281,4 +379,160 @@ fn staged_path_of(destination: &Path) -> PathBuf {
     ));
     name.push(PAYLOAD_STAGED_SUFFIX);
     PathBuf::from(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use sha2::{Digest, Sha256};
+
+    use crate::update::{FileKind, GameHook, Manifest, ManifestFile, UpdatePlan};
+
+    use super::{AvailableUpdate, PayloadTarget, ensure_missing_hooks_with, hooks_to_install};
+
+    static TEST_DIR_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "kindred_payload_test_{label}_{}_{}",
+            std::process::id(),
+            TEST_DIR_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir creates");
+        dir
+    }
+
+    fn sha256_hex(bytes: &[u8]) -> String {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    fn manifest_file(name: &str, kind: FileKind, game: Option<&str>, bytes: &[u8]) -> ManifestFile {
+        ManifestFile {
+            name: name.to_owned(),
+            kind,
+            game: game.map(str::to_owned),
+            platform: "windows".to_owned(),
+            size: bytes.len() as u64,
+            sha256: sha256_hex(bytes),
+        }
+    }
+
+    fn sample_update(hooks: Vec<GameHook>) -> AvailableUpdate {
+        let launcher = manifest_file("launcher.exe", FileKind::Launcher, None, b"launcher");
+        AvailableUpdate {
+            manifest: Manifest {
+                channel: "release".to_owned(),
+                commit: "bbbbbbb".to_owned(),
+                commit_time: 0,
+                built_at: 0,
+                version: Some("u1".to_owned()),
+                changes_schema: 0,
+                changes: Vec::new(),
+                files: Vec::new(),
+            },
+            plan: UpdatePlan {
+                launcher,
+                hooks,
+                game_files: Vec::new(),
+            },
+            base_url: "http://127.0.0.1:0/".to_owned(),
+            user_agent: "kindred-test".to_owned(),
+        }
+    }
+
+    fn target_for(game_id: &str, display_name: &str) -> PayloadTarget {
+        PayloadTarget {
+            game_id: game_id.to_owned(),
+            display_name: display_name.to_owned(),
+            dir: PathBuf::from("/unused"),
+            file_names: Vec::new(),
+            running_exe_names: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn hooks_to_install_picks_missing_and_mismatched_hooks_for_matching_targets() {
+        let dir = temp_dir("hooks_select");
+        let missing = b"missing hook";
+        let current = b"current hook";
+        let stale = b"expected hook";
+        let other = b"other hook";
+        std::fs::write(dir.join("current.dll"), current).expect("current hook writes");
+        std::fs::write(dir.join("stale.dll"), b"old bytes").expect("stale hook writes");
+        let update = sample_update(vec![
+            GameHook {
+                game_id: "game-a".to_owned(),
+                file: manifest_file("u1/missing.dll", FileKind::Hook, Some("game-a"), missing),
+            },
+            GameHook {
+                game_id: "game-b".to_owned(),
+                file: manifest_file("current.dll", FileKind::Hook, Some("game-b"), current),
+            },
+            GameHook {
+                game_id: "game-c".to_owned(),
+                file: manifest_file("stale.dll", FileKind::Hook, Some("game-c"), stale),
+            },
+            GameHook {
+                game_id: "game-other".to_owned(),
+                file: manifest_file("other.dll", FileKind::Hook, Some("game-other"), other),
+            },
+        ]);
+        let targets = vec![
+            target_for("game-a", "Game A"),
+            target_for("game-b", "Game B"),
+            target_for("game-c", "Game C"),
+        ];
+        let selected: Vec<&str> = hooks_to_install(&update, &dir, &targets)
+            .into_iter()
+            .map(|(hook, _)| hook.file.local_name())
+            .collect();
+        assert_eq!(selected, vec!["missing.dll", "stale.dll"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ensure_missing_hooks_skips_running_targets_and_current_hooks() {
+        let dir = temp_dir("hooks_skip");
+        let current = b"current hook";
+        let missing = b"missing hook";
+        std::fs::write(dir.join("current.dll"), current).expect("current hook writes");
+        let update = sample_update(vec![
+            GameHook {
+                game_id: "game-current".to_owned(),
+                file: manifest_file(
+                    "current.dll",
+                    FileKind::Hook,
+                    Some("game-current"),
+                    current,
+                ),
+            },
+            GameHook {
+                game_id: "game-running".to_owned(),
+                file: manifest_file(
+                    "running.dll",
+                    FileKind::Hook,
+                    Some("game-running"),
+                    missing,
+                ),
+            },
+        ]);
+        let targets = vec![
+            target_for("game-current", "Current Game"),
+            target_for("game-running", "Running Game"),
+        ];
+        let lines = ensure_missing_hooks_with(&update, &dir, &targets, &|target| {
+            target.game_id == "game-running"
+        })
+        .expect("running target is skipped without network access");
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("skipped running.dll"), "{lines:?}");
+        assert!(!dir.join("running.dll").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -37,8 +37,8 @@ pub use manifest::{
     FileKind, GameFile, GameHook, Manifest, ManifestFile, UpdatePlan, parse_manifest, pick_files,
 };
 pub use payload::{
-    PayloadTarget, StagedPayload, SwappedPayload, ensure_game_payload, install_game_payload,
-    payload_running, stage_game_payload,
+    PayloadTarget, StagedPayload, SwappedPayload, ensure_game_payload, ensure_missing_hooks,
+    install_game_payload, payload_running, stage_game_payload,
 };
 pub use reinstall::{ReinstallDecision, reinstall_decision, untouched_install_line};
 pub use signature::verify_manifest_signature;

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use eframe::egui::Context;
 
@@ -7,7 +7,9 @@ use kindred_launcher_core::install::{ModStatus, dll_origin};
 use kindred_launcher_core::update::{PayloadTarget, UpdateError};
 
 use crate::launcher::{Launcher, Session, UpdateState, run_install};
-use crate::platform::{add_override, build_config, ensure_game_payload, fetch_release};
+use crate::platform::{
+    add_override, build_config, ensure_game_payload, ensure_missing_hooks, fetch_release,
+};
 use crate::setup::identity;
 use crate::tasks::Task;
 
@@ -26,6 +28,7 @@ pub struct PayloadFetch {
     pub update_url: String,
     pub public_key_hex: String,
     pub targets: Vec<PayloadTarget>,
+    pub launcher_dir: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -83,6 +86,7 @@ impl<S: Session> Launcher<S> {
             update_url,
             public_key_hex: build_config().public_key_hex.clone(),
             targets,
+            launcher_dir: current_launcher_dir(),
         })
     }
 
@@ -174,6 +178,7 @@ impl<S: Session> Launcher<S> {
             update_url: self.update_url()?,
             public_key_hex: build_config().public_key_hex.clone(),
             targets,
+            launcher_dir: current_launcher_dir(),
         })
     }
 
@@ -315,6 +320,12 @@ pub fn plan_bootstrap(
     }
 }
 
+fn current_launcher_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(Path::to_path_buf))
+}
+
 pub fn ensure_payload_blocking(fetch: &PayloadFetch) -> PayloadResult {
     let release = match fetch_release(
         &fetch.update_url,
@@ -339,5 +350,12 @@ pub fn ensure_payload_blocking(fetch: &PayloadFetch) -> PayloadResult {
         release.manifest.build_name()
     )];
     lines.extend(ensure_game_payload(&release, &fetch.targets)?);
+    if let Some(launcher_dir) = &fetch.launcher_dir {
+        lines.extend(ensure_missing_hooks(
+            &release,
+            launcher_dir,
+            &fetch.targets,
+        )?);
+    }
     Ok(lines)
 }

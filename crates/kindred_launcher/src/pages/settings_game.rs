@@ -30,6 +30,27 @@ const FOLDER_EDITOR_SALT: &str = "settings-folder-editor";
 const BUILD_PATH_MAX_CHARS: usize = 52;
 const BUILD_PATH_HEAD_CHARS: usize = 16;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GameSectionVisibility {
+    install_section: bool,
+    proton_fact: bool,
+    buttons_row: bool,
+}
+
+fn game_section_visibility(
+    supports_install: bool,
+    is_windows: bool,
+    has_proton: bool,
+    found: bool,
+    busy: bool,
+) -> GameSectionVisibility {
+    GameSectionVisibility {
+        install_section: supports_install,
+        proton_fact: supports_install || !is_windows || has_proton,
+        buttons_row: supports_install || found || busy,
+    }
+}
+
 pub(super) fn draw_game_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     section_heading(ui, "Game", None);
     ui.add_space(FACTS_TOP_GAP_PX);
@@ -40,13 +61,34 @@ pub(super) fn draw_game_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher
         .is_some_and(|game| game.exe_present());
     let editing = !found || ui.data(|data| data.get_temp::<bool>(editor_id).unwrap_or(false));
     draw_folder(ui, launcher, editing);
-    ui.add_space(INSTALL_HEADING_TOP_GAP_PX);
-    section_heading(ui, "Install", None);
-    ui.add_space(FACTS_TOP_GAP_PX);
-    draw_mod_facts(ui, launcher);
-    ui.add_space(BUTTONS_TOP_GAP_PX);
-    if draw_buttons(ui, launcher, found) {
-        ui.data_mut(|data| data.insert_temp(editor_id, !editing));
+    let proton = launcher
+        .game
+        .as_ref()
+        .and_then(|game| game.proton_prefix.as_ref())
+        .map(|path| home_as_tilde(path));
+    let visibility = game_section_visibility(
+        launcher.profile.supports_install(),
+        cfg!(windows),
+        proton.is_some(),
+        found,
+        launcher.busy(),
+    );
+    if visibility.install_section {
+        ui.add_space(INSTALL_HEADING_TOP_GAP_PX);
+        section_heading(ui, "Install", None);
+        ui.add_space(FACTS_TOP_GAP_PX);
+        draw_mod_facts(ui, launcher, proton, visibility.proton_fact);
+    } else {
+        if editing {
+            ui.add_space(FACTS_TOP_GAP_PX);
+        }
+        draw_runtime_facts(ui, launcher, proton, visibility.proton_fact);
+    }
+    if visibility.buttons_row {
+        ui.add_space(BUTTONS_TOP_GAP_PX);
+        if draw_buttons(ui, launcher, found, visibility.install_section) {
+            ui.data_mut(|data| data.insert_temp(editor_id, !editing));
+        }
     }
 }
 
@@ -175,7 +217,12 @@ fn folder_two_lines(full: &str) -> String {
     }
 }
 
-fn draw_mod_facts<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+fn draw_mod_facts<S: Session>(
+    ui: &mut Ui,
+    launcher: &mut Launcher<S>,
+    proton: Option<String>,
+    show_proton: bool,
+) {
     let (mod_text, mod_ink) = mod_line(launcher);
     fact_line(ui, "Mod", ink_muted(), |ui| {
         fact_text(ui, mod_text, body_font(), mod_ink);
@@ -221,15 +268,21 @@ fn draw_mod_facts<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     fact_line(ui, "Build", ink_muted(), |ui| {
         fact_text(ui, build_text, small_font(), build_ink);
     });
-    let proton = launcher
-        .game
-        .as_ref()
-        .and_then(|game| game.proton_prefix.as_ref())
-        .map(|path| home_as_tilde(path));
-    fact_line(ui, "Proton", ink_muted(), |ui| match proton {
-        Some(path) => fact_text(ui, path, small_font(), ink()),
-        None => fact_text(ui, "None", body_font(), ink_muted()),
-    });
+    draw_runtime_facts(ui, launcher, proton, show_proton);
+}
+
+fn draw_runtime_facts<S: Session>(
+    ui: &mut Ui,
+    launcher: &Launcher<S>,
+    proton: Option<String>,
+    show_proton: bool,
+) {
+    if show_proton {
+        fact_line(ui, "Proton", ink_muted(), |ui| match proton {
+            Some(path) => fact_text(ui, path, small_font(), ink()),
+            None => fact_text(ui, "None", body_font(), ink_muted()),
+        });
+    }
     let (process, process_ink) = process_line(launcher);
     fact_line(ui, "Process", ink_muted(), |ui| {
         fact_text(ui, process, body_font(), process_ink);
@@ -285,52 +338,58 @@ fn process_line<S: Session>(launcher: &Launcher<S>) -> (&'static str, Color32) {
     }
 }
 
-fn draw_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, found: bool) -> bool {
-    let ctx = ui.ctx().clone();
-    let has_game = launcher.game.is_some();
-    let can_install = launcher.profile.supports_install();
-    let updating = matches!(
-        launcher.updater.state,
-        UpdateState::Checking | UpdateState::Updating
-    );
-    let idle = !launcher.busy() && !updating;
-    let installed = matches!(
-        launcher.mod_status,
-        ModStatus::Current | ModStatus::Outdated
-    );
-    // An offered update is its own line among the facts; the button installs or reinstalls.
-    let install_label = match launcher.mod_status {
-        ModStatus::NotInstalled | ModStatus::Foreign => "Install",
-        ModStatus::Outdated | ModStatus::Current => "Reinstall",
-    };
+fn draw_buttons<S: Session>(
+    ui: &mut Ui,
+    launcher: &mut Launcher<S>,
+    found: bool,
+    show_install: bool,
+) -> bool {
     let mut toggle_editor = false;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = eframe::egui::vec2(BUTTON_GAP_PX, BUTTON_GAP_PX);
         ui.add_space(BUTTONS_LEFT_PX);
-        let can_change = has_game && can_install && idle && !launcher.any_game_running;
-        if line_button(
-            ui,
-            install_label,
-            LineTone::Plain,
-            LINE_BUTTON_HEIGHT_PX,
-            None,
-            has_game && can_install && idle,
-        )
-        .clicked()
-        {
-            launcher.start_mod_update(&ctx);
-        }
-        if line_button(
-            ui,
-            "Uninstall",
-            LineTone::Plain,
-            LINE_BUTTON_HEIGHT_PX,
-            None,
-            can_change && installed,
-        )
-        .clicked()
-        {
-            launcher.start_uninstall(&ctx);
+        if show_install {
+            let ctx = ui.ctx().clone();
+            let has_game = launcher.game.is_some();
+            let updating = matches!(
+                launcher.updater.state,
+                UpdateState::Checking | UpdateState::Updating
+            );
+            let idle = !launcher.busy() && !updating;
+            let installed = matches!(
+                launcher.mod_status,
+                ModStatus::Current | ModStatus::Outdated
+            );
+            // An offered update is its own line among the facts; the button installs or reinstalls.
+            let install_label = match launcher.mod_status {
+                ModStatus::NotInstalled | ModStatus::Foreign => "Install",
+                ModStatus::Outdated | ModStatus::Current => "Reinstall",
+            };
+            let can_change = has_game && idle && !launcher.any_game_running;
+            if line_button(
+                ui,
+                install_label,
+                LineTone::Plain,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                has_game && idle,
+            )
+            .clicked()
+            {
+                launcher.start_mod_update(&ctx);
+            }
+            if line_button(
+                ui,
+                "Uninstall",
+                LineTone::Plain,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                can_change && installed,
+            )
+            .clicked()
+            {
+                launcher.start_uninstall(&ctx);
+            }
         }
         if found
             && line_button(
@@ -350,4 +409,53 @@ fn draw_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, found: bool
         }
     });
     toggle_editor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GameSectionVisibility, game_section_visibility};
+
+    #[test]
+    fn hides_install_section_and_windows_empty_proton_when_install_unsupported() {
+        assert_eq!(
+            game_section_visibility(false, true, false, false, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: false,
+                buttons_row: false,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, true, true, true, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, false, false, true, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, true, false, false, true),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: false,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(true, true, false, false, false),
+            GameSectionVisibility {
+                install_section: true,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+    }
 }
