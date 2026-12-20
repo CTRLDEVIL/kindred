@@ -17,6 +17,7 @@ pub struct PayloadTarget {
     pub display_name: String,
     pub dir: PathBuf,
     pub file_names: Vec<String>,
+    pub dir_prefixes: Vec<String>,
     pub running_exe_names: Vec<String>,
 }
 
@@ -46,6 +47,11 @@ impl PayloadTarget {
             .iter()
             .map(|name| (*name).to_owned())
             .collect();
+        let dir_prefixes: Vec<String> = profile
+            .game_payload_dirs()
+            .iter()
+            .filter_map(|prefix| normalize_dir_prefix(prefix))
+            .collect();
         let mut running_exe_names: Vec<String> = profile
             .exe_names()
             .iter()
@@ -62,6 +68,7 @@ impl PayloadTarget {
             display_name: profile.display_name().to_owned(),
             dir,
             file_names,
+            dir_prefixes,
             running_exe_names,
         })
     }
@@ -78,14 +85,28 @@ impl PayloadTarget {
         self.files_to_install(plan).is_empty()
     }
 
+    pub fn expected_names(&self, plan: &UpdatePlan) -> Vec<String> {
+        let mut names = self.file_names.clone();
+        for file in plan.game_files_for(&self.game_id) {
+            if self
+                .dir_prefixes
+                .iter()
+                .any(|prefix| file.name.starts_with(prefix))
+                && !names.iter().any(|existing| existing == &file.name)
+            {
+                names.push(file.name.clone());
+            }
+        }
+        names
+    }
+
     pub fn files_to_install(&self, plan: &UpdatePlan) -> Vec<String> {
         if !plan.has_game_files_for(&self.game_id) {
             return Vec::new();
         }
-        self.file_names
-            .iter()
+        self.expected_names(plan)
+            .into_iter()
             .filter(|name| !self.file_matches_manifest(plan, name))
-            .cloned()
             .collect()
     }
 
@@ -168,14 +189,7 @@ pub fn stage_game_payload(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
 ) -> Result<StagedPayload, UpdateError> {
-    let mut staged = StagedPayload::default();
-    for target in targets {
-        if let Err(error) = stage_one_target(update, target, is_running, &mut staged) {
-            staged.discard();
-            return Err(error);
-        }
-    }
-    Ok(staged)
+    stage_game_payload_with(update, targets, is_running, false)
 }
 
 pub fn ensure_game_payload(
@@ -206,7 +220,7 @@ pub fn ensure_game_payload(
     if needed.is_empty() {
         return Ok(lines);
     }
-    match install_game_payload(update, &needed, is_running) {
+    match install_game_payload_with(update, &needed, is_running, true) {
         Ok(installed) => lines.extend(installed),
         Err(error) if needed.iter().all(|target| target.is_complete(&update.plan)) => {
             lines.push(format!(
@@ -223,7 +237,32 @@ pub fn install_game_payload(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
 ) -> Result<Vec<String>, UpdateError> {
-    let staged = stage_game_payload(update, targets, is_running)?;
+    install_game_payload_with(update, targets, is_running, false)
+}
+
+fn stage_game_payload_with(
+    update: &AvailableUpdate,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+    only_stale: bool,
+) -> Result<StagedPayload, UpdateError> {
+    let mut staged = StagedPayload::default();
+    for target in targets {
+        if let Err(error) = stage_one_target(update, target, is_running, &mut staged, only_stale) {
+            staged.discard();
+            return Err(error);
+        }
+    }
+    Ok(staged)
+}
+
+fn install_game_payload_with(
+    update: &AvailableUpdate,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+    only_stale: bool,
+) -> Result<Vec<String>, UpdateError> {
+    let staged = stage_game_payload_with(update, targets, is_running, only_stale)?;
     if let Some(target) = targets.iter().find(|target| is_running(target)) {
         staged.discard();
         return Err(UpdateError::GameRunning(target.display_name.clone()));
@@ -236,6 +275,7 @@ fn stage_one_target(
     target: &PayloadTarget,
     is_running: &dyn Fn(&PayloadTarget) -> bool,
     staged: &mut StagedPayload,
+    only_stale: bool,
 ) -> Result<(), UpdateError> {
     if !update.plan.has_game_files_for(&target.game_id) {
         staged.lines.push(format!(
@@ -247,15 +287,29 @@ fn stage_one_target(
     if is_running(target) {
         return Err(UpdateError::GameRunning(target.display_name.clone()));
     }
-    std::fs::create_dir_all(&target.dir)?;
     for name in &target.file_names {
+        if update.plan.game_file(&target.game_id, name).is_none() {
+            return Err(UpdateError::MissingFile(format!(
+                "{name} for {}",
+                target.display_name
+            )));
+        }
+    }
+    std::fs::create_dir_all(&target.dir)?;
+    for name in target.expected_names(&update.plan) {
         let file = update
             .plan
-            .game_file(&target.game_id, name)
+            .game_file(&target.game_id, &name)
             .ok_or_else(|| {
                 UpdateError::MissingFile(format!("{name} for {}", target.display_name))
             })?;
-        let destination = target.dir.join(name);
+        let destination = target.dir.join(&name);
+        if only_stale && verify_file(&destination, file).is_ok() {
+            continue;
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         let staged_path = staged_path_of(&destination);
         download_verified(
             &update.file_url(&file.name),
@@ -270,6 +324,12 @@ fn stage_one_target(
         ));
     }
     Ok(())
+}
+
+fn normalize_dir_prefix(prefix: &str) -> Option<String> {
+    let normalized = prefix.trim().replace('\\', "/");
+    let trimmed = normalized.trim_matches('/');
+    (!trimmed.is_empty()).then(|| format!("{trimmed}/"))
 }
 
 pub fn ensure_missing_hooks(
@@ -452,6 +512,7 @@ mod tests {
             display_name: display_name.to_owned(),
             dir: PathBuf::from("/unused"),
             file_names: Vec::new(),
+            dir_prefixes: Vec::new(),
             running_exe_names: Vec::new(),
         }
     }

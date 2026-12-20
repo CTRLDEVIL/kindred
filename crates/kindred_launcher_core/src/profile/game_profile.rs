@@ -73,6 +73,10 @@ pub trait GameProfile: Debug + Sync {
         None
     }
 
+    fn game_payload_dirs(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     fn shadow_folder(&self) -> Option<ShadowSpec> {
         None
     }
