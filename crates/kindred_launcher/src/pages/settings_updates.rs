@@ -4,10 +4,10 @@ use crate::launcher::Session;
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{
     ControlLook, LINE_BUTTON_HEIGHT_PX, LineTone, OptionNesting, UpdateLineState, ValueLettering,
-    line_button, option_line, section_heading, update_line, value_line,
+    changelog_box, line_button, option_line, section_heading, update_line, value_line,
 };
-use crate::style::{body_font, small_font};
-use kindred_launcher_core::update::{ChangeKind, WhatsNew};
+use crate::style::body_font;
+use kindred_launcher_core::update::WhatsNew;
 
 use crate::launcher::{Launcher, UpdateState};
 use crate::platform::{own_build_name, own_channel_label};
@@ -21,7 +21,10 @@ const STATE_TOP_GAP_PX: f32 = 10.0;
 const UPDATE_LINE_INSET_PX: f32 = 12.0;
 const UPDATE_LINE_WIDTH_PX: f32 = 384.0;
 const WHATS_NEW_TOP_GAP_PX: f32 = 14.0;
-const WHATS_NEW_ENTRY_INDENT_PX: f32 = 8.0;
+const WHATS_NEW_TITLE_TO_BOX_GAP_PX: f32 = 6.0;
+const WHATS_NEW_MAX_HEIGHT_PX: f32 = 220.0;
+const WHATS_NEW_SCROLL_ID: &str = "settings-updates-changelog";
+const CHANGELOG_BUTTON_LABEL: &str = "Changelog";
 const NO_UPDATE_SOURCE_TEXT: &str = "From git: pull and rebuild";
 
 pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
@@ -82,9 +85,13 @@ fn draw_whats_new<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
         UpdateState::Available(update) => Some(WhatsNew::of_update(update)),
         _ => launcher.updater.whats_new.clone(),
     };
-    let Some(whats_new) = shown.filter(|whats_new| !whats_new.changes.is_empty()) else {
+    let Some(whats_new) = shown else {
         return;
     };
+    let sections = whats_new.sections();
+    if sections.is_empty() {
+        return;
+    }
     ui.add_space(WHATS_NEW_TOP_GAP_PX);
     ui.horizontal(|ui| {
         ui.add_space(BUTTONS_LEFT_PX);
@@ -94,26 +101,13 @@ fn draw_whats_new<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
                 .color(ink()),
         );
     });
-    for kind in ChangeKind::IN_ORDER {
-        for entry in whats_new.changes.iter().filter(|entry| entry.kind == kind) {
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(BUTTONS_LEFT_PX + WHATS_NEW_ENTRY_INDENT_PX);
-                ui.label(
-                    eframe::egui::RichText::new(kind.heading())
-                        .font(small_font())
-                        .color(ink_muted()),
-                );
-                ui.label(
-                    eframe::egui::RichText::new(&entry.text)
-                        .font(body_font())
-                        .color(ink()),
-                );
-                if let Some(link) = &entry.link {
-                    ui.hyperlink_to("details", link);
-                }
-            });
-        }
-    }
+    ui.add_space(WHATS_NEW_TITLE_TO_BOX_GAP_PX);
+    ui.horizontal(|ui| {
+        ui.add_space(BUTTONS_LEFT_PX);
+        ui.vertical(|ui| {
+            changelog_box(ui, WHATS_NEW_SCROLL_ID, WHATS_NEW_MAX_HEIGHT_PX, &sections);
+        });
+    });
 }
 
 fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
@@ -123,6 +117,12 @@ fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         UpdateState::Checking | UpdateState::Updating
     );
     let has_server = launcher.update_url().is_some();
+    let update_available = matches!(launcher.updater.state, UpdateState::Available(_));
+    let has_whats_new = launcher
+        .updater
+        .whats_new
+        .as_ref()
+        .is_some_and(|whats_new| !whats_new.is_empty());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = BUTTON_GAP_PX;
         ui.add_space(BUTTONS_LEFT_PX);
@@ -137,6 +137,32 @@ fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         .clicked()
         {
             launcher.start_update_check(&ctx);
+        }
+        if update_available {
+            if line_button(
+                ui,
+                CHANGELOG_BUTTON_LABEL,
+                LineTone::Warm,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                true,
+            )
+            .clicked()
+            {
+                launcher.open_update_changelog(false);
+            }
+        } else if has_whats_new
+            && line_button(
+                ui,
+                CHANGELOG_BUTTON_LABEL,
+                LineTone::Plain,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                true,
+            )
+            .clicked()
+        {
+            launcher.open_whats_new_changelog();
         }
     });
 }
@@ -173,8 +199,7 @@ fn draw_update_state<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
             })
             .inner;
         if clicked {
-            let ctx = ui.ctx().clone();
-            launcher.start_update_apply(&ctx, false);
+            launcher.open_update_changelog(false);
         }
         return;
     }

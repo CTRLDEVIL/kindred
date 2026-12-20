@@ -20,7 +20,11 @@ pub use apply::{
     restore_hook_dll, swap_in_hook_dll,
 };
 pub use build_env::new_name_or_old;
-pub use changes::{ChangeEntry, ChangeKind, lenient_changes, release_notes_text};
+pub use changes::{
+    ChangeEntry, ChangeKind, ChangelogItem, ChangelogSection, changelog_sections,
+    lenient_changelog, lenient_changes, parse_changelog_text, release_notes_for_sections,
+    release_notes_text,
+};
 pub use channel::{
     BuildConfig, BuildInputs, Channel, build_config, channel_label, has_dev_channel,
     own_channel_label, resolve_build_config,
@@ -37,8 +41,8 @@ pub use manifest::{
     FileKind, GameFile, GameHook, Manifest, ManifestFile, UpdatePlan, parse_manifest, pick_files,
 };
 pub use payload::{
-    PayloadTarget, StagedPayload, SwappedPayload, ensure_game_payload, install_game_payload,
-    payload_running, stage_game_payload,
+    PayloadTarget, StagedPayload, SwappedPayload, ensure_game_payload, ensure_missing_hooks,
+    install_game_payload, payload_running, stage_game_payload,
 };
 pub use reinstall::{ReinstallDecision, reinstall_decision, untouched_install_line};
 pub use signature::verify_manifest_signature;

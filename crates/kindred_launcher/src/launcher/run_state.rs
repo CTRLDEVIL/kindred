@@ -11,6 +11,7 @@ use kindred_launcher_core::second_copy::{
 pub use kindred_launcher_core::run_state::GameRunState;
 
 use crate::launcher::{GAME_POLL_SECONDS, Launcher, Session};
+use crate::link_file::{clear_link, write_link};
 use crate::setup::identity;
 use crate::two_copies::WatchedCopy;
 
@@ -71,6 +72,40 @@ impl<S: Session> Launcher<S> {
                 self.log.push(format!("{note}: {url}"));
                 Err(note)
             }
+        }
+    }
+
+    pub fn start_linked_game(
+        &mut self,
+        port: u16,
+        name: &str,
+        args: &[String],
+        log_file_name: &str,
+    ) -> Result<(), String> {
+        let game_dir = self
+            .game
+            .as_ref()
+            .map(|game| game.game_dir.clone())
+            .ok_or_else(|| "Game not found".to_owned())?;
+        if let Err(error) = write_link(self.profile, &game_dir, port, name) {
+            let note = format!("Could not write the link file: {error}");
+            self.log.push(note.clone());
+            return Err(note);
+        }
+        let started = self.start_steam_game(args, log_file_name);
+        if started.is_err() {
+            self.clear_link();
+        }
+        started
+    }
+
+    pub fn clear_link(&mut self) {
+        let Some(game_dir) = self.game.as_ref().map(|game| game.game_dir.clone()) else {
+            return;
+        };
+        if let Err(error) = clear_link(self.profile, &game_dir) {
+            self.log
+                .push(format!("could not clear the link file: {error}"));
         }
     }
 

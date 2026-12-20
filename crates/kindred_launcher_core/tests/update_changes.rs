@@ -1,4 +1,6 @@
-use kindred_launcher_core::update::{ChangeEntry, ChangeKind, parse_manifest, release_notes_text};
+use kindred_launcher_core::update::{
+    ChangeEntry, ChangeKind, ChangelogItem, ChangelogSection, parse_manifest, release_notes_text,
+};
 
 fn manifest_with_changes(extra: &str) -> Vec<u8> {
     format!(r#"{{"channel":"release","commit":"abc1234","version":"v1.0.0"{extra},"files":[]}}"#)
@@ -118,4 +120,137 @@ fn the_changes_of_an_update_are_kept_for_after_the_restart() {
     assert_eq!(loaded, whats_new);
     assert_eq!(loaded.title(), "What's new in v1.0.0");
     assert_eq!(loaded.changes.len(), 1);
+}
+
+#[test]
+fn changelog_string_parses_sections_bullets_and_plain_lines() {
+    let manifest = parse_manifest(&manifest_with_changes(
+        r###","changelog":"## Highlights\n- Faster  patcher\n* Fixed crash\n\u2022 Lower memory\n\nPlain summary line\n\n### Empty Section\n\n### Networking\n- Lower ping""###,
+    ))
+    .expect("parses");
+    assert_eq!(
+        manifest.changelog_sections(),
+        vec![
+            ChangelogSection {
+                heading: Some("Highlights".to_owned()),
+                items: vec![
+                    ChangelogItem {
+                        text: "Faster patcher".to_owned(),
+                        link: None,
+                        bullet: true,
+                    },
+                    ChangelogItem {
+                        text: "Fixed crash".to_owned(),
+                        link: None,
+                        bullet: true,
+                    },
+                    ChangelogItem {
+                        text: "Lower memory".to_owned(),
+                        link: None,
+                        bullet: true,
+                    },
+                    ChangelogItem {
+                        text: "Plain summary line".to_owned(),
+                        link: None,
+                        bullet: false,
+                    },
+                ],
+            },
+            ChangelogSection {
+                heading: Some("Networking".to_owned()),
+                items: vec![ChangelogItem {
+                    text: "Lower ping".to_owned(),
+                    link: None,
+                    bullet: true,
+                }],
+            },
+        ]
+    );
+}
+
+#[test]
+fn changelog_array_and_bad_values_are_handled_leniently() {
+    let array_manifest = parse_manifest(&manifest_with_changes(
+        r###","changelog":["## Fixed","- Hang on exit",42,"Plain line"]"###,
+    ))
+    .expect("parses");
+    assert_eq!(
+        array_manifest.changelog_sections(),
+        vec![ChangelogSection {
+            heading: Some("Fixed".to_owned()),
+            items: vec![
+                ChangelogItem {
+                    text: "Hang on exit".to_owned(),
+                    link: None,
+                    bullet: true,
+                },
+                ChangelogItem {
+                    text: "Plain line".to_owned(),
+                    link: None,
+                    bullet: false,
+                },
+            ],
+        }]
+    );
+
+    let bad_manifest = parse_manifest(&manifest_with_changes(
+        r#","changelog":123,"changes":[{"kind":"fix","text":"Fallback kept"}]"#,
+    ))
+    .expect("parses");
+    assert_eq!(bad_manifest.changelog, None);
+    assert_eq!(
+        bad_manifest.changelog_sections(),
+        vec![ChangelogSection {
+            heading: Some("Fixed".to_owned()),
+            items: vec![ChangelogItem {
+                text: "Fallback kept".to_owned(),
+                link: None,
+                bullet: true,
+            }],
+        }]
+    );
+}
+
+#[test]
+fn changelog_takes_precedence_over_changes_when_both_exist() {
+    let manifest = parse_manifest(&manifest_with_changes(
+        r###","changes_schema":1,"changes":[{"kind":"fix","text":"Legacy entry"}],"changelog":"## Release\n- Primary entry""###,
+    ))
+    .expect("parses");
+    assert_eq!(
+        manifest.changelog_sections(),
+        vec![ChangelogSection {
+            heading: Some("Release".to_owned()),
+            items: vec![ChangelogItem {
+                text: "Primary entry".to_owned(),
+                link: None,
+                bullet: true,
+            }],
+        }]
+    );
+}
+
+#[test]
+fn whats_new_saves_changelog_and_loads_legacy_files_without_it() {
+    use kindred_launcher_core::update::{WHATS_NEW_FILE_NAME, WhatsNew};
+
+    let dir = crate::scratch::fresh_dir("whats_new_changelog");
+    let legacy = br#"{"version":"u3","commit":"abc1234","changes":[{"kind":"feature","text":"Old format"}]}"#;
+    std::fs::write(dir.join(WHATS_NEW_FILE_NAME), legacy).expect("writes legacy");
+    let loaded = WhatsNew::load_from(&dir).expect("loads legacy");
+    assert_eq!(loaded.changelog, None);
+    assert_eq!(loaded.sections().len(), 1);
+    assert_eq!(loaded.sections()[0].heading.as_deref(), Some("New"));
+
+    let with_changelog = WhatsNew {
+        version: Some("u4".to_owned()),
+        commit: "def567890".to_owned(),
+        changes: Vec::new(),
+        changelog: Some("## UI\n- Scrollable changelog panel".to_owned()),
+    };
+    with_changelog.save_in(&dir).expect("saves");
+    let reloaded = WhatsNew::load_from(&dir).expect("reloads");
+    assert_eq!(reloaded, with_changelog);
+    assert_eq!(reloaded.build_name(), "u4");
+    assert!(!reloaded.is_empty());
 }

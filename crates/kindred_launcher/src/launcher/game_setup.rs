@@ -28,6 +28,9 @@ impl<S: Session> Launcher<S> {
             .first()
             .map(|name| game.game_dir.join(name).display().to_string())
             .unwrap_or_default();
+        context.prerequisites_dir = self
+            .profile
+            .prerequisites_dir(&game.game_dir, &self.settings);
         context.home = home_text();
         if let LaunchMethod::Custom(custom) = self.profile.launch_method(&self.settings) {
             context.wrapper = Some(game.wrapper_context(&custom, &self.settings));

@@ -47,7 +47,8 @@ pub fn draw_seat_card(
     if let Some(frame) = &lobby_style().card_frame {
         return draw_framed_seat(ui, rect, card, art, crop, frame);
     }
-    let art_height = (rect.height() - SEAT_ART_TO_LEDGER_PX - ledger_height()).max(0.0);
+    let art_height =
+        (rect.height() - SEAT_ART_TO_LEDGER_PX - ledger_height(card.ledger.has_character)).max(0.0);
     let art_rect = Rect::from_min_size(rect.min, vec2(rect.width(), art_height));
     paint_art(ui, art_rect, art, crop, 1.0);
     paint_texts(ui, art_rect, card);

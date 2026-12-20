@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use kindred_launcher_core::prerequisites::{
     ArchiveMember, Artifact, InstallOutcome, Payload, Prerequisite, PrerequisiteError, Requirement,
-    Status, copy_verified, install_from_file, status,
+    STATE_DIR_NAME, Status, install_from_file, status,
 };
 use sha2::{Digest, Sha256};
 
@@ -159,51 +159,52 @@ fn a_plain_file_artifact_is_placed_at_its_destination() {
     assert_eq!(status(&prerequisite, &base), Status::Installed);
 }
 
-#[test]
-fn copy_verified_streams_and_accepts_a_matching_hash() {
-    let dir = fresh_dir("prereq_copy_ok");
-    let bytes = vec![7u8; 200_000];
-    let target = dir.join("out.bin");
-    let mut seen = 0;
-    copy_verified(
-        Cursor::new(bytes.clone()),
-        &target,
-        "blob",
-        &sha_of(&bytes),
-        Some(bytes.len() as u64),
-        &mut |written| seen = written,
-    )
-    .expect("verifies");
-    assert_eq!(seen, bytes.len() as u64);
-    assert_eq!(std::fs::read(&target).unwrap(), bytes);
+fn single_file_prerequisite(pinned: &[u8]) -> Prerequisite {
+    Prerequisite {
+        id: "runtime-dll".to_string(),
+        title: "Runtime DLL".to_string(),
+        licence_notice: "Runtime licence".to_string(),
+        requirement: Requirement::Required,
+        artifact: Artifact {
+            url: "https://example.invalid/runtime.dll".to_string(),
+            sha256: sha_of(pinned),
+            size: Some(pinned.len() as u64),
+            payload: Payload::File {
+                destination: "bin/runtime.dll".to_string(),
+            },
+        },
+    }
 }
 
 #[test]
-fn copy_verified_deletes_the_file_on_a_hash_or_size_mismatch() {
-    let dir = fresh_dir("prereq_copy_bad");
-    let bytes = b"payload".to_vec();
-    let wrong_hash = dir.join("wrong_hash.bin");
-    let result = copy_verified(
-        Cursor::new(bytes.clone()),
-        &wrong_hash,
-        "blob",
-        &sha_of(b"other"),
-        None,
-        &mut |_| {},
+fn a_matching_file_without_a_record_is_adopted_and_recorded() {
+    let base = fresh_dir("prereq_adopt");
+    let bytes = b"runtime bytes";
+    let prerequisite = single_file_prerequisite(bytes);
+    std::fs::create_dir_all(base.join("bin")).unwrap();
+    std::fs::write(base.join("bin/runtime.dll"), bytes).unwrap();
+    assert_eq!(status(&prerequisite, &base), Status::Installed);
+    let record = base.join(STATE_DIR_NAME).join("runtime-dll.sha256");
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), sha_of(bytes));
+    assert_eq!(
+        install_from_file(&prerequisite, &base, &base.join("bin/runtime.dll")).expect("checks"),
+        InstallOutcome::AlreadyInstalled
     );
-    assert!(matches!(result, Err(PrerequisiteError::HashMismatch(_))));
-    assert!(!wrong_hash.exists());
-    let wrong_size = dir.join("wrong_size.bin");
-    let result = copy_verified(
-        Cursor::new(bytes.clone()),
-        &wrong_size,
-        "blob",
-        &sha_of(&bytes),
-        Some(1),
-        &mut |_| {},
+}
+
+#[test]
+fn a_file_that_does_not_match_the_pin_is_left_alone_and_missing() {
+    let base = fresh_dir("prereq_no_adopt");
+    let prerequisite = single_file_prerequisite(b"the pinned bytes");
+    std::fs::create_dir_all(base.join("bin")).unwrap();
+    std::fs::write(base.join("bin/runtime.dll"), b"someone else's bytes").unwrap();
+    assert_eq!(status(&prerequisite, &base), Status::NotInstalled);
+    assert_eq!(status(&prerequisite, &base), Status::NotInstalled);
+    assert_eq!(
+        std::fs::read(base.join("bin/runtime.dll")).unwrap(),
+        b"someone else's bytes"
     );
-    assert!(matches!(result, Err(PrerequisiteError::HashMismatch(_))));
-    assert!(!wrong_size.exists());
+    assert!(!base.join(STATE_DIR_NAME).exists());
 }
 
 #[test]

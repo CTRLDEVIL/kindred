@@ -95,6 +95,22 @@ fn notes_render_the_manifest_changes_as_release_notes() {
 }
 
 #[test]
+fn notes_render_the_manifest_changelog_field() {
+    let dir = fresh_dir("notes_changelog");
+    let manifest = dir.join("manifest.json");
+    fs::write(
+        &manifest,
+        br###"{"channel":"dev","commit":"abc","version":"u4-dev.1","changelog":"## Highlights\n- Changelog panel\nPlain line","files":[]}"###,
+    )
+    .unwrap();
+    let notes = run(&arguments(&["notes", manifest.to_str().unwrap()])).unwrap();
+    assert_eq!(
+        notes,
+        "## What's new in u4-dev.1\n\n### Highlights\n\n- Changelog panel\nPlain line"
+    );
+}
+
+#[test]
 fn notes_refuse_a_file_that_is_not_a_manifest() {
     let dir = fresh_dir("notes_bad");
     let manifest = dir.join("manifest.json");

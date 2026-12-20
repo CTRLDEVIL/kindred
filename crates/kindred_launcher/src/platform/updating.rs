@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+pub use kindred_launcher_core::update::ensure_missing_hooks;
 use kindred_launcher_core::update::{
     AvailableUpdate, BuildConfig, OwnBuild, PayloadTarget, UpdateError, UpdateSource, WhatsNew,
     apply_hook_update_with_payload, apply_update_with_payload, build_config as build_config_of,

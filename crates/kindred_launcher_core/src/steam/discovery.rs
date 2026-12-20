@@ -97,6 +97,7 @@ impl<P: GameProfile + 'static> GameInstall<P> {
             steam_roots: candidate_steam_roots(dirs::home_dir().as_deref(), None),
             home: home_text(),
             isolation_helper: sibling_isolation_helper(),
+            loopback_forwards: Vec::new(),
         }
     }
 

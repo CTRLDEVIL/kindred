@@ -1,4 +1,4 @@
-use eframe::egui::{Align2, FontId, Sense, Ui, pos2, vec2};
+use eframe::egui::{Align2, FontId, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 use kindred_ui_style::{
     HEADING_ROW_HEIGHT_PX, HEADING_SQUARE_SIDE_PX, HEADING_SQUARE_TO_TEXT_PX,
     HEADING_TO_RULE_GAP_PX,
@@ -21,10 +21,11 @@ pub fn section_heading(ui: &mut Ui, title: &str, right_note: Option<&str>) {
 }
 
 fn draw_heading(ui: &mut Ui, title: &str, right_note: Option<&str>) {
-    let (rect, _) = ui.allocate_exact_size(
+    let (rect, response) = ui.allocate_exact_size(
         vec2(ui.available_width(), HEADING_ROW_HEIGHT_PX),
         Sense::hover(),
     );
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, title));
     let painter = ui.painter();
     let middle = rect.center().y;
     paint_label_mark(

@@ -1,4 +1,5 @@
 use std::fmt::Debug;
+use std::path::{Path, PathBuf};
 
 use kindred_hook::build_gate::PeIdentity;
 use kindred_hook::net::LinkFiles;
@@ -52,12 +53,28 @@ pub trait GameProfile: Debug + Sync {
         Vec::new()
     }
 
+    fn prerequisites_dir(&self, game_dir: &Path, _settings: &Settings) -> PathBuf {
+        game_dir.to_path_buf()
+    }
+
+    fn download_manifest_url(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn download_dir(&self, game_dir: &Path, _settings: &Settings) -> PathBuf {
+        game_dir.to_path_buf()
+    }
+
     fn settings(&self) -> Vec<SettingField> {
         Vec::new()
     }
 
     fn game_payload(&self) -> Option<GamePayload> {
         None
+    }
+
+    fn game_payload_dirs(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn shadow_folder(&self) -> Option<ShadowSpec> {

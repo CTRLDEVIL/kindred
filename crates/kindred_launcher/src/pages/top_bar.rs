@@ -1,11 +1,13 @@
 use eframe::egui::text::LayoutJob;
-use eframe::egui::{Align2, FontId, Id, Rect, Response, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{
+    Align2, FontId, Id, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+};
 
-use crate::launcher::{Launcher, Screen, Session};
+use crate::launcher::{Launcher, Screen, Session, UpdateState};
 use crate::motion::sweep_toward;
 use crate::pages::game_title::game_title_job;
 use crate::pages::split_title::SplitTitle;
-use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
+use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand, not_ready};
 use crate::parts::{
     caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
 };
@@ -32,29 +34,37 @@ const TAB_SHADOW_OFFSET_PX: f32 = 3.0;
 const LAUNCHER_VERSION_PREFIX: &str = "Launcher ";
 const TAB_SWEEP_SALT: &str = "tab-sweep";
 const LOGS_LABEL: &str = "Logs";
+const DOWNLOADS_LABEL: &str = "Downloads";
 const LOGS_DIVIDER_GAP_PX: f32 = 22.0;
 const LOGS_DIVIDER_HEIGHT_PX: f32 = 28.0;
 
 pub(super) fn draw_home_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
     let rect = ui.max_rect();
     let middle = rect.center().y;
-    let logs = caps_galley(ui.painter(), LOGS_LABEL, ink());
-    let logs_rect = Align2::RIGHT_CENTER.anchor_size(pos2(rect.right(), middle), logs.size());
-    let logs_clicked = ui
-        .scope_builder(UiBuilder::new().max_rect(logs_rect), |ui| {
-            text_control(ui, LOGS_LABEL, true).clicked()
-        })
-        .inner;
+    let (logs_clicked, logs_rect) = bar_link(ui, LOGS_LABEL, rect.right(), middle);
     if logs_clicked {
         launcher.screen = Screen::Logs;
     }
-    let divider_x = logs_rect.left() - LOGS_DIVIDER_GAP_PX;
+    let mut divider_x = paint_bar_divider(ui, logs_rect.left(), middle);
+    if launcher.has_downloads() {
+        let (clicked, downloads_rect) =
+            bar_link(ui, DOWNLOADS_LABEL, divider_x - LOGS_DIVIDER_GAP_PX, middle);
+        if clicked {
+            let ctx = ui.ctx().clone();
+            launcher.open_downloads(&ctx);
+        }
+        divider_x = paint_bar_divider(ui, downloads_rect.left(), middle);
+    }
+    if let UpdateState::Available(update) = &launcher.updater.state {
+        let label = format!("Update {}", update.manifest.build_name());
+        let (clicked, update_rect) =
+            bar_update_link(ui, &label, divider_x - LOGS_DIVIDER_GAP_PX, middle);
+        if clicked {
+            launcher.open_update_changelog(false);
+        }
+        divider_x = paint_bar_divider(ui, update_rect.left(), middle);
+    }
     let painter = ui.painter();
-    painter.vline(
-        divider_x + 0.5,
-        middle - LOGS_DIVIDER_HEIGHT_PX / 2.0..=middle + LOGS_DIVIDER_HEIGHT_PX / 2.0,
-        Stroke::new(1.0, hairline_strong()),
-    );
     let title = painter.layout_job(bar_title_job(window_title()));
     painter.galley(
         pos2(rect.left(), middle - title.size().y / 2.0),
@@ -76,13 +86,62 @@ pub(super) fn draw_home_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
 }
 
 pub(super) fn draw_logs_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    draw_back_bar(ui, launcher, LOGS_LABEL);
+}
+
+pub(super) fn draw_downloads_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
+    draw_back_bar(ui, launcher, DOWNLOADS_LABEL);
+}
+
+fn bar_link(ui: &mut Ui, label: &str, right: f32, middle: f32) -> (bool, Rect) {
+    let galley = caps_galley(ui.painter(), label, ink());
+    let rect = Align2::RIGHT_CENTER.anchor_size(pos2(right, middle), galley.size());
+    let clicked = ui
+        .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            text_control(ui, label, true).clicked()
+        })
+        .inner;
+    (clicked, rect)
+}
+
+fn bar_update_link(ui: &mut Ui, label: &str, right: f32, middle: f32) -> (bool, Rect) {
+    let size = caps_galley(ui.painter(), label, not_ready()).size();
+    let rect = Align2::RIGHT_CENTER.anchor_size(pos2(right, middle), size);
+    let clicked = ui
+        .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+            let color = if response.hovered() {
+                ink()
+            } else {
+                not_ready()
+            };
+            let galley = caps_galley(ui.painter(), label, color);
+            ui.painter().galley(rect.min, galley, color);
+            response.clicked()
+        })
+        .inner;
+    (clicked, rect)
+}
+
+fn paint_bar_divider(ui: &Ui, link_left: f32, middle: f32) -> f32 {
+    let divider_x = link_left - LOGS_DIVIDER_GAP_PX;
+    ui.painter().vline(
+        divider_x + 0.5,
+        middle - LOGS_DIVIDER_HEIGHT_PX / 2.0..=middle + LOGS_DIVIDER_HEIGHT_PX / 2.0,
+        Stroke::new(1.0, hairline_strong()),
+    );
+    divider_x
+}
+
+fn draw_back_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, title: &str) {
     let rect = ui.max_rect();
     let middle = rect.center().y;
     let back = back_button(ui, rect.left(), middle);
     if back.clicked() {
         launcher.go_home();
     }
-    let title = ui.painter().layout_job(bar_title_job(LOGS_LABEL));
+    let title = ui.painter().layout_job(bar_title_job(title));
     ui.painter().galley(
         pos2(
             back.rect.right() + TITLE_LEFT_GAP_PX,

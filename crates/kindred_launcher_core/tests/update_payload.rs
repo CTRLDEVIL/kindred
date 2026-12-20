@@ -1,10 +1,14 @@
 use std::path::Path;
 
-use kindred_launcher_core::profile::PayloadPlace;
+use kindred_hook::build_gate::PeIdentity;
+use kindred_hook::net::LinkFiles;
+use kindred_launcher_core::GameProfile;
+use kindred_launcher_core::profile::{GamePayload, PayloadPlace};
 use kindred_launcher_core::update::{
     AvailableUpdate, PayloadTarget, UpdateError, UpdateSource, apply_hook_update_with_payload,
     download_verified, ensure_game_payload, fetch_release, install_game_payload, parse_manifest,
 };
+use kindred_wire::EnvPrefixes;
 
 use crate::scratch::fresh_dir;
 use crate::setup_support::serve;
@@ -365,4 +369,231 @@ fn two_launchers_ensuring_the_same_folder_at_once_both_end_with_the_files_in_pla
         assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
         assert!(leftovers(&dir).is_empty(), "round {round}");
     }
+}
+
+#[derive(Debug)]
+struct DirPayloadGame {
+    dirs: &'static [&'static str],
+}
+
+impl GameProfile for DirPayloadGame {
+    fn game_id(&self) -> &'static str {
+        PAYLOAD_GAME.game_id()
+    }
+
+    fn display_name(&self) -> &'static str {
+        PAYLOAD_GAME.display_name()
+    }
+
+    fn steam_app_id(&self) -> &'static str {
+        PAYLOAD_GAME.steam_app_id()
+    }
+
+    fn install_folder_name(&self) -> &'static str {
+        PAYLOAD_GAME.install_folder_name()
+    }
+
+    fn exe_names(&self) -> &'static [&'static str] {
+        PAYLOAD_GAME.exe_names()
+    }
+
+    fn supported_exe_builds(&self) -> &'static [PeIdentity] {
+        PAYLOAD_GAME.supported_exe_builds()
+    }
+
+    fn loader_dll_name(&self) -> &'static str {
+        PAYLOAD_GAME.loader_dll_name()
+    }
+
+    fn hook_dll_name(&self) -> &'static str {
+        PAYLOAD_GAME.hook_dll_name()
+    }
+
+    fn env_prefixes(&self) -> EnvPrefixes {
+        PAYLOAD_GAME.env_prefixes()
+    }
+
+    fn link_files(&self) -> LinkFiles {
+        PAYLOAD_GAME.link_files()
+    }
+
+    fn game_payload(&self) -> Option<GamePayload> {
+        PAYLOAD_GAME.game_payload()
+    }
+
+    fn game_payload_dirs(&self) -> &'static [&'static str] {
+        self.dirs
+    }
+}
+
+#[test]
+fn game_payload_dirs_discovers_and_downloads_nested_files() {
+    let dir = fresh_dir("payload_dir_prefixes");
+    let profile = DirPayloadGame {
+        dirs: &["shader-replace", "", "/"],
+    };
+    let target = PayloadTarget::for_profile(&profile, Path::new("/launcher"), None, Some(&dir))
+        .expect("the game declares a payload");
+    assert_eq!(target.dir_prefixes, vec!["shader-replace/"]);
+
+    let mut files = payload_files();
+    files.push(ReleaseFile::new(
+        "shader-replace/a.dxil",
+        "binary",
+        b"dxil a",
+    ));
+    files.push(ReleaseFile::new(
+        "shader-replace/sub/b.dxil",
+        "binary",
+        b"dxil b",
+    ));
+    files.push(ReleaseFile::new("other/ignored.bin", "binary", b"ignored"));
+    let release = release_from(&files);
+
+    assert_eq!(
+        target.expected_names(&release.plan),
+        vec![
+            TOOL_EXE,
+            OVERLAY_DLL,
+            "shader-replace/a.dxil",
+            "shader-replace/sub/b.dxil",
+        ]
+    );
+    let lines = ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("the nested payload installs");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("shader-replace/sub/b.dxil")),
+        "{lines:?}"
+    );
+    assert!(target.is_complete(&release.plan));
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+    assert_eq!(read(&dir.join("shader-replace/a.dxil")), b"dxil a");
+    assert_eq!(read(&dir.join("shader-replace/sub/b.dxil")), b"dxil b");
+    assert!(!dir.join("other/ignored.bin").exists());
+    assert!(leftovers(&dir.join("shader-replace")).is_empty());
+    assert!(leftovers(&dir.join("shader-replace/sub")).is_empty());
+
+    let again = ensure_game_payload(&release, std::slice::from_ref(&target), &|_| false)
+        .expect("matching files need no work");
+    assert_eq!(again.len(), 1, "{again:?}");
+    assert!(again[0].contains("already match"), "{again:?}");
+}
+
+#[test]
+fn ensure_game_payload_skips_unchanged_files_when_new_subdir_file_is_added() {
+    let dir = fresh_dir("payload_skip_unchanged_with_new_subdir");
+    let profile = DirPayloadGame {
+        dirs: &["shader-replace/"],
+    };
+    let target = PayloadTarget::for_profile(&profile, Path::new("/launcher"), None, Some(&dir))
+        .expect("the game declares a payload");
+
+    let mut initial = payload_files();
+    initial.push(ReleaseFile::new(
+        "shader-replace/a.dxil",
+        "binary",
+        b"dxil a",
+    ));
+    let first_release = release_from(&initial);
+    ensure_game_payload(&first_release, std::slice::from_ref(&target), &|_| false)
+        .expect("initial payload installs");
+
+    let mut broken_tool = ReleaseFile::new(TOOL_EXE, "binary", b"new tool");
+    broken_tool.served = b"must not be downloaded".to_vec();
+    let mut broken_overlay = ReleaseFile::new(OVERLAY_DLL, "binary", b"new overlay");
+    broken_overlay.served = b"must not be downloaded".to_vec();
+    let mut broken_a = ReleaseFile::new("shader-replace/a.dxil", "binary", b"dxil a");
+    broken_a.served = b"must not be downloaded".to_vec();
+    let next_files = vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new(HOOK_DLL, "hook", b"new hook"),
+        broken_tool,
+        broken_overlay,
+        broken_a,
+        ReleaseFile::new("shader-replace/sub/b.dxil", "binary", b"dxil b"),
+    ];
+    let second_release = release_from(&next_files);
+
+    assert_eq!(
+        target.files_to_install(&second_release.plan),
+        vec!["shader-replace/sub/b.dxil"]
+    );
+    let lines = ensure_game_payload(&second_release, std::slice::from_ref(&target), &|_| false)
+        .expect("only the new subdir file is downloaded");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("downloaded and verified shader-replace/sub/b.dxil")),
+        "{lines:?}"
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.contains(&format!("downloaded and verified {TOOL_EXE}"))),
+        "{lines:?}"
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.contains("downloaded and verified shader-replace/a.dxil")),
+        "{lines:?}"
+    );
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+    assert_eq!(read(&dir.join("shader-replace/a.dxil")), b"dxil a");
+    assert_eq!(read(&dir.join("shader-replace/sub/b.dxil")), b"dxil b");
+    assert!(target.is_complete(&second_release.plan));
+}
+
+#[test]
+fn update_plan_game_file_matches_flat_and_relative_paths() {
+    let files = vec![
+        ReleaseFile::launcher(b"new launcher"),
+        ReleaseFile::new("u1/tool.exe", "binary", b"new tool"),
+        ReleaseFile::new(OVERLAY_DLL, "binary", b"new overlay"),
+        ReleaseFile::new("shader-replace/a.dxil", "binary", b"dxil a"),
+        ReleaseFile::new("shader-replace/sub/a.dxil", "binary", b"dxil sub a"),
+    ];
+    let release = release_from(&files);
+
+    assert_eq!(
+        release
+            .plan
+            .game_file(PAYLOAD_GAME_ID, "tool.exe")
+            .map(|file| file.name.as_str()),
+        Some("u1/tool.exe")
+    );
+    assert_eq!(
+        release
+            .plan
+            .game_file(PAYLOAD_GAME_ID, OVERLAY_DLL)
+            .map(|file| file.name.as_str()),
+        Some(OVERLAY_DLL)
+    );
+    assert_eq!(
+        release
+            .plan
+            .game_file(PAYLOAD_GAME_ID, "shader-replace/a.dxil")
+            .map(|file| file.name.as_str()),
+        Some("shader-replace/a.dxil")
+    );
+    assert_eq!(
+        release
+            .plan
+            .game_file(PAYLOAD_GAME_ID, "shader-replace/sub/a.dxil")
+            .map(|file| file.name.as_str()),
+        Some("shader-replace/sub/a.dxil")
+    );
+    assert_eq!(
+        release.plan.game_file(PAYLOAD_GAME_ID, "other/a.dxil"),
+        None
+    );
+    assert_eq!(
+        release
+            .plan
+            .game_file(PAYLOAD_GAME_ID, "shader-replace/missing.dxil"),
+        None
+    );
 }

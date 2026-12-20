@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::update::{ChangeEntry, UpdateError, lenient_changes, short_commit};
+use crate::update::{ChangeEntry, UpdateError, lenient_changelog, lenient_changes, short_commit};
 
 const HOOK_PLATFORM: &str = "windows";
 const PATH_SEPARATOR: char = '/';
@@ -19,6 +19,8 @@ pub struct Manifest {
     pub changes_schema: u32,
     #[serde(default, deserialize_with = "lenient_changes")]
     pub changes: Vec<ChangeEntry>,
+    #[serde(default, deserialize_with = "lenient_changelog")]
+    pub changelog: Option<String>,
     pub files: Vec<ManifestFile>,
 }
 
@@ -70,10 +72,26 @@ impl UpdatePlan {
     }
 
     pub fn game_file(&self, game_id: &str, name: &str) -> Option<&ManifestFile> {
+        let exact = self
+            .game_files
+            .iter()
+            .find(|game_file| game_file.game_id == game_id && game_file.file.name == name)
+            .map(|game_file| &game_file.file);
+        if exact.is_some() || name.contains(PATH_SEPARATOR) {
+            return exact;
+        }
         self.game_files
             .iter()
             .find(|game_file| game_file.game_id == game_id && game_file.file.local_name() == name)
             .map(|game_file| &game_file.file)
+    }
+
+    pub fn game_files_for(&self, game_id: &str) -> Vec<&ManifestFile> {
+        self.game_files
+            .iter()
+            .filter(|game_file| game_file.game_id == game_id)
+            .map(|game_file| &game_file.file)
+            .collect()
     }
 
     pub fn has_game_files_for(&self, game_id: &str) -> bool {

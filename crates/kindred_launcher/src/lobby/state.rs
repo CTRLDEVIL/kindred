@@ -18,6 +18,7 @@ pub struct LobbyState {
     pub send_save: bool,
     pub start_latched: bool,
     pub pending_start: Option<LaunchRequest>,
+    pub seatless: bool,
 }
 
 impl LobbyState {
@@ -113,13 +114,13 @@ impl LobbyState {
 
     pub fn seat_and_save_valid(&self, role: CopyRole, can_start: bool) -> bool {
         let save_ok = role == CopyRole::Guest || self.save.is_some() || self.saves.is_empty();
-        can_start && self.own_seat.is_some() && save_ok && self.seats_distinct()
+        can_start && (self.seatless || self.own_seat.is_some()) && save_ok && self.seats_distinct()
     }
 
     pub fn start_allowed(&self, role: CopyRole, can_start: bool) -> bool {
         role == CopyRole::Host
             && self.partner_present
-            && self.partner_seat.is_some()
+            && (self.seatless || self.partner_seat.is_some())
             && !self.started
             && self.seat_and_save_valid(role, can_start)
     }

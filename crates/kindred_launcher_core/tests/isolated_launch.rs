@@ -1,10 +1,14 @@
 use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use kindred_launcher_core::profile::{LaunchWrapper, ProtonChoice};
 use kindred_launcher_core::proton::{
-    NameMap, WrapperContext, answer_query, describe_ipv4_packet, describe_ipv6_packet,
+    LoopbackForward, NameMap, WrapperContext, answer_query, bridge_socket_to_loopback,
+    describe_ipv4_packet, describe_ipv6_packet, forward_loopback_to_socket, isolated,
     isolation_fields,
 };
 use kindred_launcher_core::settings::{
@@ -186,6 +190,7 @@ fn proton_game_in_isolated_mode_reaches_only_loopback_and_every_attempt_is_logge
         isolation_helper: Some(PathBuf::from(env!(
             "CARGO_BIN_EXE_kindred_isolation_helper"
         ))),
+        loopback_forwards: Vec::new(),
     };
     std::fs::create_dir_all(dir.join("prefix")).expect("prefix dir");
     let report_path = dir.join("probe-report.txt");
@@ -223,4 +228,149 @@ fn proton_game_in_isolated_mode_reaches_only_loopback_and_every_attempt_is_logge
             "missing `{line}` in the log\n{report}"
         );
     }
+}
+
+const ECHO_PAYLOAD: &[u8] = b"ping through the relay";
+
+fn spawn_echo_server() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("echo listener");
+    let port = listener.local_addr().expect("echo address").port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut buffer = [0u8; 64];
+                while let Ok(read) = stream.read(&mut buffer) {
+                    if read == 0 || stream.write_all(&buffer[..read]).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    port
+}
+
+fn short_socket_path(name: &str) -> PathBuf {
+    let path = PathBuf::from(format!("/tmp/kindred-{}-{name}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .expect("free port")
+        .local_addr()
+        .expect("free address")
+        .port()
+}
+
+#[test]
+fn forward_argument_round_trips_and_rejects_garbage() {
+    let forward = LoopbackForward {
+        port: 4242,
+        socket: PathBuf::from("/run/user/1/link=odd.sock"),
+    };
+    assert_eq!(LoopbackForward::parse(&forward.to_arg()), Ok(forward));
+    assert!(LoopbackForward::parse("4242").is_err());
+    assert!(LoopbackForward::parse("high=/x.sock").is_err());
+}
+
+#[test]
+fn isolated_command_passes_every_forward_to_the_helper_before_the_program() {
+    let forwards = [
+        LoopbackForward {
+            port: 1,
+            socket: PathBuf::from("/a.sock"),
+        },
+        LoopbackForward {
+            port: 2,
+            socket: PathBuf::from("/b.sock"),
+        },
+    ];
+    let wrapped = isolated(
+        kindred_launcher_core::proton::WrappedCommand {
+            program: "game".to_owned(),
+            args: vec!["--x".to_owned()],
+            envs: Vec::new(),
+        },
+        None,
+        &Settings::default(),
+        &forwards,
+    );
+    let tail: Vec<&str> = wrapped.args.iter().map(String::as_str).collect();
+    let forward_at = tail
+        .iter()
+        .position(|arg| *arg == "--forward")
+        .expect("flag");
+    assert_eq!(
+        &tail[forward_at..],
+        [
+            "--forward",
+            "1=/a.sock",
+            "--forward",
+            "2=/b.sock",
+            "--",
+            "game",
+            "--x"
+        ]
+    );
+}
+
+#[test]
+fn relay_carries_a_connection_from_a_loopback_port_to_the_launcher_listener_and_back() {
+    let launcher_port = spawn_echo_server();
+    let socket = short_socket_path("relay");
+    bridge_socket_to_loopback(UnixListener::bind(&socket).expect("socket"), launcher_port);
+    let game_side = TcpListener::bind("127.0.0.1:0").expect("game side");
+    let game_port = game_side.local_addr().expect("game address").port();
+    forward_loopback_to_socket(game_side, socket);
+    let mut client = TcpStream::connect(("127.0.0.1", game_port)).expect("connects");
+    client.write_all(ECHO_PAYLOAD).expect("writes");
+    let mut echoed = vec![0u8; ECHO_PAYLOAD.len()];
+    client.read_exact(&mut echoed).expect("reads the echo");
+    assert_eq!(echoed, ECHO_PAYLOAD);
+}
+
+#[test]
+fn isolated_game_reaches_the_launcher_listener_only_through_the_forward() {
+    if !tool_works(
+        "unshare",
+        &["--user", "--net", "--map-root-user", "ip", "link"],
+    ) || !tool_works("bash", &["-c", "true"])
+    {
+        eprintln!("skipped: needs unprivileged user namespaces, ip and bash");
+        return;
+    }
+    let launcher_port = spawn_echo_server();
+    let socket = short_socket_path("forward");
+    bridge_socket_to_loopback(UnixListener::bind(&socket).expect("socket"), launcher_port);
+    let forward_port = free_port();
+    let settings = Settings::resolve(&isolation_fields(), &BTreeMap::new(), "", None);
+    let script = format!(
+        "exec 3<>/dev/tcp/127.0.0.1/{forward_port} && echo hello >&3 && read -r -u 3 line && echo \"got $line\""
+    );
+    let wrapped = isolated(
+        kindred_launcher_core::proton::WrappedCommand {
+            program: "bash".to_owned(),
+            args: vec!["-c".to_owned(), script],
+            envs: Vec::new(),
+        },
+        Some(Path::new(env!("CARGO_BIN_EXE_kindred_isolation_helper"))),
+        &settings,
+        &[LoopbackForward {
+            port: forward_port,
+            socket,
+        }],
+    );
+    let output = Command::new(&wrapped.program)
+        .args(&wrapped.args)
+        .envs(wrapped.envs.iter().map(|(key, value)| (key, value)))
+        .output()
+        .expect("the wrapped launch starts");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("got hello"),
+        "stdout: {stdout}\nstderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

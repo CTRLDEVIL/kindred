@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 pub const LINK_ENV_SUFFIX: &str = "LINK";
 pub const NAME_ENV_SUFFIX: &str = "NAME";
 pub const LOG_ENV_SUFFIX: &str = "LOG";
+pub const LINK_CONFIG_KEY: &str = "link";
+pub const NAME_CONFIG_KEY: &str = "name";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LinkFiles {

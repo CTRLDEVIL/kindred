@@ -22,6 +22,7 @@ pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
 }
 
 pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
+    launcher.lobby.seatless = S::seats().is_empty();
     resume_pending_start(launcher);
     let Some(view) = S::link_view(launcher) else {
         launcher.lobby.partner_gone();

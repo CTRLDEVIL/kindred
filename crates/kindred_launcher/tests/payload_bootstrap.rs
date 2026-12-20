@@ -11,6 +11,7 @@ fn target_in(dir: &str) -> PayloadTarget {
         display_name: "Solo".to_owned(),
         dir: PathBuf::from(dir),
         file_names: vec!["hook.dll".to_owned()],
+        dir_prefixes: Vec::new(),
         running_exe_names: Vec::new(),
     }
 }

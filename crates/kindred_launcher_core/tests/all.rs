@@ -8,8 +8,17 @@ mod config_dir_env;
 mod copy_feedback;
 #[path = "custom_launch.rs"]
 mod custom_launch;
+#[path = "download.rs"]
+mod download;
+#[path = "download_manifest.rs"]
+mod download_manifest;
+#[path = "download_queue.rs"]
+mod download_queue;
+#[path = "download_support/mod.rs"]
+mod download_support;
 #[path = "game_search.rs"]
 mod game_search;
+#[cfg(target_os = "linux")]
 #[path = "isolated_launch.rs"]
 mod isolated_launch;
 #[path = "launch_wrapper.rs"]
