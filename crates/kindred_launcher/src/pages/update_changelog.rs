@@ -12,7 +12,6 @@ use crate::parts::{
 use crate::style::small_font;
 use crate::theme::controls;
 
-const BACKDROP_AREA_ID: &str = "update-changelog-backdrop";
 const PANEL_AREA_ID: &str = "update-changelog-panel";
 const SCROLL_ID: &str = "update-changelog-body";
 const UPDATE_LABEL: &str = "Update";
@@ -36,6 +35,7 @@ const BUTTON_GAP_PX: f32 = 12.0;
 enum PanelAction {
     None,
     Close,
+    Skip,
     Apply,
 }
 
@@ -58,60 +58,64 @@ pub fn draw_update_changelog_panel<S: Session>(ui: &mut Ui, launcher: &mut Launc
     let panel_rect = panel_rect_in(viewport);
     let mut action = PanelAction::None;
 
-    let backdrop_clicked = Area::new(Id::unique(BACKDROP_AREA_ID))
+    let backdrop_clicked_outside_panel = Area::new(Id::unique(PANEL_AREA_ID))
         .order(Order::Foreground)
         .fixed_pos(viewport.min)
         .interactable(true)
         .show(&ctx, |ui| {
-            let (rect, response) = ui.allocate_exact_size(viewport.size(), Sense::click());
+            let (rect, backdrop_response) = ui.allocate_exact_size(viewport.size(), Sense::click());
             ui.painter().rect_filled(
                 rect,
                 0.0,
                 Color32::from_rgba_unmultiplied(0, 0, 0, BACKDROP_ALPHA),
             );
-            response.clicked()
+            ui.scope_builder(UiBuilder::new().max_rect(panel_rect), |ui| {
+                let (rect, _) = ui.allocate_exact_size(panel_rect.size(), Sense::click());
+                paint_panel_chrome(ui, rect);
+                let inner = rect.shrink(PANEL_PADDING_PX);
+                let footer_rect = Rect::from_min_max(
+                    pos2(inner.left(), inner.bottom() - FOOTER_HEIGHT_PX),
+                    inner.right_bottom(),
+                );
+                let mut body_top = inner.top();
+                ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    section_heading(ui, &view.title, view.right_note.as_deref());
+                    body_top = ui.cursor().top() + HEADER_TO_BODY_GAP_PX;
+                });
+                let body_bottom = (footer_rect.top() - BODY_TO_FOOTER_GAP_PX).max(body_top);
+                let body_rect = Rect::from_min_max(
+                    pos2(inner.left(), body_top),
+                    pos2(inner.right(), body_bottom),
+                );
+                ui.scope_builder(UiBuilder::new().max_rect(body_rect), |ui| {
+                    ScrollArea::vertical()
+                        .id_salt(SCROLL_ID)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| draw_changelog_sections(ui, &view.sections));
+                });
+                action = draw_footer(ui, footer_rect, &view);
+            });
+            backdrop_response.clicked()
+                && !backdrop_response
+                    .interact_pointer_pos()
+                    .is_some_and(|pos| panel_rect.contains(pos))
         })
         .inner;
 
-    Area::new(Id::unique(PANEL_AREA_ID))
-        .order(Order::Foreground)
-        .fixed_pos(panel_rect.min)
-        .interactable(true)
-        .show(&ctx, |ui| {
-            let (rect, _) = ui.allocate_exact_size(panel_rect.size(), Sense::hover());
-            paint_panel_chrome(ui, rect);
-            let inner = rect.shrink(PANEL_PADDING_PX);
-            let footer_rect = Rect::from_min_max(
-                pos2(inner.left(), inner.bottom() - FOOTER_HEIGHT_PX),
-                inner.right_bottom(),
-            );
-            let mut body_top = inner.top();
-            ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                section_heading(ui, &view.title, view.right_note.as_deref());
-                body_top = ui.cursor().top() + HEADER_TO_BODY_GAP_PX;
-            });
-            let body_bottom = (footer_rect.top() - BODY_TO_FOOTER_GAP_PX).max(body_top);
-            let body_rect = Rect::from_min_max(
-                pos2(inner.left(), body_top),
-                pos2(inner.right(), body_bottom),
-            );
-            ui.scope_builder(UiBuilder::new().max_rect(body_rect), |ui| {
-                ScrollArea::vertical()
-                    .id_salt(SCROLL_ID)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| draw_changelog_sections(ui, &view.sections));
-            });
-            action = draw_footer(ui, footer_rect, &view);
-        });
-
-    if matches!(action, PanelAction::None) && (escape_pressed || backdrop_clicked) {
+    if matches!(action, PanelAction::None)
+        && !view.offer_update
+        && (escape_pressed || backdrop_clicked_outside_panel)
+    {
         action = PanelAction::Close;
     }
 
     match action {
         PanelAction::None => {}
         PanelAction::Close => launcher.close_changelog_panel(),
+        PanelAction::Skip => {
+            launcher.skip_available_update();
+        }
         PanelAction::Apply => {
             launcher.apply_changelog_update(&ctx);
         }
@@ -217,10 +221,10 @@ fn draw_footer(ui: &mut Ui, footer_rect: Rect, view: &PanelView) -> PanelAction 
                 {
                     action = PanelAction::Apply;
                 }
-                let dismiss_label = if view.offer_update {
-                    SKIP_UPDATE_LABEL
+                let (dismiss_label, dismiss_action) = if view.offer_update {
+                    (SKIP_UPDATE_LABEL, PanelAction::Skip)
                 } else {
-                    CLOSE_LABEL
+                    (CLOSE_LABEL, PanelAction::Close)
                 };
                 if line_button(
                     ui,
@@ -232,7 +236,7 @@ fn draw_footer(ui: &mut Ui, footer_rect: Rect, view: &PanelView) -> PanelAction 
                 )
                 .clicked()
                 {
-                    action = PanelAction::Close;
+                    action = dismiss_action;
                 }
             });
         });
