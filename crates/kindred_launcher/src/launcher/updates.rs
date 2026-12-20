@@ -303,7 +303,11 @@ impl<S: Session> Launcher<S> {
         self.tick_payload(ctx);
     }
 
-    fn finish_check(&mut self, result: CheckResult, ctx: &Context) {
+    pub fn finish_check(
+        &mut self,
+        result: Result<Option<AvailableUpdate>, UpdateError>,
+        ctx: &Context,
+    ) {
         let mod_update_requested = std::mem::take(&mut self.updater.mod_update_requested);
         match result {
             Ok(Some(update)) => {
@@ -316,6 +320,8 @@ impl<S: Session> Launcher<S> {
                     self.start_update_apply(ctx, true);
                 } else if std::mem::take(&mut self.updater.apply_when_found) {
                     self.start_update_apply(ctx, false);
+                } else {
+                    self.updater.open_update_changelog(false);
                 }
             }
             Ok(None) => {

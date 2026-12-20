@@ -16,6 +16,7 @@ const BACKDROP_AREA_ID: &str = "update-changelog-backdrop";
 const PANEL_AREA_ID: &str = "update-changelog-panel";
 const SCROLL_ID: &str = "update-changelog-body";
 const UPDATE_LABEL: &str = "Update";
+const SKIP_UPDATE_LABEL: &str = "Skip update";
 const CLOSE_LABEL: &str = "Close";
 const GAME_RUNNING_TEXT: &str = "Close the game first";
 const BACKDROP_ALPHA: u8 = 160;
@@ -216,9 +217,14 @@ fn draw_footer(ui: &mut Ui, footer_rect: Rect, view: &PanelView) -> PanelAction 
                 {
                     action = PanelAction::Apply;
                 }
+                let dismiss_label = if view.offer_update {
+                    SKIP_UPDATE_LABEL
+                } else {
+                    CLOSE_LABEL
+                };
                 if line_button(
                     ui,
-                    CLOSE_LABEL,
+                    dismiss_label,
                     LineTone::Plain,
                     LINE_BUTTON_HEIGHT_PX,
                     None,
