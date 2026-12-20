@@ -1,4 +1,4 @@
-use eframe::egui::{Id, Response, Sense, Stroke, Ui, pos2, vec2};
+use eframe::egui::{Id, Response, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use kindred_launcher_core::motion::{HATCH_DRIFT_MS_PER_PX, drift_offset_px};
 
 use crate::motion::{sweep_toward, with_clock};
@@ -48,6 +48,8 @@ pub fn update_line(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+    response
+        .widget_info(|| WidgetInfo::labeled(Role::Button, state == UpdateLineState::Offered, text));
     let hovered = response.hovered() && state == UpdateLineState::Offered;
     let sweep = sweep_toward(ui, Id::unique((UPDATE_SWEEP_SALT, id_salt)), hovered);
     let painter = ui.painter();

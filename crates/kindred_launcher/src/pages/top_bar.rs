@@ -1,11 +1,13 @@
 use eframe::egui::text::LayoutJob;
-use eframe::egui::{Align2, FontId, Id, Rect, Response, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
+use eframe::egui::{
+    Align2, FontId, Id, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+};
 
-use crate::launcher::{Launcher, Screen, Session};
+use crate::launcher::{Launcher, Screen, Session, UpdateState};
 use crate::motion::sweep_toward;
 use crate::pages::game_title::game_title_job;
 use crate::pages::split_title::SplitTitle;
-use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand};
+use crate::palette::{hairline_strong, hover_wash, ink, ink_muted, ink_on_sand, not_ready};
 use crate::parts::{
     caps_galley, paint_in_two_inks, paint_sweep_fill, paint_triangle_left, spaced_job, text_control,
 };
@@ -53,6 +55,15 @@ pub(super) fn draw_home_bar<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>)
         }
         divider_x = paint_bar_divider(ui, downloads_rect.left(), middle);
     }
+    if let UpdateState::Available(update) = &launcher.updater.state {
+        let label = format!("Update {}", update.manifest.build_name());
+        let (clicked, update_rect) =
+            bar_update_link(ui, &label, divider_x - LOGS_DIVIDER_GAP_PX, middle);
+        if clicked {
+            launcher.open_update_changelog(false);
+        }
+        divider_x = paint_bar_divider(ui, update_rect.left(), middle);
+    }
     let painter = ui.painter();
     let title = painter.layout_job(bar_title_job(window_title()));
     painter.galley(
@@ -88,6 +99,26 @@ fn bar_link(ui: &mut Ui, label: &str, right: f32, middle: f32) -> (bool, Rect) {
     let clicked = ui
         .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
             text_control(ui, label, true).clicked()
+        })
+        .inner;
+    (clicked, rect)
+}
+
+fn bar_update_link(ui: &mut Ui, label: &str, right: f32, middle: f32) -> (bool, Rect) {
+    let size = caps_galley(ui.painter(), label, not_ready()).size();
+    let rect = Align2::RIGHT_CENTER.anchor_size(pos2(right, middle), size);
+    let clicked = ui
+        .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+            let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+            let color = if response.hovered() {
+                ink()
+            } else {
+                not_ready()
+            };
+            let galley = caps_galley(ui.painter(), label, color);
+            ui.painter().galley(rect.min, galley, color);
+            response.clicked()
         })
         .inner;
     (clicked, rect)

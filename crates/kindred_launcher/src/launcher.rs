@@ -37,5 +37,5 @@ pub use self_check::run_self_check;
 pub use send_logs::{SendLogs, run_send_logs_headless};
 pub use session::{OwnGameState, Session, SettingsSlot};
 pub use state::{GAME_POLL_SECONDS, Launcher};
-pub use updates::{UpdateState, Updater};
+pub use updates::{ChangelogPanel, UpdateState, Updater};
 pub use upload::LogUploader;

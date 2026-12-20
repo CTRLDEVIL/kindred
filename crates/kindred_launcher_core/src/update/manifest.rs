@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::update::{ChangeEntry, UpdateError, lenient_changes, short_commit};
+use crate::update::{ChangeEntry, UpdateError, lenient_changelog, lenient_changes, short_commit};
 
 const HOOK_PLATFORM: &str = "windows";
 const PATH_SEPARATOR: char = '/';
@@ -19,6 +19,8 @@ pub struct Manifest {
     pub changes_schema: u32,
     #[serde(default, deserialize_with = "lenient_changes")]
     pub changes: Vec<ChangeEntry>,
+    #[serde(default, deserialize_with = "lenient_changelog")]
+    pub changelog: Option<String>,
     pub files: Vec<ManifestFile>,
 }
 

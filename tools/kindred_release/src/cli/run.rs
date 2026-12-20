@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use kindred_launcher_core::update::{parse_manifest, release_notes_text};
+use kindred_launcher_core::update::{parse_manifest, release_notes_for_sections};
 
 use crate::cli::{Command, parse_command};
 use crate::error::ReleaseError;
@@ -32,7 +32,7 @@ fn release_notes(manifest: &Path) -> Result<String, ReleaseError> {
     let parsed =
         parse_manifest(&bytes).map_err(|error| ReleaseError::BadManifest(error.to_string()))?;
     Ok(
-        release_notes_text(parsed.version.as_deref(), parsed.whats_new())
+        release_notes_for_sections(parsed.version.as_deref(), &parsed.changelog_sections())
             .trim_end()
             .to_owned(),
     )

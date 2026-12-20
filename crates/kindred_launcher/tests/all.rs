@@ -19,3 +19,4 @@ mod self_check;
 mod settings;
 mod setup_skip;
 mod two_copies;
+mod update_changelog;

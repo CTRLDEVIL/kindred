@@ -494,6 +494,7 @@ mod tests {
                 version: Some("u1".to_owned()),
                 changes_schema: 0,
                 changes: Vec::new(),
+                changelog: None,
                 files: Vec::new(),
             },
             plan: UpdatePlan {

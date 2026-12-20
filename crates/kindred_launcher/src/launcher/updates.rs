@@ -29,6 +29,12 @@ use crate::tasks::Task;
 type CheckResult = Result<Option<AvailableUpdate>, UpdateError>;
 type ApplyResult = Result<FailureLines, UpdateError>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangelogPanel {
+    Available { install_mod: bool },
+    WhatsNew,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum UpdateState {
     #[default]
@@ -44,6 +50,7 @@ pub enum UpdateState {
 #[derive(Default)]
 pub struct Updater {
     pub state: UpdateState,
+    pub changelog_panel: Option<ChangelogPanel>,
     check_task: Option<Task<CheckResult>>,
     apply_task: Option<Task<ApplyResult>>,
     started_at_launch: bool,
@@ -64,6 +71,39 @@ impl Updater {
 
     pub fn load_whats_new(&mut self) {
         self.whats_new = data_dir().and_then(|dir| WhatsNew::load_from(&dir));
+    }
+
+    pub fn open_update_changelog(&mut self, install_mod: bool) -> bool {
+        if matches!(self.state, UpdateState::Available(_)) {
+            self.changelog_panel = Some(ChangelogPanel::Available { install_mod });
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn open_whats_new_changelog(&mut self) -> bool {
+        if self.whats_new.is_some() {
+            self.changelog_panel = Some(ChangelogPanel::WhatsNew);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn close_changelog_panel(&mut self) {
+        self.changelog_panel = None;
+    }
+
+    pub fn changelog_panel_open(&self) -> bool {
+        matches!(
+            (self.changelog_panel, &self.state, &self.whats_new),
+            (
+                Some(ChangelogPanel::Available { .. }),
+                UpdateState::Available(_),
+                _,
+            ) | (Some(ChangelogPanel::WhatsNew), _, Some(_))
+        )
     }
 }
 
@@ -158,10 +198,36 @@ impl<S: Session> Launcher<S> {
         self.start_update_check(ctx);
     }
 
+    pub fn open_update_changelog(&mut self, install_mod: bool) -> bool {
+        self.updater.open_update_changelog(install_mod)
+    }
+
+    pub fn open_whats_new_changelog(&mut self) -> bool {
+        self.updater.open_whats_new_changelog()
+    }
+
+    pub fn close_changelog_panel(&mut self) {
+        self.updater.close_changelog_panel();
+    }
+
+    pub fn apply_changelog_update(&mut self, ctx: &Context) -> bool {
+        let Some(ChangelogPanel::Available { install_mod }) = self.updater.changelog_panel else {
+            return false;
+        };
+        if !matches!(self.updater.state, UpdateState::Available(_)) {
+            self.updater.changelog_panel = None;
+            return false;
+        }
+        self.updater.changelog_panel = None;
+        self.start_update_apply(ctx, install_mod);
+        true
+    }
+
     pub fn start_update_apply(&mut self, ctx: &Context, install_mod: bool) {
         let UpdateState::Available(update) = self.updater.state.clone() else {
             return;
         };
+        self.updater.changelog_panel = None;
         if install_mod && self.any_game_running {
             self.updater.state = UpdateState::Failed("Close the game first".to_owned());
             return;
@@ -257,6 +323,12 @@ impl<S: Session> Launcher<S> {
                     "up to date: the build server has nothing newer than {}",
                     own_build_name()
                 ));
+                if matches!(
+                    self.updater.changelog_panel,
+                    Some(ChangelogPanel::Available { .. })
+                ) {
+                    self.updater.changelog_panel = None;
+                }
                 self.updater.state = UpdateState::UpToDate;
                 if mod_update_requested {
                     self.start_install(ctx);
@@ -264,6 +336,12 @@ impl<S: Session> Launcher<S> {
             }
             Err(error) => {
                 let plain = error.plain("check for a launcher update");
+                if matches!(
+                    self.updater.changelog_panel,
+                    Some(ChangelogPanel::Available { .. })
+                ) {
+                    self.updater.changelog_panel = None;
+                }
                 self.updater.state = UpdateState::Failed(plain.player.clone());
                 self.failures.record(&mut self.log, plain);
                 if mod_update_requested {

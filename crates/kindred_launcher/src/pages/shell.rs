@@ -10,6 +10,7 @@ use crate::pages::home::draw_home;
 use crate::pages::logs::draw_logs;
 use crate::pages::page_art::paint_page_art;
 use crate::pages::top_bar::{TOP_BAR_HEIGHT_PX, draw_downloads_bar, draw_home_bar, draw_logs_bar};
+use crate::pages::update_changelog::draw_update_changelog_panel;
 use crate::palette::ground;
 use crate::parts::{DOUBLE_RULE_HEIGHT_PX, paint_double_rule, paint_grid_ground};
 
@@ -72,6 +73,7 @@ pub fn draw<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms: &mut S::
             });
         });
     S::draw_overlays(ui, launcher, forms);
+    draw_update_changelog_panel(ui, launcher);
 }
 
 fn bar_frame() -> Frame {

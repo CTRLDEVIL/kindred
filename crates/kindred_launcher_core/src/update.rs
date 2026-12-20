@@ -20,7 +20,11 @@ pub use apply::{
     restore_hook_dll, swap_in_hook_dll,
 };
 pub use build_env::new_name_or_old;
-pub use changes::{ChangeEntry, ChangeKind, lenient_changes, release_notes_text};
+pub use changes::{
+    ChangeEntry, ChangeKind, ChangelogItem, ChangelogSection, changelog_sections,
+    lenient_changelog, lenient_changes, parse_changelog_text, release_notes_for_sections,
+    release_notes_text,
+};
 pub use channel::{
     BuildConfig, BuildInputs, Channel, build_config, channel_label, has_dev_channel,
     own_channel_label, resolve_build_config,
