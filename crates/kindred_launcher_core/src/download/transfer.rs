@@ -44,18 +44,6 @@ pub struct TransferSettings {
     pub stall_timeout: Duration,
 }
 
-impl TransferSettings {
-    pub fn new(user_agent: &str) -> Self {
-        Self {
-            user_agent: user_agent.to_string(),
-            attempts: DEFAULT_ATTEMPTS,
-            retry_min_delay: Duration::from_secs(DEFAULT_RETRY_MIN_DELAY_SECONDS),
-            retry_max_delay: Duration::from_secs(DEFAULT_RETRY_MAX_DELAY_SECONDS),
-            stall_timeout: Duration::from_secs(DEFAULT_STALL_TIMEOUT_SECONDS),
-        }
-    }
-}
-
 #[derive(Debug, Default)]
 pub struct StopFlags {
     pub pause: AtomicBool,
@@ -65,12 +53,6 @@ pub struct StopFlags {
 struct Stop<'a> {
     pause: &'a AtomicBool,
     cancel: &'a AtomicBool,
-}
-
-impl Stop<'_> {
-    fn requested(&self) -> bool {
-        self.pause.load(Ordering::Relaxed) || self.cancel.load(Ordering::Relaxed)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +90,24 @@ enum Progress {
 struct ContentRange {
     start: u64,
     total: Option<u64>,
+}
+
+impl TransferSettings {
+    pub fn new(user_agent: &str) -> Self {
+        Self {
+            user_agent: user_agent.to_string(),
+            attempts: DEFAULT_ATTEMPTS,
+            retry_min_delay: Duration::from_secs(DEFAULT_RETRY_MIN_DELAY_SECONDS),
+            retry_max_delay: Duration::from_secs(DEFAULT_RETRY_MAX_DELAY_SECONDS),
+            stall_timeout: Duration::from_secs(DEFAULT_STALL_TIMEOUT_SECONDS),
+        }
+    }
+}
+
+impl Stop<'_> {
+    fn requested(&self) -> bool {
+        self.pause.load(Ordering::Relaxed) || self.cancel.load(Ordering::Relaxed)
+    }
 }
 
 pub fn transfer_file(

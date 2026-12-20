@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+pub use kindred_launcher_core::update::ensure_missing_hooks;
 use kindred_launcher_core::update::{
     AvailableUpdate, BuildConfig, OwnBuild, PayloadTarget, UpdateError, UpdateSource, WhatsNew,
     apply_hook_update_with_payload, apply_update_with_payload, build_config as build_config_of,
@@ -8,7 +9,6 @@ use kindred_launcher_core::update::{
     ensure_game_payload as ensure_game_payload_of, fetch_release as fetch_release_of,
     own_build as own_build_of, own_build_name as own_build_name_of, payload_running,
 };
-pub use kindred_launcher_core::update::ensure_missing_hooks;
 
 use crate::saved::data_dir;
 use crate::setup::identity;

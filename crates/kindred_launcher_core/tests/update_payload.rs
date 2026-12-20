@@ -437,7 +437,11 @@ fn game_payload_dirs_discovers_and_downloads_nested_files() {
     assert_eq!(target.dir_prefixes, vec!["shader-replace/"]);
 
     let mut files = payload_files();
-    files.push(ReleaseFile::new("shader-replace/a.dxil", "binary", b"dxil a"));
+    files.push(ReleaseFile::new(
+        "shader-replace/a.dxil",
+        "binary",
+        b"dxil a",
+    ));
     files.push(ReleaseFile::new(
         "shader-replace/sub/b.dxil",
         "binary",
@@ -488,7 +492,11 @@ fn ensure_game_payload_skips_unchanged_files_when_new_subdir_file_is_added() {
         .expect("the game declares a payload");
 
     let mut initial = payload_files();
-    initial.push(ReleaseFile::new("shader-replace/a.dxil", "binary", b"dxil a"));
+    initial.push(ReleaseFile::new(
+        "shader-replace/a.dxil",
+        "binary",
+        b"dxil a",
+    ));
     let first_release = release_from(&initial);
     ensure_game_payload(&first_release, std::slice::from_ref(&target), &|_| false)
         .expect("initial payload installs");
@@ -522,11 +530,15 @@ fn ensure_game_payload_skips_unchanged_files_when_new_subdir_file_is_added() {
         "{lines:?}"
     );
     assert!(
-        !lines.iter().any(|line| line.contains(&format!("downloaded and verified {TOOL_EXE}"))),
+        !lines
+            .iter()
+            .any(|line| line.contains(&format!("downloaded and verified {TOOL_EXE}"))),
         "{lines:?}"
     );
     assert!(
-        !lines.iter().any(|line| line.contains("downloaded and verified shader-replace/a.dxil")),
+        !lines
+            .iter()
+            .any(|line| line.contains("downloaded and verified shader-replace/a.dxil")),
         "{lines:?}"
     );
     assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");

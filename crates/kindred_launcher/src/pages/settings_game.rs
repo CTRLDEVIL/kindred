@@ -16,6 +16,55 @@ use kindred_launcher_core::install::ModStatus;
 
 use crate::launcher::{Launcher, UpdateState};
 
+#[cfg(test)]
+mod tests {
+    use super::{GameSectionVisibility, game_section_visibility};
+
+    #[test]
+    fn hides_install_section_and_windows_empty_proton_when_install_unsupported() {
+        assert_eq!(
+            game_section_visibility(false, true, false, false, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: false,
+                buttons_row: false,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, true, true, true, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, false, false, true, false),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(false, true, false, false, true),
+            GameSectionVisibility {
+                install_section: false,
+                proton_fact: false,
+                buttons_row: true,
+            }
+        );
+        assert_eq!(
+            game_section_visibility(true, true, false, false, false),
+            GameSectionVisibility {
+                install_section: true,
+                proton_fact: true,
+                buttons_row: true,
+            }
+        );
+    }
+}
+
 const BUILD_FROM_SERVER_TEXT: &str = "From the build server";
 const FOLDER_LINE_WIDTH_PX: f32 = 384.0;
 const COPY_LINE_INSET_PX: f32 = 12.0;
@@ -409,53 +458,4 @@ fn draw_buttons<S: Session>(
         }
     });
     toggle_editor
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{GameSectionVisibility, game_section_visibility};
-
-    #[test]
-    fn hides_install_section_and_windows_empty_proton_when_install_unsupported() {
-        assert_eq!(
-            game_section_visibility(false, true, false, false, false),
-            GameSectionVisibility {
-                install_section: false,
-                proton_fact: false,
-                buttons_row: false,
-            }
-        );
-        assert_eq!(
-            game_section_visibility(false, true, true, true, false),
-            GameSectionVisibility {
-                install_section: false,
-                proton_fact: true,
-                buttons_row: true,
-            }
-        );
-        assert_eq!(
-            game_section_visibility(false, false, false, true, false),
-            GameSectionVisibility {
-                install_section: false,
-                proton_fact: true,
-                buttons_row: true,
-            }
-        );
-        assert_eq!(
-            game_section_visibility(false, true, false, false, true),
-            GameSectionVisibility {
-                install_section: false,
-                proton_fact: false,
-                buttons_row: true,
-            }
-        );
-        assert_eq!(
-            game_section_visibility(true, true, false, false, false),
-            GameSectionVisibility {
-                install_section: true,
-                proton_fact: true,
-                buttons_row: true,
-            }
-        );
-    }
 }
