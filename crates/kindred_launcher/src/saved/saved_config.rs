@@ -16,6 +16,8 @@ pub struct SavedConfig<G> {
     pub check_for_updates: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped_update_commit: Option<String>,
     #[serde(default = "enabled", skip_serializing_if = "is_enabled")]
     pub send_logs: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -47,6 +49,7 @@ impl<G: Default> Default for SavedConfig<G> {
             game_dir: None,
             check_for_updates: true,
             update_url: None,
+            skipped_update_commit: None,
             send_logs: true,
             install_id: None,
             game_dirs: BTreeMap::new(),

@@ -157,7 +157,10 @@ pub struct SoloSettings {
     pub nickname: Option<String>,
 }
 
-pub struct SoloSession;
+#[derive(Default)]
+pub struct SoloSession {
+    pub apply_settings_calls: usize,
+}
 
 impl GameProfile for SoloGame {
     fn prerequisites(&self) -> Vec<Prerequisite> {
@@ -342,6 +345,7 @@ impl Session for SoloSession {
     }
 
     fn apply_settings(launcher: &mut Launcher<Self>) {
+        launcher.session.apply_settings_calls += 1;
         launcher.save_config();
     }
 
@@ -448,7 +452,7 @@ pub fn solo_config() -> LauncherConfig<SoloSession> {
         theme: None,
         window_icon_png: &[],
         dev_build: true,
-        new_session: |_| SoloSession,
+        new_session: |_| SoloSession::default(),
     }
 }
 

@@ -210,6 +210,17 @@ impl<S: Session> Launcher<S> {
         self.updater.close_changelog_panel();
     }
 
+    pub fn skip_available_update(&mut self) -> bool {
+        let UpdateState::Available(update) = &self.updater.state else {
+            return false;
+        };
+        let commit = update.manifest.commit.clone();
+        self.updater.changelog_panel = None;
+        self.config.skipped_update_commit = Some(commit);
+        S::apply_settings(self);
+        true
+    }
+
     pub fn apply_changelog_update(&mut self, ctx: &Context) -> bool {
         let Some(ChangelogPanel::Available { install_mod }) = self.updater.changelog_panel else {
             return false;
@@ -236,6 +247,9 @@ impl<S: Session> Launcher<S> {
             self.updater.state = UpdateState::Failed("Launcher file not found".to_owned());
             return;
         };
+        if self.config.skipped_update_commit.take().is_some() {
+            S::apply_settings(self);
+        }
         let mod_installed = matches!(self.mod_status, ModStatus::Current | ModStatus::Outdated);
         let mut reinstall_into: Vec<GameInstall<S::Game>> = Vec::new();
         if !self.any_game_running && (install_mod || mod_installed) {
@@ -311,6 +325,8 @@ impl<S: Session> Launcher<S> {
         let mod_update_requested = std::mem::take(&mut self.updater.mod_update_requested);
         match result {
             Ok(Some(update)) => {
+                let already_skipped = self.config.skipped_update_commit.as_deref()
+                    == Some(update.manifest.commit.as_str());
                 self.log.push(format!(
                     "update available: {}",
                     update.manifest.build_name()
@@ -320,7 +336,7 @@ impl<S: Session> Launcher<S> {
                     self.start_update_apply(ctx, true);
                 } else if std::mem::take(&mut self.updater.apply_when_found) {
                     self.start_update_apply(ctx, false);
-                } else {
+                } else if !already_skipped {
                     self.updater.open_update_changelog(false);
                 }
             }
