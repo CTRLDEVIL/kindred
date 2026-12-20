@@ -4,10 +4,9 @@ use crate::launcher::Session;
 use crate::palette::{ink, ink_muted, not_ready, ready};
 use crate::parts::{
     ControlLook, LINE_BUTTON_HEIGHT_PX, LineTone, OptionNesting, UpdateLineState, ValueLettering,
-    changelog_box, line_button, option_line, section_heading, update_line, value_line,
+    line_button, option_line, section_heading, update_line, value_line,
 };
 use crate::style::body_font;
-use kindred_launcher_core::update::WhatsNew;
 
 use crate::launcher::{Launcher, UpdateState};
 use crate::platform::{own_build_name, own_channel_label};
@@ -20,10 +19,6 @@ const BUTTONS_LEFT_PX: f32 = 12.0;
 const STATE_TOP_GAP_PX: f32 = 10.0;
 const UPDATE_LINE_INSET_PX: f32 = 12.0;
 const UPDATE_LINE_WIDTH_PX: f32 = 384.0;
-const WHATS_NEW_TOP_GAP_PX: f32 = 14.0;
-const WHATS_NEW_TITLE_TO_BOX_GAP_PX: f32 = 6.0;
-const WHATS_NEW_MAX_HEIGHT_PX: f32 = 220.0;
-const WHATS_NEW_SCROLL_ID: &str = "settings-updates-changelog";
 const CHANGELOG_BUTTON_LABEL: &str = "Changelog";
 const NO_UPDATE_SOURCE_TEXT: &str = "From git: pull and rebuild";
 
@@ -77,37 +72,6 @@ pub(super) fn draw_updates_section<S: Session>(ui: &mut Ui, launcher: &mut Launc
     ui.add_space(BUTTONS_TOP_GAP_PX);
     draw_update_buttons(ui, launcher);
     draw_update_state(ui, launcher);
-    draw_whats_new(ui, launcher);
-}
-
-fn draw_whats_new<S: Session>(ui: &mut Ui, launcher: &Launcher<S>) {
-    let shown = match &launcher.updater.state {
-        UpdateState::Available(update) => Some(WhatsNew::of_update(update)),
-        _ => launcher.updater.whats_new.clone(),
-    };
-    let Some(whats_new) = shown else {
-        return;
-    };
-    let sections = whats_new.sections();
-    if sections.is_empty() {
-        return;
-    }
-    ui.add_space(WHATS_NEW_TOP_GAP_PX);
-    ui.horizontal(|ui| {
-        ui.add_space(BUTTONS_LEFT_PX);
-        ui.label(
-            eframe::egui::RichText::new(whats_new.title())
-                .font(body_font())
-                .color(ink()),
-        );
-    });
-    ui.add_space(WHATS_NEW_TITLE_TO_BOX_GAP_PX);
-    ui.horizontal(|ui| {
-        ui.add_space(BUTTONS_LEFT_PX);
-        ui.vertical(|ui| {
-            changelog_box(ui, WHATS_NEW_SCROLL_ID, WHATS_NEW_MAX_HEIGHT_PX, &sections);
-        });
-    });
 }
 
 fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
@@ -123,6 +87,13 @@ fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         .whats_new
         .as_ref()
         .is_some_and(|whats_new| !whats_new.is_empty());
+    let (changelog_tone, changelog_enabled) = if update_available {
+        (LineTone::Warm, true)
+    } else if has_whats_new {
+        (LineTone::Plain, true)
+    } else {
+        (LineTone::Plain, false)
+    };
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = BUTTON_GAP_PX;
         ui.add_space(BUTTONS_LEFT_PX);
@@ -138,31 +109,21 @@ fn draw_update_buttons<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>) {
         {
             launcher.start_update_check(&ctx);
         }
-        if update_available {
-            if line_button(
-                ui,
-                CHANGELOG_BUTTON_LABEL,
-                LineTone::Warm,
-                LINE_BUTTON_HEIGHT_PX,
-                None,
-                true,
-            )
-            .clicked()
-            {
-                launcher.open_update_changelog(false);
-            }
-        } else if has_whats_new
-            && line_button(
-                ui,
-                CHANGELOG_BUTTON_LABEL,
-                LineTone::Plain,
-                LINE_BUTTON_HEIGHT_PX,
-                None,
-                true,
-            )
-            .clicked()
+        if line_button(
+            ui,
+            CHANGELOG_BUTTON_LABEL,
+            changelog_tone,
+            LINE_BUTTON_HEIGHT_PX,
+            None,
+            changelog_enabled,
+        )
+        .clicked()
         {
-            launcher.open_whats_new_changelog();
+            if update_available {
+                launcher.open_update_changelog(false);
+            } else if has_whats_new {
+                launcher.open_whats_new_changelog();
+            }
         }
     });
 }

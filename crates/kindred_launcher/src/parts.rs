@@ -25,7 +25,7 @@ mod text_control;
 mod update_line;
 mod value_line;
 
-pub use changelog::{changelog_box, draw_changelog_sections};
+pub use changelog::draw_changelog_sections;
 pub use command_button::command_button;
 pub use control_look::ControlLook;
 pub use control_shape::{
