@@ -72,9 +72,17 @@ impl<S: Session> Launcher<S> {
     }
 
     pub fn step_two_copies(&mut self, now_seconds: f64) {
+        let mut any_exited = false;
         for copy in &mut self.two_copies.copies {
+            let was_running = copy.exit.is_none();
             let lines = copy.take_new_lines();
             self.log.extend(lines);
+            if was_running && copy.exit.is_some() {
+                any_exited = true;
+            }
+        }
+        if any_exited {
+            self.dev_log_uploader.mark_session_exit();
         }
         let host_linked = S::own_game_state(self).linked;
         let Some(plan) = self.two_copies.guest.as_mut() else {

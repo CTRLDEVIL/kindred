@@ -7,6 +7,7 @@ pub struct ExtraPath {
     pub folder: &'static str,
     pub pattern: PathBuf,
     pub newest: Option<usize>,
+    pub recursive_pattern: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +23,7 @@ impl ExtraPath {
             folder,
             pattern,
             newest: None,
+            recursive_pattern: None,
         }
     }
 
@@ -30,6 +32,16 @@ impl ExtraPath {
             folder,
             pattern,
             newest: Some(count),
+            recursive_pattern: None,
+        }
+    }
+
+    pub fn recursive_matching(folder: &'static str, dir: PathBuf, pattern: &str) -> Self {
+        Self {
+            folder,
+            pattern: dir,
+            newest: None,
+            recursive_pattern: Some(pattern.to_owned()),
         }
     }
 }

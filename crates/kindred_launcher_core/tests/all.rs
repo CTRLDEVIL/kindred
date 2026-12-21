@@ -8,6 +8,8 @@ mod config_dir_env;
 mod copy_feedback;
 #[path = "custom_launch.rs"]
 mod custom_launch;
+#[path = "dev_log_upload.rs"]
+mod dev_log_upload;
 #[path = "download.rs"]
 mod download;
 #[path = "download_manifest.rs"]

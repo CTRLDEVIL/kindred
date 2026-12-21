@@ -1,5 +1,6 @@
 mod actions;
 mod dev_args;
+mod dev_log_upload;
 mod downloads;
 mod failures;
 mod fetching;
@@ -21,6 +22,7 @@ pub use actions::{
     ActionReport, ledger_path, run_install, run_install_with_payload, run_uninstall,
 };
 pub use dev_args::DevArgs;
+pub use dev_log_upload::DevLogUploader;
 pub use failures::{FailureLines, FailureLog};
 pub use game_search::{GameSearch, GameSearchState};
 pub use payload::{

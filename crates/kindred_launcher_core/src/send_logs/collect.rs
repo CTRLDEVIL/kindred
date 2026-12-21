@@ -97,6 +97,31 @@ fn walk_into(
 }
 
 pub fn expand_extra(extra: &ExtraPath, prefix: &str) -> (Vec<Found>, Vec<Skipped>) {
+    if let Some(recursive_pattern) = &extra.recursive_pattern {
+        let (all_found, mut skipped) = walk_dir(&extra.pattern, prefix, true, &[]);
+        let mut matches: Vec<Found> = all_found
+            .into_iter()
+            .filter(|found| {
+                found
+                    .path
+                    .file_name()
+                    .map(|name| wildcard_match(recursive_pattern, &name.to_string_lossy()))
+                    .unwrap_or(false)
+            })
+            .collect();
+        matches.sort_by(|left, right| {
+            right
+                .modified
+                .cmp(&left.modified)
+                .then_with(|| left.archive_name.cmp(&right.archive_name))
+        });
+        if let Some(newest) = extra.newest {
+            for older in matches.split_off(newest.min(matches.len())) {
+                skipped.push(skip(older.archive_name, "older than the newest"));
+            }
+        }
+        return (matches, skipped);
+    }
     let pattern = &extra.pattern;
     let Some(file_pattern) = pattern.file_name().map(|name| name.to_string_lossy()) else {
         return (Vec::new(), Vec::new());

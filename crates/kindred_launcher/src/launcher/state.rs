@@ -15,8 +15,8 @@ use crate::downloads::DownloadList;
 use crate::game_setup::SetupFlow;
 use crate::home::{BannerArtStore, GameCard, PortraitArtStore, build_card};
 use crate::launcher::{
-    ActionReport, DevArgs, FailureLog, GameSearch, LogUploader, Screen, SendLogs, Session, Updater,
-    ledger_path, run_install_with_payload, run_uninstall,
+    ActionReport, DevArgs, DevLogUploader, FailureLog, GameSearch, LogUploader, Screen, SendLogs,
+    Session, Updater, ledger_path, run_install_with_payload, run_uninstall,
 };
 use crate::lobby::LobbyState;
 use crate::prerequisites::PrerequisiteStep;
@@ -54,6 +54,7 @@ pub struct Launcher<S: Session> {
     pub work: Option<Task<ActionReport>>,
     pub updater: Updater,
     pub log_uploader: LogUploader,
+    pub dev_log_uploader: DevLogUploader,
     pub send_logs: SendLogs,
     pub log_writer: Option<LogWriter>,
     pub log_written: usize,
@@ -120,6 +121,7 @@ impl<S: Session> Launcher<S> {
             work: None,
             updater: Updater::default(),
             log_uploader: LogUploader::new(launcher_started_at),
+            dev_log_uploader: DevLogUploader::new(launcher_started_at),
             send_logs: SendLogs::default(),
             log_writer,
             log_written: 0,
@@ -188,6 +190,7 @@ impl<S: Session> Launcher<S> {
         S::poll_background(self);
         self.step_two_copies(now_seconds);
         self.write_new_log_lines();
+        self.tick_dev_log_upload(ctx);
         if self.log.len() > MAX_LOG_LINES {
             let dropped = self.log.len() - MAX_LOG_LINES;
             self.log.drain(..dropped);

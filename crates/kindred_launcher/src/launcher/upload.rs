@@ -182,7 +182,7 @@ impl<S: Session> Launcher<S> {
         self.log_uploader.task = Some(Task::spawn(move || run_upload(&job), ctx.clone()));
     }
 
-    fn install_id(&mut self) -> String {
+    pub(super) fn install_id(&mut self) -> String {
         if let Some(id) = &self.config.install_id {
             return id.clone();
         }
