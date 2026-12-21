@@ -7,7 +7,8 @@ use kindred_launcher_core::update::{ChangelogSection, short_commit};
 use crate::launcher::{ChangelogPanel, Launcher, Session, UpdateState};
 use crate::palette::{band, hairline, hairline_strong, hard_shadow, not_ready};
 use crate::parts::{
-    LINE_BUTTON_HEIGHT_PX, LineTone, draw_changelog_sections, line_button, section_heading,
+    LINE_BUTTON_HEIGHT_PX, LineTone, draw_changelog_sections, draw_markdown, line_button,
+    section_heading,
 };
 use crate::style::small_font;
 use crate::theme::controls;
@@ -42,6 +43,7 @@ enum PanelAction {
 struct PanelView {
     title: String,
     right_note: Option<String>,
+    raw_changelog: Option<String>,
     sections: Vec<ChangelogSection>,
     offer_update: bool,
     can_apply: bool,
@@ -92,7 +94,13 @@ pub fn draw_update_changelog_panel<S: Session>(ui: &mut Ui, launcher: &mut Launc
                     ScrollArea::vertical()
                         .id_salt(SCROLL_ID)
                         .auto_shrink([false, false])
-                        .show(ui, |ui| draw_changelog_sections(ui, &view.sections));
+                        .show(ui, |ui| {
+                            if let Some(raw) = &view.raw_changelog {
+                                draw_markdown(ui, raw);
+                            } else {
+                                draw_changelog_sections(ui, &view.sections);
+                            }
+                        });
                 });
                 action = draw_footer(ui, footer_rect, &view);
             });
@@ -139,6 +147,7 @@ fn build_panel_view<S: Session>(launcher: &Launcher<S>) -> Option<PanelView> {
             Some(PanelView {
                 title: format!("Update {}", update.manifest.build_name()),
                 right_note: has_version.then(|| short_commit(&update.manifest.commit).to_owned()),
+                raw_changelog: update.manifest.changelog.clone(),
                 sections: update.manifest.changelog_sections(),
                 offer_update: true,
                 can_apply: !blocked,
@@ -149,6 +158,7 @@ fn build_panel_view<S: Session>(launcher: &Launcher<S>) -> Option<PanelView> {
             title: whats_new.title(),
             right_note: (!whats_new.commit.is_empty())
                 .then(|| short_commit(&whats_new.commit).to_owned()),
+            raw_changelog: whats_new.changelog.clone(),
             sections: whats_new.sections(),
             offer_update: false,
             can_apply: false,
@@ -158,7 +168,7 @@ fn build_panel_view<S: Session>(launcher: &Launcher<S>) -> Option<PanelView> {
     }
 }
 
-fn panel_rect_in(viewport: Rect) -> Rect {
+pub(super) fn panel_rect_in(viewport: Rect) -> Rect {
     let max_width = (viewport.width() - 2.0 * PANEL_MARGIN_PX).max(PANEL_MIN_WIDTH_PX);
     let max_height = (viewport.height() - 2.0 * PANEL_MARGIN_PX).max(PANEL_MIN_HEIGHT_PX);
     let size = vec2(
@@ -168,7 +178,7 @@ fn panel_rect_in(viewport: Rect) -> Rect {
     Rect::from_center_size(viewport.center(), size)
 }
 
-fn paint_panel_chrome(ui: &Ui, rect: Rect) {
+pub(super) fn paint_panel_chrome(ui: &Ui, rect: Rect) {
     let style = controls();
     let painter = ui.painter();
     if style.shows_shadow() {

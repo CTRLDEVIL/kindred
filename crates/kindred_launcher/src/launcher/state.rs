@@ -65,6 +65,7 @@ pub struct Launcher<S: Session> {
     pub downloads: DownloadList,
     pub game_setup: SetupFlow,
     pub game_search: GameSearch,
+    pub advanced_panel_open: bool,
     pub session: S,
 }
 
@@ -132,6 +133,7 @@ impl<S: Session> Launcher<S> {
             downloads: DownloadList::default(),
             game_setup: SetupFlow::default(),
             game_search: GameSearch::default(),
+            advanced_panel_open: false,
             session,
         }
     }
@@ -164,6 +166,24 @@ impl<S: Session> Launcher<S> {
 
     pub fn set_setting(&mut self, id: &str, value: SettingValue) {
         self.config.set_setting_for(self.profile, id, value);
+        self.save_config();
+        self.refresh_settings();
+    }
+
+    pub fn open_advanced_panel(&mut self) {
+        self.advanced_panel_open = true;
+    }
+
+    pub fn close_advanced_panel(&mut self) {
+        self.advanced_panel_open = false;
+    }
+
+    pub fn reset_advanced_settings(&mut self) {
+        for field in self.profile.settings() {
+            if field.advanced && field.id != kindred_launcher_core::settings::GAME_DIR_SETTING_ID {
+                self.config.clear_setting_for(self.profile, field.id);
+            }
+        }
         self.save_config();
         self.refresh_settings();
     }

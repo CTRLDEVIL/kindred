@@ -129,6 +129,16 @@ impl<G> SavedConfig<G> {
             .insert(id.to_owned(), value);
     }
 
+    pub fn clear_setting_for<P: GameProfile + ?Sized>(&mut self, profile: &P, id: &str) {
+        let game_id = profile.game_id();
+        if let Some(map) = self.game_settings.get_mut(game_id) {
+            map.remove(id);
+            if map.is_empty() {
+                self.game_settings.remove(game_id);
+            }
+        }
+    }
+
     fn stored_settings<P: GameProfile + ?Sized>(
         &self,
         profile: &P,

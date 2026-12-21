@@ -11,6 +11,7 @@ mod field_line;
 mod grid_ground;
 mod hatching;
 mod line_button;
+mod markdown;
 mod menu_row;
 mod meter_line;
 mod on_off_square;
@@ -39,6 +40,10 @@ pub use field_line::field_line;
 pub use grid_ground::paint_grid_ground;
 pub use hatching::{HATCH_STEP_ALONG_PX, paint_hatching, paint_hatching_shifted};
 pub use line_button::{LINE_BUTTON_HEIGHT_PX, LineTone, line_button};
+pub use markdown::{
+    InlineSpan, MarkdownBlock, draw_markdown, inline_layout_job, parse_inline_markdown,
+    parse_markdown_blocks,
+};
 pub use menu_row::{MenuValue, menu_row};
 pub use meter_line::meter_line;
 pub use on_off_square::on_off_square;

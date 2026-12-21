@@ -1,3 +1,4 @@
+mod advanced_settings;
 mod card_notes;
 mod card_setup;
 mod custom_game;

@@ -4,7 +4,7 @@ use crate::launcher::Launcher;
 use crate::launcher::{Session, SettingsSlot};
 use crate::motion::page_section;
 use crate::pages::settings_downloads::draw_downloads_section;
-use crate::pages::settings_fields::{draw_fields_section, shown_fields};
+use crate::pages::settings_fields::{advanced_fields, draw_fields_section, shown_fields};
 use crate::pages::settings_game::draw_game_section;
 use crate::pages::settings_prerequisites::draw_prerequisites_section;
 use crate::pages::settings_send_logs::draw_send_logs_section;
@@ -37,9 +37,12 @@ pub fn draw_settings<S: Session>(ui: &mut Ui, launcher: &mut Launcher<S>, forms:
                 ui.spacing_mut().item_spacing.y = 0.0;
                 page_section(ui, 0, |ui| draw_game_section(ui, launcher));
                 let fields = shown_fields(launcher);
-                if !fields.is_empty() {
+                let has_advanced = !advanced_fields(launcher).is_empty();
+                if !fields.is_empty() || has_advanced {
                     ui.add_space(SETTINGS_SECTION_GAP_PX);
-                    page_section(ui, 3, |ui| draw_fields_section(ui, launcher, &fields));
+                    page_section(ui, 3, |ui| {
+                        draw_fields_section(ui, launcher, &fields, has_advanced)
+                    });
                 }
                 if !launcher.prerequisites.is_empty() {
                     ui.add_space(SETTINGS_SECTION_GAP_PX);

@@ -8,21 +8,33 @@ use kindred_launcher_core::settings::{
 use crate::launcher::{Launcher, Session};
 use crate::palette::ink_muted;
 use crate::parts::{
-    ControlLook, OptionNesting, StepDirection, fact_line, field_line, option_line, section_heading,
-    stepper_line,
+    ControlLook, LINE_BUTTON_HEIGHT_PX, LineTone, OptionNesting, StepDirection, fact_line,
+    field_line, line_button, option_line, section_heading, stepper_line,
 };
 use crate::style::small_font;
 
 const HEADING_TO_FIELDS_PX: f32 = 8.0;
+const BUTTON_TOP_GAP_PX: f32 = 14.0;
+const BUTTON_LEFT_PX: f32 = 12.0;
+const ADVANCED_BUTTON_LABEL: &str = "Advanced";
 const FIELD_WIDTH_PX: f32 = 360.0;
-const FIELD_EDIT_SALT: &str = "settings-field-edit";
+pub(super) const FIELD_EDIT_SALT: &str = "settings-field-edit";
 
 pub(super) fn shown_fields<S: Session>(launcher: &Launcher<S>) -> Vec<SettingField> {
     launcher
         .profile
         .settings()
         .into_iter()
-        .filter(|field| field.id != GAME_DIR_SETTING_ID)
+        .filter(|field| field.id != GAME_DIR_SETTING_ID && !field.advanced)
+        .collect()
+}
+
+pub(super) fn advanced_fields<S: Session>(launcher: &Launcher<S>) -> Vec<SettingField> {
+    launcher
+        .profile
+        .settings()
+        .into_iter()
+        .filter(|field| field.id != GAME_DIR_SETTING_ID && field.advanced)
         .collect()
 }
 
@@ -30,6 +42,7 @@ pub(super) fn draw_fields_section<S: Session>(
     ui: &mut Ui,
     launcher: &mut Launcher<S>,
     fields: &[SettingField],
+    has_advanced: bool,
 ) {
     section_heading(ui, "Options", None);
     ui.add_space(HEADING_TO_FIELDS_PX);
@@ -39,9 +52,29 @@ pub(super) fn draw_fields_section<S: Session>(
             launcher.set_setting(field.id, changed);
         }
     }
+    if has_advanced {
+        if !fields.is_empty() {
+            ui.add_space(BUTTON_TOP_GAP_PX);
+        }
+        ui.horizontal(|ui| {
+            ui.add_space(BUTTON_LEFT_PX);
+            if line_button(
+                ui,
+                ADVANCED_BUTTON_LABEL,
+                LineTone::Plain,
+                LINE_BUTTON_HEIGHT_PX,
+                None,
+                true,
+            )
+            .clicked()
+            {
+                launcher.open_advanced_panel();
+            }
+        });
+    }
 }
 
-fn draw_field(
+pub(super) fn draw_field(
     ui: &mut Ui,
     game_id: &str,
     field: &SettingField,

@@ -1,15 +1,15 @@
-use eframe::egui::{FontId, RichText, Sense, Stroke, Ui, pos2, vec2};
+use eframe::egui::{RichText, Sense, Ui, pos2, vec2};
 use kindred_launcher_core::update::{ChangelogItem, ChangelogSection};
-use kindred_ui_style::{BODY_FONT_SIZE_PX, CAPS_FONT_SIZE_PX};
+use kindred_ui_style::BODY_FONT_SIZE_PX;
 
-use crate::palette::{hairline, ink, ink_muted};
-use crate::parts::{label_job, paint_square};
-use crate::style::{CAPS_LETTER_SPACING_EM, body_font, strong_family};
+use crate::palette::ink_muted;
+use crate::parts::markdown::{draw_horizontal_rule, draw_markdown_heading, inline_layout_job};
+use crate::parts::paint_square;
+use crate::style::body_font;
 
 const NO_CHANGES_TEXT: &str = "No listed changes";
 const DETAILS_LINK_LABEL: &str = "details";
 const SECTION_GAP_PX: f32 = 12.0;
-const HEADING_TO_RULE_GAP_PX: f32 = 4.0;
 const RULE_TO_ITEMS_GAP_PX: f32 = 6.0;
 const ITEM_GAP_PX: f32 = 5.0;
 const BULLET_GUTTER_PX: f32 = 14.0;
@@ -31,7 +31,7 @@ pub fn draw_changelog_sections(ui: &mut Ui, sections: &[ChangelogSection]) {
             ui.add_space(SECTION_GAP_PX);
         }
         if let Some(heading) = &section.heading {
-            draw_section_heading(ui, heading);
+            draw_markdown_heading(ui, 2, heading);
             ui.add_space(RULE_TO_ITEMS_GAP_PX);
         }
         for (item_index, item) in section.items.iter().enumerate() {
@@ -43,19 +43,12 @@ pub fn draw_changelog_sections(ui: &mut Ui, sections: &[ChangelogSection]) {
     }
 }
 
-fn draw_section_heading(ui: &mut Ui, heading: &str) {
-    let font = FontId::new(CAPS_FONT_SIZE_PX, strong_family());
-    ui.label(label_job(heading, font, ink(), CAPS_LETTER_SPACING_EM));
-    ui.add_space(HEADING_TO_RULE_GAP_PX);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().hline(
-        rect.x_range(),
-        rect.center().y,
-        Stroke::new(1.0, hairline()),
-    );
-}
-
 fn draw_changelog_item(ui: &mut Ui, item: &ChangelogItem) {
+    let trimmed = item.text.trim();
+    if !item.bullet && matches!(trimmed, "---" | "***") {
+        draw_horizontal_rule(ui);
+        return;
+    }
     if !item.bullet {
         draw_item_text(ui, item);
         return;
@@ -81,10 +74,12 @@ fn draw_changelog_item(ui: &mut Ui, item: &ChangelogItem) {
 }
 
 fn draw_item_text(ui: &mut Ui, item: &ChangelogItem) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(&item.text).font(body_font()).color(ink()));
-        if let Some(link) = &item.link {
+    if let Some(link) = &item.link {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(inline_layout_job(&item.text));
             ui.hyperlink_to(DETAILS_LINK_LABEL, link);
-        }
-    });
+        });
+    } else {
+        ui.label(inline_layout_job(&item.text));
+    }
 }
