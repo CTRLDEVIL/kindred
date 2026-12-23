@@ -27,4 +27,15 @@ impl<S, P, Y, X> NetShared<S, P, Y, X> {
     pub fn player(&self, slot: u8) -> Option<&Player<P, Y>> {
         self.players.get(&slot)
     }
+
+    pub fn player_name(&self, slot: u8) -> Option<&str> {
+        self.players.get(&slot).map(|player| player.name.as_str())
+    }
+
+    /// Every other player's slot and name, in slot order.
+    pub fn player_names(&self) -> impl Iterator<Item = (u8, &str)> {
+        self.players
+            .values()
+            .map(|player| (player.slot, player.name.as_str()))
+    }
 }

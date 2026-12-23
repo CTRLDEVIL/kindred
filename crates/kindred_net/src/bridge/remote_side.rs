@@ -1,9 +1,9 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use kindred_wire::{LinkPayload, LobbyPayload, Reject};
+use kindred_wire::{LinkPayload, LobbyPayload, Member, MemberPing, Reject};
 
 use crate::bridge::{Bridge, BridgeGame, ConnectionState, Partner};
-use crate::{LeaveReason, SessionEvent};
+use crate::{LeaveReason, PeerId, SessionEvent};
 
 impl<M: BridgeGame> Bridge<M> {
     pub(super) fn pump_remote(&mut self, now: Instant) {
@@ -19,9 +19,11 @@ impl<M: BridgeGame> Bridge<M> {
 
     fn on_remote_event(&mut self, event: SessionEvent<M>) {
         match event {
-            SessionEvent::PlayerJoined { slot, name, .. } => self.on_partner_joined(slot, name),
+            SessionEvent::PlayerJoined { slot, name, peer } => {
+                self.on_partner_joined(slot, name, peer);
+            }
             SessionEvent::Message { from, message } => {
-                if self.is_partner(from) {
+                if self.partners.contains_key(&from) {
                     self.on_partner_message(from, message);
                 }
             }
@@ -31,7 +33,7 @@ impl<M: BridgeGame> Bridge<M> {
                 body,
                 ..
             } => {
-                if self.is_partner(from) {
+                if self.partners.contains_key(&from) {
                     self.relay_to_game(from, &message, Some(&body));
                 }
             }
@@ -47,7 +49,7 @@ impl<M: BridgeGame> Bridge<M> {
             SessionEvent::RulesChanged(rules) => {
                 self.send_to_game(&M::from_link(LinkPayload::Rules(rules)));
             }
-            SessionEvent::MemberPings(_) => {}
+            SessionEvent::MemberPings(pings) => self.on_member_pings(&pings),
             SessionEvent::PeerRefused { reason, .. } => {
                 self.notes.push(format!("Player refused: {reason:?}"));
             }
@@ -61,54 +63,76 @@ impl<M: BridgeGame> Bridge<M> {
                     self.relay_to_game(from, &message, None);
                 }
             }
-            Ok(payload) => self.lobby_inbox.push(payload),
+            Ok(payload) => self.lobby_inbox.push((from, payload)),
             Err(message) => {
-                self.keep_for_a_late_game(&message);
+                self.keep_for_a_late_game(from, &message);
                 self.relay_to_game(from, &message, None);
             }
         }
     }
 
-    fn is_partner(&self, slot: u8) -> bool {
-        self.partner
-            .as_ref()
-            .is_some_and(|partner| partner.slot == slot)
+    fn on_member_pings(&mut self, pings: &[MemberPing]) {
+        for ping in pings {
+            if ping.slot == 0 {
+                continue;
+            }
+            if let Some(partner) = self.partners.get_mut(&ping.slot) {
+                partner.rtt = Some(Duration::from_millis(u64::from(ping.rtt_ms)));
+            }
+        }
+        self.sync_members();
     }
 
-    fn on_partner_joined(&mut self, slot: u8, name: String) {
+    fn on_partner_joined(&mut self, slot: u8, name: String, peer: PeerId) {
         self.notes.push(format!("{name} joined (slot {slot})"));
-        self.partner = Some(Partner {
+        let was_empty = self.partners.is_empty();
+        self.partners.insert(
             slot,
-            name: name.clone(),
-        });
-        self.status.partner_name = Some(name);
+            Partner {
+                slot,
+                name: name.clone(),
+                peer,
+                rtt: None,
+                direct_path: None,
+            },
+        );
         self.status.state = ConnectionState::Connected;
         self.status.own_slot = self
             .remote
             .as_ref()
             .and_then(|session| session.local_slot());
         self.last_path_info = None;
-        self.share_own_readiness();
-        self.welcome_game();
+        self.sync_members();
+        self.share_own_readiness(slot);
+        if was_empty {
+            self.welcome_game();
+        } else {
+            self.send_to_game(&M::from_link(LinkPayload::Member(Member { slot, name })));
+        }
     }
 
     fn on_partner_left(&mut self, slot: u8, reason: LeaveReason) {
-        let Some(partner) = self.partner.take().filter(|partner| partner.slot == slot) else {
+        let Some(partner) = self.partners.remove(&slot) else {
             return;
         };
-        self.lobby_inbox.clear();
-        self.kept_for_late_game.clear();
+        self.lobby_inbox.retain(|(from, _)| *from != slot);
+        self.kept_for_late_game.retain(|(from, _, _)| *from != slot);
         self.notes
             .push(format!("{} left: {}", partner.name, reason.label()));
-        self.status.partner_name = None;
-        self.status.rtt = None;
-        self.status.direct_path = None;
         let hosting = self
             .remote
             .as_ref()
             .is_some_and(|session| session.local_slot() == Some(0));
         if hosting {
-            self.status.state = ConnectionState::Hosting;
+            self.sync_members();
+            if self.partners.is_empty() {
+                self.status.state = ConnectionState::Hosting;
+            }
+            self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            return;
+        }
+        if slot != 0 {
+            self.sync_members();
             self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
             return;
         }

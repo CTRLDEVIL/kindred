@@ -12,7 +12,7 @@ mod transport;
 #[cfg(feature = "iroh")]
 pub use bridge::iroh_factory;
 pub use bridge::{
-    Bridge, BridgeConfig, BridgeGame, ConnectionState, LinkStatus, TransportFactory,
+    Bridge, BridgeConfig, BridgeGame, ConnectionState, LinkStatus, MemberStatus, TransportFactory,
     loopback_factory,
 };
 pub use datagram::{

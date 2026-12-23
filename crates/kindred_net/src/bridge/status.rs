@@ -12,6 +12,14 @@ pub enum ConnectionState {
     Rejected(RejectReason),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberStatus {
+    pub slot: u8,
+    pub name: String,
+    pub rtt_ms: Option<u32>,
+    pub direct_path: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LinkStatus {
     pub state: ConnectionState,
@@ -20,6 +28,7 @@ pub struct LinkStatus {
     pub own_slot: Option<u8>,
     pub rtt: Option<Duration>,
     pub direct_path: Option<bool>,
+    pub members: Vec<MemberStatus>,
     pub game_linked: bool,
 }
 
@@ -32,6 +41,7 @@ impl Default for LinkStatus {
             own_slot: None,
             rtt: None,
             direct_path: None,
+            members: Vec::new(),
             game_linked: false,
         }
     }

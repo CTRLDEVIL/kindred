@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kindred_launcher::launcher::Launcher;
 use kindred_launcher::lobby::{
-    LaunchRequest, LobbyGame, LobbyLinkView, LobbyTone, SaveEntry, Seat, press_start, step_lobby,
+    LaunchRequest, LobbyGame, LobbyLinkView, LobbyTone, MemberStatus, SaveEntry, Seat, press_start,
+    step_lobby,
 };
 use kindred_launcher::two_copies::CopyRole;
 use kindred_launcher_core::banner_art::SeatFocus;
@@ -42,6 +43,8 @@ thread_local! {
     pub static SEATLESS: Cell<bool> = const { Cell::new(false) };
     pub static NO_PARTNER: Cell<bool> = const { Cell::new(false) };
     pub static GUEST: Cell<bool> = const { Cell::new(false) };
+    pub static MAX_PLAYERS: Cell<usize> = const { Cell::new(2) };
+    pub static MEMBERS: RefCell<Vec<MemberStatus>> = const { RefCell::new(Vec::new()) };
     pub static LAUNCHED: RefCell<Vec<LaunchRequest>> = const { RefCell::new(Vec::new()) };
     pub static INBOX: RefCell<Vec<LobbyPayload>> = const { RefCell::new(Vec::new()) };
 }
@@ -50,6 +53,8 @@ pub fn reset_thread_state() {
     SEATLESS.set(false);
     GUEST.set(false);
     NO_PARTNER.set(false);
+    MAX_PLAYERS.set(2);
+    MEMBERS.take();
     LAUNCHED.take();
     INBOX.take();
 }
@@ -59,6 +64,10 @@ static LAUNCH_ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
 impl LobbyGame for SoloSession {
     fn seats() -> &'static [Seat] {
         if SEATLESS.get() { &[] } else { &SEATS }
+    }
+
+    fn max_players() -> usize {
+        MAX_PLAYERS.get()
     }
 
     fn scan_saves(_launcher: &Launcher<Self>) -> Vec<SaveEntry> {
@@ -100,6 +109,7 @@ impl LobbyGame for SoloSession {
             partner_name: Some("Partner".to_owned()),
             partner_line: (!NO_PARTNER.get()).then(|| "Ready".to_owned()),
             partner_ping_ms: None,
+            members: MEMBERS.with_borrow(Clone::clone),
             game_line: String::new(),
             game_tone: LobbyTone::Plain,
             in_process_pair: false,

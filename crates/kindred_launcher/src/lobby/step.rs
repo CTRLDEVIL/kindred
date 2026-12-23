@@ -32,11 +32,18 @@ pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
         S::take_lobby_inbox(launcher);
         return;
     }
-    let present = view.partner_line.is_some();
+    let present = view.partner_line.is_some() || !view.members.is_empty();
     match (present, launcher.lobby.partner_present) {
         (true, false) => launcher.lobby.partner_arrived(),
         (false, true) => launcher.lobby.partner_gone(),
+        (true, true) if view.members.len() > launcher.lobby.member_count => {
+            launcher.lobby.send_seat = true;
+            launcher.lobby.send_save = true;
+        }
         _ => {}
+    }
+    if present {
+        launcher.lobby.member_count = view.members.len();
     }
     let inbox = S::take_lobby_inbox(launcher);
     if present {

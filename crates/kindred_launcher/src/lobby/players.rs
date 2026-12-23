@@ -1,4 +1,4 @@
-use eframe::egui::{Color32, Rect, Sense, Ui, pos2};
+use eframe::egui::{Align2, Color32, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::banner_art::{SeatCharacter, SeatPicture, seat_pictures};
 
@@ -9,8 +9,9 @@ use crate::lobby::ruled_heading::lobby_heading;
 use crate::lobby::seat_card::{SeatCard, draw_seat_card};
 use crate::lobby::seat_ledger::{PingCell, SeatLedger};
 use crate::lobby::{LobbyGame, LobbyLinkView, LobbyTone, Seat};
-use crate::palette::{ink, not_ready, ready};
-use crate::parts::StepDirection;
+use crate::palette::{hairline, ink, ink_muted, ink_unavailable, not_ready, ready};
+use crate::parts::{StepDirection, caps_galley, paint_label_mark};
+use crate::style::body_font;
 use crate::theme::controls;
 use crate::two_copies::CopyRole;
 
@@ -19,14 +20,34 @@ const HEADING_TO_CARDS_GAP_PX: f32 = 14.0;
 const FRAMED_HEADING_TO_CARDS_GAP_PX: f32 = 16.0;
 const CARD_GAP_PX: f32 = 28.0;
 const PLAYERS_HEADING: &str = "Players";
-const ROLE_NAMES: [&str; PLAYER_COUNT] = ["Host", "Guest"];
+const HOST_ROLE_NAME: &str = "Host";
+const GUEST_ROLE_NAME: &str = "Guest";
+const ROLE_NAMES: [&str; PLAYER_COUNT] = [HOST_ROLE_NAME, GUEST_ROLE_NAME];
 const OPEN_SEAT_TEXT: &str = "Open";
 const WAITING_SEAT_TEXT: &str = "Waiting";
+const ROSTER_SCROLL_SALT: &str = "lobby-players-roster";
+const ROSTER_ROW_HEIGHT_PX: f32 = 36.0;
+const ROSTER_SIDE_PADDING_PX: f32 = 14.0;
+const ROSTER_NUMBER_WIDTH_PX: f32 = 34.0;
+const ROSTER_ROLE_WIDTH_PX: f32 = 64.0;
+const ROSTER_YOU_GAP_PX: f32 = 12.0;
+const ROSTER_YOU_MARK_SIDE_PX: f32 = 6.0;
+const ROSTER_YOU_MARK_GAP_PX: f32 = 7.0;
+const YOU_LABEL: &str = "You";
+const LOCAL_PING_TEXT: &str = "Local";
+const UNKNOWN_PING_TEXT: &str = "-";
 
 struct Occupant {
     seat: Option<u8>,
     name: Option<String>,
     status: Option<(String, Color32)>,
+    ping: PingCell,
+}
+
+struct RosterRow<'a> {
+    role: &'static str,
+    name: &'a str,
+    you: bool,
     ping: PingCell,
 }
 
@@ -38,12 +59,197 @@ fn tone_ink(tone: LobbyTone) -> Color32 {
     }
 }
 
-fn measured_ping(view: &LobbyLinkView) -> PingCell {
-    match view.partner_ping_ms {
+fn ping_cell_for(ping_ms: Option<u32>) -> PingCell {
+    match ping_ms {
         None => PingCell::Unknown,
         Some(0) => PingCell::Local,
         Some(millis) => PingCell::Millis(millis),
     }
+}
+
+fn measured_ping(view: &LobbyLinkView) -> PingCell {
+    ping_cell_for(view.partner_ping_ms)
+}
+
+fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<RosterRow<'a>> {
+    let mut rows = Vec::new();
+    match view.role {
+        CopyRole::Host => {
+            rows.push(RosterRow {
+                role: HOST_ROLE_NAME,
+                name: &view.own_name,
+                you: true,
+                ping: PingCell::Local,
+            });
+            if !view.members.is_empty() {
+                for member in &view.members {
+                    rows.push(RosterRow {
+                        role: GUEST_ROLE_NAME,
+                        name: &member.name,
+                        you: false,
+                        ping: ping_cell_for(member.rtt_ms),
+                    });
+                }
+            } else if partner_present && let Some(name) = view.partner_name.as_deref() {
+                rows.push(RosterRow {
+                    role: GUEST_ROLE_NAME,
+                    name,
+                    you: false,
+                    ping: measured_ping(view),
+                });
+            }
+        }
+        CopyRole::Guest => {
+            let host_member = view.members.iter().find(|member| member.slot == 0);
+            if let Some(host) = host_member {
+                rows.push(RosterRow {
+                    role: HOST_ROLE_NAME,
+                    name: &host.name,
+                    you: false,
+                    ping: PingCell::Local,
+                });
+            } else if partner_present && let Some(name) = view.partner_name.as_deref() {
+                rows.push(RosterRow {
+                    role: HOST_ROLE_NAME,
+                    name,
+                    you: false,
+                    ping: PingCell::Local,
+                });
+            }
+            let own_ping = view
+                .partner_ping_ms
+                .or_else(|| host_member.and_then(|host| host.rtt_ms));
+            rows.push(RosterRow {
+                role: GUEST_ROLE_NAME,
+                name: &view.own_name,
+                you: true,
+                ping: ping_cell_for(own_ping),
+            });
+            for member in view.members.iter().filter(|member| member.slot != 0) {
+                rows.push(RosterRow {
+                    role: GUEST_ROLE_NAME,
+                    name: &member.name,
+                    you: false,
+                    ping: ping_cell_for(member.rtt_ms),
+                });
+            }
+        }
+    }
+    rows
+}
+
+fn draw_member_roster<S: LobbyGame>(
+    ui: &mut Ui,
+    launcher: &Launcher<S>,
+    view: &LobbyLinkView,
+    main: Rect,
+) {
+    let rows = roster_rows(view, launcher.lobby.partner_present);
+    let present = rows.len();
+    let capacity = S::max_players().max(present);
+    lobby_heading(
+        ui,
+        PLAYERS_HEADING,
+        Some(&format!("{present} / {capacity}")),
+    );
+    let frame = lobby_style().card_frame;
+    let heading_gap = frame.map_or(HEADING_TO_CARDS_GAP_PX, |_| FRAMED_HEADING_TO_CARDS_GAP_PX);
+    let list_top = ui.cursor().top() + heading_gap;
+    let list_rect = Rect::from_min_max(pos2(main.left(), list_top), main.right_bottom());
+    let row_height = ROSTER_ROW_HEIGHT_PX * controls().row_height_scale;
+    let padding = ROSTER_SIDE_PADDING_PX * controls().padding_scale;
+    let stroke = Stroke::new(1.0, hairline());
+    ui.scope_builder(UiBuilder::new().max_rect(list_rect), |ui| {
+        ScrollArea::vertical()
+            .id_salt(ROSTER_SCROLL_SALT)
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for (index, row) in rows.iter().enumerate() {
+                    let (rect, _) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), row_height),
+                        Sense::hover(),
+                    );
+                    let painter = ui.painter();
+                    painter.hline(rect.x_range(), rect.top() + 0.5, stroke);
+                    if index + 1 == rows.len() {
+                        painter.hline(rect.x_range(), rect.bottom() - 0.5, stroke);
+                    }
+                    let number = caps_galley(painter, &format!("{:02}", index + 1), ink_muted());
+                    let number_left = rect.left() + padding;
+                    painter.galley(
+                        pos2(number_left, rect.center().y - number.size().y / 2.0),
+                        number,
+                        ink_muted(),
+                    );
+                    let role = caps_galley(painter, row.role, ink_muted());
+                    let role_left = number_left + ROSTER_NUMBER_WIDTH_PX;
+                    painter.galley(
+                        pos2(role_left, rect.center().y - role.size().y / 2.0),
+                        role,
+                        ink_muted(),
+                    );
+                    let name_left = role_left + ROSTER_ROLE_WIDTH_PX;
+                    let name_galley =
+                        painter.layout_no_wrap(row.name.to_owned(), body_font(), ink());
+                    let name_width = name_galley.size().x;
+                    painter.galley(
+                        pos2(name_left, rect.center().y - name_galley.size().y / 2.0),
+                        name_galley,
+                        ink(),
+                    );
+                    if row.you {
+                        let mark_center = pos2(
+                            name_left
+                                + name_width
+                                + ROSTER_YOU_GAP_PX
+                                + ROSTER_YOU_MARK_SIDE_PX / 2.0,
+                            rect.center().y,
+                        );
+                        paint_label_mark(painter, mark_center, ROSTER_YOU_MARK_SIDE_PX, ink());
+                        let you = caps_galley(painter, YOU_LABEL, ink());
+                        painter.galley(
+                            pos2(
+                                mark_center.x
+                                    + ROSTER_YOU_MARK_SIDE_PX / 2.0
+                                    + ROSTER_YOU_MARK_GAP_PX,
+                                rect.center().y - you.size().y / 2.0,
+                            ),
+                            you,
+                            ink(),
+                        );
+                    }
+                    let ping_right = pos2(rect.right() - padding, rect.center().y);
+                    match row.ping {
+                        PingCell::Local => {
+                            let galley = caps_galley(painter, LOCAL_PING_TEXT, ink_muted());
+                            let at = Align2::RIGHT_CENTER
+                                .anchor_size(ping_right, galley.size())
+                                .min;
+                            painter.galley(at, galley, ink_muted());
+                        }
+                        PingCell::Millis(millis) => {
+                            painter.text(
+                                ping_right,
+                                Align2::RIGHT_CENTER,
+                                format!("{millis} ms"),
+                                body_font(),
+                                ink(),
+                            );
+                        }
+                        PingCell::Unknown => {
+                            painter.text(
+                                ping_right,
+                                Align2::RIGHT_CENTER,
+                                UNKNOWN_PING_TEXT,
+                                body_font(),
+                                ink_unavailable(),
+                            );
+                        }
+                    }
+                }
+            });
+    });
 }
 
 fn occupants<S: LobbyGame>(
@@ -109,6 +315,10 @@ pub fn draw_players<S: LobbyGame>(
     view: &LobbyLinkView,
     main: Rect,
 ) {
+    if S::max_players() > PLAYER_COUNT || view.members.len() > 1 {
+        draw_member_roster(ui, launcher, view, main);
+        return;
+    }
     let seats = S::seats();
     let present = 1 + usize::from(launcher.lobby.partner_present);
     lobby_heading(

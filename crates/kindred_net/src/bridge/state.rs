@@ -1,12 +1,13 @@
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use kindred_wire::{
     BuildGate, GameReadiness, LinkPayload, LobbyMessage, LobbyPayload, RejectReason, SessionRules,
 };
 
-use crate::bridge::{ConnectionState, LinkStatus, TransportFactory};
+use crate::bridge::{ConnectionState, LinkStatus, MemberStatus, TransportFactory};
 use crate::{
-    Invite, LinkProgress, LocalLinkTransport, NetError, ProgressBoard, Role, Session,
+    Invite, LinkProgress, LocalLinkTransport, NetError, PeerId, ProgressBoard, Role, Session,
     SessionConfig, Transport,
 };
 
@@ -48,6 +49,9 @@ pub trait BridgeGame: LobbyMessage {
 pub(super) struct Partner {
     pub(super) slot: u8,
     pub(super) name: String,
+    pub(super) peer: PeerId,
+    pub(super) rtt: Option<Duration>,
+    pub(super) direct_path: Option<bool>,
 }
 
 pub struct Bridge<M: BridgeGame> {
@@ -59,7 +63,7 @@ pub struct Bridge<M: BridgeGame> {
     pub(super) name: String,
     pub(super) remote: Option<RemoteSession<M>>,
     pub(super) status: LinkStatus,
-    pub(super) partner: Option<Partner>,
+    pub(super) partners: BTreeMap<u8, Partner>,
     pub(super) notes: Vec<String>,
     pub(super) own_readiness: Option<M>,
     pub(super) progress: ProgressBoard,
@@ -69,8 +73,8 @@ pub struct Bridge<M: BridgeGame> {
     pub(super) last_reject: Option<RejectReason>,
     pub(super) protocol_skew_said: bool,
     pub(super) last_refused: Option<String>,
-    pub(super) lobby_inbox: Vec<LobbyPayload>,
-    pub(super) kept_for_late_game: Vec<(&'static str, M)>,
+    pub(super) lobby_inbox: Vec<(u8, LobbyPayload)>,
+    pub(super) kept_for_late_game: Vec<(u8, &'static str, M)>,
 }
 
 impl<M: BridgeGame> Bridge<M> {
@@ -89,7 +93,7 @@ impl<M: BridgeGame> Bridge<M> {
             name: config.name,
             remote: None,
             status: LinkStatus::default(),
-            partner: None,
+            partners: BTreeMap::new(),
             notes: Vec::new(),
             own_readiness: None,
             progress: ProgressBoard::default(),
@@ -125,12 +129,15 @@ impl<M: BridgeGame> Bridge<M> {
 
     pub fn take_lobby_inbox(&mut self) -> Vec<LobbyPayload> {
         std::mem::take(&mut self.lobby_inbox)
+            .into_iter()
+            .map(|(_, payload)| payload)
+            .collect()
     }
 
     pub fn send_lobby(&mut self, payload: LobbyPayload) {
         let message = M::from_lobby(payload);
         let kind = message.kind_name();
-        let Some(session) = self.remote.as_mut().filter(|_| self.partner.is_some()) else {
+        let Some(session) = self.remote.as_mut().filter(|_| !self.partners.is_empty()) else {
             return;
         };
         if let Err(error) = session.send_relayed(&message) {
@@ -170,7 +177,7 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     pub fn stop(&mut self) {
-        let had_partner = self.partner.is_some();
+        let had_partner = !self.partners.is_empty();
         if let Some(mut session) = self.remote.take() {
             session.close();
         }
@@ -208,7 +215,7 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     pub(super) fn forget_session(&mut self) {
-        self.partner = None;
+        self.partners.clear();
         self.lobby_inbox.clear();
         self.kept_for_late_game.clear();
         self.last_refused = None;
@@ -220,6 +227,26 @@ impl<M: BridgeGame> Bridge<M> {
         self.status.own_slot = None;
         self.status.rtt = None;
         self.status.direct_path = None;
+        self.status.members.clear();
+    }
+
+    pub(super) fn sync_members(&mut self) {
+        self.status.members = self
+            .partners
+            .values()
+            .map(|partner| MemberStatus {
+                slot: partner.slot,
+                name: partner.name.clone(),
+                rtt_ms: partner
+                    .rtt
+                    .map(|rtt| u32::try_from(rtt.as_millis()).unwrap_or(u32::MAX)),
+                direct_path: partner.direct_path.unwrap_or(false),
+            })
+            .collect();
+        let first = self.partners.values().next();
+        self.status.partner_name = first.map(|partner| partner.name.clone());
+        self.status.rtt = first.and_then(|partner| partner.rtt);
+        self.status.direct_path = first.and_then(|partner| partner.direct_path);
     }
 
     fn log_progress(&mut self) {
@@ -268,19 +295,23 @@ impl<M: BridgeGame> Bridge<M> {
         let due = self
             .last_path_info
             .is_none_or(|at| now.saturating_duration_since(at) >= PATH_INFO_INTERVAL);
-        let (Some(session), true) = (self.remote.as_ref(), due) else {
+        if !due || self.partners.is_empty() {
+            return;
+        }
+        let Some(session) = self.remote.as_ref() else {
             return;
         };
-        let Some(peer) = session.ready_peers().first().copied() else {
-            return;
-        };
-        let rtt = session.rtt(peer);
-        let direct = session
-            .transport()
-            .link_stats(peer)
-            .map(|stats| stats.direct);
+        let hosting = session.local_slot() == Some(0);
+        for partner in self.partners.values_mut() {
+            if hosting || partner.slot == 0 {
+                partner.rtt = session.rtt(partner.peer);
+                partner.direct_path = session
+                    .transport()
+                    .link_stats(partner.peer)
+                    .map(|stats| stats.direct);
+            }
+        }
         self.last_path_info = Some(now);
-        self.status.rtt = rtt;
-        self.status.direct_path = direct;
+        self.sync_members();
     }
 }

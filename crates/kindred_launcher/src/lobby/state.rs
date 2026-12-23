@@ -13,6 +13,7 @@ pub struct LobbyState {
     pub start_waits_for_own_game: Option<u8>,
     pub own_game_was_up: bool,
     pub partner_present: bool,
+    pub member_count: usize,
     pub note: Option<String>,
     pub send_seat: bool,
     pub send_save: bool,
@@ -133,6 +134,7 @@ impl LobbyState {
 
     pub fn partner_gone(&mut self) {
         self.partner_present = false;
+        self.member_count = 0;
         self.partner_seat = None;
         self.started = false;
         self.start_waits_for_own_game = None;

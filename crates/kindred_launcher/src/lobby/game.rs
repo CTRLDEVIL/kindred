@@ -1,3 +1,4 @@
+use kindred_net::MemberStatus;
 use kindred_wire::LobbyPayload;
 
 use crate::launcher::{Launcher, Session};
@@ -21,6 +22,7 @@ pub struct LobbyLinkView {
     pub partner_name: Option<String>,
     pub partner_line: Option<String>,
     pub partner_ping_ms: Option<u32>,
+    pub members: Vec<MemberStatus>,
     pub game_line: String,
     pub game_tone: LobbyTone,
     pub in_process_pair: bool,
@@ -36,6 +38,10 @@ pub struct LaunchRequest {
 
 pub trait LobbyGame: Session {
     fn seats() -> &'static [Seat];
+
+    fn max_players() -> usize {
+        2
+    }
 
     fn bundled_portrait(_character_id: &str) -> Option<&'static [u8]> {
         None

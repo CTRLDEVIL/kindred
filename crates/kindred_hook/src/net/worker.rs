@@ -61,7 +61,7 @@ impl<G: NetGame, T: Transport> Worker<G, T> {
     pub(super) fn run(
         mut self,
         snapshots: &Receiver<G::Snapshot>,
-        relays: &Receiver<G::Message>,
+        relays: &Receiver<(Option<u8>, G::Message)>,
         launcher_messages: &Receiver<G::Message>,
     ) {
         lock_shared::<G>(&self.shared).link_port = Some(self.link.port);
@@ -304,19 +304,32 @@ impl<G: NetGame, T: Transport> Worker<G, T> {
         }
     }
 
-    fn send_relayed(&mut self, relays: &Receiver<G::Message>) {
-        let (anyone_in_play, envelope) = {
+    fn send_relayed(&mut self, relays: &Receiver<(Option<u8>, G::Message)>) {
+        let queued: Vec<(Option<u8>, G::Message)> = relays.try_iter().collect();
+        if queued.is_empty() || !self.wants_snapshots.load(Ordering::Relaxed) {
+            return;
+        }
+        let (local_slot, in_play_slots) = {
             let shared = lock_shared::<G>(&self.shared);
-            let anyone_in_play = shared
+            let in_play_slots: Vec<u8> = shared
                 .others()
-                .any(|player| G::player_in_play(&player.watch));
-            (anyone_in_play, own_envelope_of(&shared))
+                .filter(|player| G::player_in_play(&player.watch))
+                .map(|player| player.slot)
+                .collect();
+            (shared.local_slot.unwrap_or(0), in_play_slots)
         };
-        let connected = self.wants_snapshots.load(Ordering::Relaxed) && anyone_in_play;
-        for message in relays.try_iter() {
-            if !connected {
+        for (to, message) in queued {
+            let deliverable = match to {
+                None => !in_play_slots.is_empty(),
+                Some(target) => in_play_slots.contains(&target),
+            };
+            if !deliverable {
                 continue;
             }
+            let envelope = Envelope {
+                from: local_slot,
+                to,
+            };
             let bytes = match encode_enveloped(&envelope, &message) {
                 Ok(bytes) => bytes,
                 Err(error) => {

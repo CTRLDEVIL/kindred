@@ -31,7 +31,7 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     fn on_game_payload(&mut self, payload: &[u8]) {
-        let (_, message, extra) = match decode_enveloped_ignoring_trailing::<M>(payload) {
+        let (envelope, message, extra) = match decode_enveloped_ignoring_trailing::<M>(payload) {
             Ok(framed) => framed,
             Err(error) => {
                 self.note_refused("undecodable game message", &error);
@@ -47,16 +47,16 @@ impl<M: BridgeGame> Bridge<M> {
         if message.game_readiness().is_some() {
             self.own_readiness = Some(message.clone());
         }
-        let Some(session) = self.remote.as_mut().filter(|_| self.partner.is_some()) else {
+        let Some(session) = self.remote.as_mut().filter(|_| !self.partners.is_empty()) else {
             return;
         };
         let kind = message.kind_name();
-        let sent = if extra > 0 {
-            session.send_unchanged(None, &message, &payload[ENVELOPE_BYTES..])
-        } else if message.ordered_tick().is_some() {
-            session.send_ordered(&message)
-        } else {
-            session.send_relayed(&message)
+        let sent = match (envelope.to, extra > 0, message.ordered_tick().is_some()) {
+            (to, true, _) => session.send_unchanged(to, &message, &payload[ENVELOPE_BYTES..]),
+            (Some(target), false, true) => session.send_ordered_to(target, &message),
+            (Some(target), false, false) => session.send_relayed_to(target, &message),
+            (None, false, true) => session.send_ordered(&message),
+            (None, false, false) => session.send_relayed(&message),
         };
         if let Err(error) = sent {
             self.note_refused(kind, &error);
@@ -64,17 +64,20 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     pub(super) fn welcome_game(&mut self) {
-        let Some(partner) = self.partner.clone() else {
+        if self.partners.is_empty() {
             if let Some(reason) = self.last_reject {
                 self.send_to_game(&M::from_link(LinkPayload::Reject(Reject { reason })));
             }
             return;
-        };
+        }
         let own_slot = self.own_slot();
         let host_name = if own_slot == 0 {
             self.name.clone()
         } else {
-            partner.name.clone()
+            self.partners
+                .get(&0)
+                .map(|host| host.name.clone())
+                .unwrap_or_default()
         };
         let rules = self
             .remote
@@ -86,35 +89,44 @@ impl<M: BridgeGame> Bridge<M> {
             host_name,
             rules,
         })));
-        self.send_to_game(&M::from_link(LinkPayload::Member(Member {
-            slot: partner.slot,
-            name: partner.name,
-        })));
-    }
-
-    fn replay_the_partners_kept_messages(&mut self) {
-        let Some(partner) = self.partner.as_ref().map(|partner| partner.slot) else {
-            return;
-        };
-        for (kind, message) in self.kept_for_late_game.clone() {
-            self.notes.push(format!(
-                "gave your game the partner's {kind} it missed while it was starting"
-            ));
-            self.relay_to_game(partner, &message, None);
+        let members: Vec<(u8, String)> = self
+            .partners
+            .values()
+            .map(|partner| (partner.slot, partner.name.clone()))
+            .collect();
+        for (slot, name) in members {
+            self.send_to_game(&M::from_link(LinkPayload::Member(Member { slot, name })));
         }
     }
 
-    pub(super) fn keep_for_a_late_game(&mut self, message: &M) {
+    fn replay_the_partners_kept_messages(&mut self) {
+        if self.partners.is_empty() {
+            return;
+        }
+        for (from, kind, message) in self.kept_for_late_game.clone() {
+            self.notes.push(format!(
+                "gave your game the partner's {kind} it missed while it was starting"
+            ));
+            self.relay_to_game(from, &message, None);
+        }
+    }
+
+    pub(super) fn keep_for_a_late_game(&mut self, from: u8, message: &M) {
         if message.clears_kept_messages() {
-            self.kept_for_late_game.clear();
+            self.kept_for_late_game
+                .retain(|(sender, _, _)| *sender != from);
         }
         if !message.keep_for_late_game() {
             return;
         }
         let kind = message.kind_name();
-        match self.kept_for_late_game.iter_mut().find(|(k, _)| *k == kind) {
-            Some((_, kept)) => *kept = message.clone(),
-            None => self.kept_for_late_game.push((kind, message.clone())),
+        match self
+            .kept_for_late_game
+            .iter_mut()
+            .find(|(sender, k, _)| *sender == from && *k == kind)
+        {
+            Some((_, _, kept)) => *kept = message.clone(),
+            None => self.kept_for_late_game.push((from, kind, message.clone())),
         }
     }
 
@@ -146,12 +158,12 @@ impl<M: BridgeGame> Bridge<M> {
         let _ = self.link.send(LINK_GAME_PEER, channel, &bytes);
     }
 
-    pub(super) fn share_own_readiness(&mut self) {
+    pub(super) fn share_own_readiness(&mut self, slot: u8) {
         let (Some(readiness), Some(session)) = (self.own_readiness.clone(), self.remote.as_mut())
         else {
             return;
         };
-        let _ = session.send_relayed(&readiness);
+        let _ = session.send_relayed_to(slot, &readiness);
     }
 
     fn check_game_protocol(&mut self, game_protocol: u16) {

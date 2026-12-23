@@ -21,6 +21,7 @@ mod ticket_bar;
 pub use entries::{GlyphStrokes, LobbyMeter, LobbyOption, SaveEntry, Seat};
 pub use game::{LaunchRequest, LobbyGame, LobbyLinkView, LobbyTone};
 pub use game_line::own_game_line;
+pub use kindred_net::MemberStatus;
 pub use page::draw_lobby_page;
 pub use state::LobbyState;
 pub use step::{press_start, refresh_lobby_saves, step_lobby};

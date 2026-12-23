@@ -792,3 +792,123 @@ fn a_worker_tells_the_launcher_its_protocol_when_the_link_comes_up() {
         told
     }));
 }
+
+#[test]
+fn addressed_relayed_messages_stamp_the_target_slot_and_require_that_player_in_play() {
+    let mut linked = LinkedWorker::with_players(
+        THREE_PLAYER_RULES,
+        &[(B_SLOT, B_GUARD_NAME), (C_SLOT, C_GUARD_NAME)],
+    );
+    linked.send(B_SLOT, &LanternMessage::InPlay);
+    assert!(wait_until(|| {
+        linked
+            .worker
+            .view()
+            .player(B_SLOT)
+            .is_some_and(|player| player.watch.in_play)
+    }));
+
+    linked
+        .worker
+        .send_relayed_to(C_SLOT, LanternMessage::Wave { x: 11 });
+    linked
+        .worker
+        .send_relayed_to(B_SLOT, LanternMessage::Wave { x: 22 });
+    linked.worker.send_relayed(LanternMessage::Wave { x: 33 });
+
+    let mut seen = Vec::new();
+    for nonce in [FIRST_FLUSH_NONCE, SECOND_FLUSH_NONCE] {
+        linked
+            .worker
+            .send_to_launcher(LanternMessage::Ping(Ping { nonce }));
+        assert!(wait_until(|| {
+            let mut flushed = false;
+            for (envelope, message) in linked.received() {
+                match message {
+                    LanternMessage::Wave { x } => seen.push((envelope, x)),
+                    LanternMessage::Ping(ping) if ping.nonce == nonce => flushed = true,
+                    _ => {}
+                }
+            }
+            flushed
+        }));
+    }
+    assert_eq!(
+        seen,
+        vec![
+            (
+                Envelope {
+                    from: A_SLOT,
+                    to: Some(B_SLOT)
+                },
+                22
+            ),
+            (
+                Envelope {
+                    from: A_SLOT,
+                    to: None
+                },
+                33
+            ),
+        ]
+    );
+
+    linked.send(C_SLOT, &LanternMessage::InPlay);
+    assert!(wait_until(|| {
+        linked
+            .worker
+            .view()
+            .player(C_SLOT)
+            .is_some_and(|player| player.watch.in_play)
+    }));
+    linked
+        .worker
+        .send_relayed_to(C_SLOT, LanternMessage::Wave { x: 44 });
+    let mut to_c = Vec::new();
+    assert!(wait_until(|| {
+        for (envelope, message) in linked.received() {
+            if let LanternMessage::Wave { x } = message {
+                to_c.push((envelope, x));
+            }
+        }
+        !to_c.is_empty()
+    }));
+    assert_eq!(
+        to_c,
+        vec![(
+            Envelope {
+                from: A_SLOT,
+                to: Some(C_SLOT)
+            },
+            44
+        )]
+    );
+}
+
+#[test]
+fn player_names_track_joins_and_departures_in_slot_order() {
+    let mut linked = LinkedWorker::with_players(
+        THREE_PLAYER_RULES,
+        &[(C_SLOT, C_GUARD_NAME), (B_SLOT, B_GUARD_NAME)],
+    );
+    let view = linked.worker.view();
+    assert_eq!(view.player_name(B_SLOT), Some(B_GUARD_NAME));
+    assert_eq!(view.player_name(C_SLOT), Some(C_GUARD_NAME));
+    assert_eq!(view.player_name(A_SLOT), None);
+    assert_eq!(
+        view.player_names().collect::<Vec<_>>(),
+        vec![(B_SLOT, B_GUARD_NAME), (C_SLOT, C_GUARD_NAME)]
+    );
+
+    linked.send(B_SLOT, &LanternMessage::MemberLeft { slot: B_SLOT });
+    assert!(wait_until(|| linked
+        .worker
+        .view()
+        .player_name(B_SLOT)
+        .is_none()));
+    let view = linked.worker.view();
+    assert_eq!(
+        view.player_names().collect::<Vec<_>>(),
+        vec![(C_SLOT, C_GUARD_NAME)]
+    );
+}

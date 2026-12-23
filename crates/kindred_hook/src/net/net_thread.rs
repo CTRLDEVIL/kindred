@@ -15,7 +15,7 @@ use crate::relay::RelayInbox;
 
 pub struct NetThread<G: NetGame> {
     snapshots: Sender<G::Snapshot>,
-    relay_outbox: Sender<G::Message>,
+    relay_outbox: Sender<(Option<u8>, G::Message)>,
     launcher_outbox: Sender<G::Message>,
     relay_inbox: Arc<RelayInbox<G::Message>>,
     shared: SharedNetOf<G>,
@@ -59,9 +59,14 @@ impl<G: NetGame> NetThread<G> {
         let _ = self.snapshots.send(snapshot);
     }
 
-    /// Queues a game message for the other player; dropped unless another player is in play.
+    /// Queues a game message for the other players; dropped unless another player is in play.
     pub fn send_relayed(&self, message: G::Message) {
-        let _ = self.relay_outbox.send(message);
+        let _ = self.relay_outbox.send((None, message));
+    }
+
+    /// Queues a game message for one player by slot; dropped unless that player is in play.
+    pub fn send_relayed_to(&self, to: u8, message: G::Message) {
+        let _ = self.relay_outbox.send((Some(to), message));
     }
 
     /// Removes and returns the waiting game messages `wanted` accepts, oldest first; others stay queued.

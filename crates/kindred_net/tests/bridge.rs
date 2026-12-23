@@ -22,6 +22,7 @@ const OTHER_BUILD: BuildGate = BuildGate {
     size_of_image: 9,
 };
 const TWO_PLAYERS: u8 = 2;
+const SIXTEEN_PLAYERS: u8 = 16;
 const WAIT_LIMIT: Duration = Duration::from_secs(10);
 const SETTLE_STEPS: usize = 40;
 const CLOCK_STEP: Duration = Duration::from_millis(50);
@@ -30,6 +31,11 @@ const HOST_STILL_WAITING_AFTER: Duration = Duration::from_secs(29);
 const RULES: SessionRules = SessionRules {
     mode: 0,
     max_players: TWO_PLAYERS,
+    map: 0,
+};
+const MULTI_RULES: SessionRules = SessionRules {
+    mode: 0,
+    max_players: SIXTEEN_PLAYERS,
     map: 0,
 };
 
@@ -62,7 +68,7 @@ type Older = Msg<3>;
 
 impl<const VERSION: u16> GameMessage for Msg<VERSION> {
     const PROTOCOL_VERSION: u16 = VERSION;
-    const MAX_PLAYERS: u8 = TWO_PLAYERS;
+    const MAX_PLAYERS: u8 = SIXTEEN_PLAYERS;
     const ALPN: &'static [u8] = b"bridge-test/1";
     const ENV_PREFIXES: EnvPrefixes = EnvPrefixes {
         current: "TEST_",
@@ -127,6 +133,13 @@ impl<const VERSION: u16> GameMessage for Msg<VERSION> {
             Msg::Position { tick, .. } | Msg::Step { tick } => Some(*tick),
             _ => None,
         }
+    }
+
+    fn forwarded_to_other_guests(&self) -> bool {
+        matches!(
+            self,
+            Msg::Chat(_) | Msg::Note(_) | Msg::Load(_) | Msg::Position { .. }
+        )
     }
 
     fn validate(&self) -> Result<(), WireError> {
@@ -238,7 +251,15 @@ impl Game {
     }
 
     fn send(&mut self, message: &Msg<4>) {
-        let frame = encode_enveloped(&Envelope { from: 0, to: None }, message).expect("encodes");
+        self.send_enveloped(None, message);
+    }
+
+    fn send_to(&mut self, to: u8, message: &Msg<4>) {
+        self.send_enveloped(Some(to), message);
+    }
+
+    fn send_enveloped(&mut self, to: Option<u8>, message: &Msg<4>) {
+        let frame = encode_enveloped(&Envelope { from: 0, to }, message).expect("encodes");
         let channel = if message.is_latest_wins() {
             Channel::UnreliableLatest
         } else {
@@ -251,6 +272,13 @@ impl Game {
 
     fn got(&self, message: &Msg<4>) -> usize {
         self.seen.iter().filter(|(_, _, m)| m == message).count()
+    }
+
+    fn got_from(&self, from: u8, message: &Msg<4>) -> usize {
+        self.seen
+            .iter()
+            .filter(|(sender, _, m)| *sender == from && m == message)
+            .count()
     }
 }
 
@@ -689,4 +717,292 @@ fn a_hosting_bridge_does_not_replay_the_last_partners_messages_to_the_next_partn
     }));
     settle_polling(&mut clock, &mut host, &mut guest, &mut late);
     assert_eq!(late.got(&Msg::Note("previous partner".to_owned())), 0);
+}
+
+fn multi_bridge(net: &LoopbackNetwork, name: &str) -> Bridge<Current> {
+    Bridge::open(
+        loopback_factory(net),
+        BridgeConfig {
+            build: BUILD,
+            rules: MULTI_RULES,
+            name: name.to_owned(),
+        },
+    )
+    .expect("opens")
+}
+
+fn wait_many(
+    clock: &mut Clock,
+    bridges: &mut [Bridge<Current>],
+    mut done: impl FnMut(&mut [Bridge<Current>]) -> bool,
+) -> bool {
+    let deadline = Instant::now() + WAIT_LIMIT;
+    while Instant::now() < deadline {
+        let now = clock.step();
+        for bridge in bridges.iter_mut() {
+            bridge.pump(now);
+        }
+        if done(bridges) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    false
+}
+
+fn settle_many(clock: &mut Clock, bridges: &mut [Bridge<Current>], games: &mut [Game]) {
+    for _ in 0..SETTLE_STEPS {
+        let now = clock.step();
+        for bridge in bridges.iter_mut() {
+            bridge.pump(now);
+        }
+        for game in games.iter_mut() {
+            game.poll();
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn connect_multi(
+    clock: &mut Clock,
+    net: &LoopbackNetwork,
+    guest_count: usize,
+) -> Vec<Bridge<Current>> {
+    let mut bridges = Vec::with_capacity(guest_count + 1);
+    let mut host = multi_bridge(net, "Host");
+    let ticket = host.host().expect("hosts");
+    bridges.push(host);
+    for index in 1..=guest_count {
+        let mut guest = multi_bridge(net, &format!("Guest{index}"));
+        guest.join(&ticket).expect("joins");
+        bridges.push(guest);
+        let expected_others = index;
+        assert!(wait_many(clock, &mut bridges, |all| {
+            all.iter().all(|bridge| {
+                bridge.status().state == ConnectionState::Connected
+                    && bridge.status().members.len() == expected_others
+            })
+        }));
+    }
+    bridges
+}
+
+#[test]
+fn host_and_four_guests_join_without_overwriting_and_sixteen_slots_fill_to_capacity() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let bridges = connect_multi(&mut clock, &net, 4);
+    let host_members: Vec<(u8, &str)> = bridges[0]
+        .status()
+        .members
+        .iter()
+        .map(|member| (member.slot, member.name.as_str()))
+        .collect();
+    assert_eq!(
+        host_members,
+        vec![(1, "Guest1"), (2, "Guest2"), (3, "Guest3"), (4, "Guest4")]
+    );
+    assert_eq!(bridges[0].status().partner_name.as_deref(), Some("Guest1"));
+    for (index, guest) in bridges.iter().enumerate().skip(1) {
+        assert_eq!(guest.status().own_slot, Some(index as u8));
+        assert_eq!(guest.status().partner_name.as_deref(), Some("Host"));
+        assert_eq!(guest.status().members.len(), 4);
+        assert_eq!(guest.status().members[0].slot, 0);
+        assert_eq!(guest.status().members[0].name, "Host");
+    }
+
+    let full_net = LoopbackNetwork::new();
+    let mut full = connect_multi(&mut clock, &full_net, 15);
+    assert_eq!(full[0].status().members.len(), 15);
+    let slots: Vec<u8> = full[0].status().members.iter().map(|m| m.slot).collect();
+    assert_eq!(slots, (1..=15).collect::<Vec<u8>>());
+
+    let ticket = full[0].status().ticket.clone().expect("ticket");
+    let mut overflow = multi_bridge(&full_net, "Overflow");
+    overflow.join(&ticket).expect("joins");
+    full.push(overflow);
+    assert!(wait_many(&mut clock, &mut full, |all| {
+        all.last().expect("overflow").status().state
+            == ConnectionState::Rejected(RejectReason::SessionFull)
+    }));
+}
+
+#[test]
+fn broadcast_and_addressed_game_messages_route_through_bridge() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let mut bridges = connect_multi(&mut clock, &net, 3);
+    let mut games: Vec<Game> = bridges
+        .iter()
+        .map(|bridge| Game::attach(bridge.port()))
+        .collect();
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        for game in &mut games {
+            game.poll();
+        }
+        games.iter().all(|game| game.attached)
+    }));
+
+    let all_chat = Msg::Chat("everyone".to_owned());
+    let only_two_chat = Msg::Chat("just two".to_owned());
+    let only_two_step = Msg::Step { tick: 7 };
+    let guest_to_three = Msg::Chat("from one to three".to_owned());
+    let guest_broadcast = Msg::Chat("from one to all".to_owned());
+
+    games[0].send(&all_chat);
+    games[0].send_to(2, &only_two_chat);
+    games[0].send_to(2, &only_two_step);
+    games[1].send_to(3, &guest_to_three);
+    games[1].send(&guest_broadcast);
+
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        for game in &mut games {
+            game.poll();
+        }
+        games[1].got_from(0, &all_chat) == 1
+            && games[2].got_from(0, &all_chat) == 1
+            && games[3].got_from(0, &all_chat) == 1
+            && games[2].got_from(0, &only_two_chat) == 1
+            && games[2].got_from(0, &only_two_step) == 1
+            && games[3].got_from(1, &guest_to_three) == 1
+            && games[0].got_from(1, &guest_broadcast) == 1
+            && games[2].got_from(1, &guest_broadcast) == 1
+            && games[3].got_from(1, &guest_broadcast) == 1
+    }));
+    settle_many(&mut clock, &mut bridges, &mut games);
+
+    assert_eq!(games[1].got(&only_two_chat), 0);
+    assert_eq!(games[3].got(&only_two_chat), 0);
+    assert_eq!(games[1].got(&only_two_step), 0);
+    assert_eq!(games[3].got(&only_two_step), 0);
+    assert_eq!(games[0].got(&guest_to_three), 0);
+    assert_eq!(games[2].got(&guest_to_three), 0);
+}
+
+#[test]
+fn late_joining_game_receives_all_members_and_per_sender_kept_messages() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let mut bridges = connect_multi(&mut clock, &net, 3);
+    let mut senders: Vec<Game> = bridges[0..3]
+        .iter()
+        .map(|bridge| Game::attach(bridge.port()))
+        .collect();
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        for game in &mut senders {
+            game.poll();
+        }
+        senders.iter().all(|game| game.attached)
+    }));
+
+    senders[0].send(&Msg::Note("host note".to_owned()));
+    senders[1].send(&Msg::Note("old guest1 note".to_owned()));
+    senders[1].send(&Msg::Load(42));
+    senders[2].send(&Msg::Note("guest2 note".to_owned()));
+    settle_many(&mut clock, &mut bridges, &mut senders);
+
+    let mut late = Game::attach(bridges[3].port());
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        late.poll();
+        late.got_from(0, &Msg::Note("host note".to_owned())) == 1
+            && late.got_from(1, &Msg::Load(42)) == 1
+            && late.got_from(2, &Msg::Note("guest2 note".to_owned())) == 1
+    }));
+    let mut late_slice = [late];
+    settle_many(&mut clock, &mut bridges, &mut late_slice);
+    let late = &late_slice[0];
+
+    let announced_members: Vec<(u8, String)> = late
+        .seen
+        .iter()
+        .filter_map(|(_, _, message)| match message {
+            Msg::Member(member) => Some((member.slot, member.name.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        announced_members,
+        vec![
+            (0, "Host".to_owned()),
+            (1, "Guest1".to_owned()),
+            (2, "Guest2".to_owned()),
+        ]
+    );
+    assert!(late.seen.iter().any(|(_, _, message)| {
+        matches!(message, Msg::Welcome(w) if w.slot == 3 && w.host_name == "Host")
+    }));
+    assert_eq!(late.got(&Msg::Note("old guest1 note".to_owned())), 0);
+}
+
+#[test]
+fn guest_leaving_keeps_other_peers_alive_and_host_leaving_tears_down_guests() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let mut bridges = connect_multi(&mut clock, &net, 3);
+    let mut games: Vec<Game> = bridges
+        .iter()
+        .map(|bridge| Game::attach(bridge.port()))
+        .collect();
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        for game in &mut games {
+            game.poll();
+        }
+        games.iter().all(|game| game.attached)
+    }));
+
+    bridges[2].stop();
+    assert!(wait_many(&mut clock, &mut bridges, |all| {
+        for game in &mut games {
+            game.poll();
+        }
+        all[0].status().members.len() == 2
+            && all[1].status().members.len() == 2
+            && all[3].status().members.len() == 2
+            && games[0].got(&Msg::MemberLeft { slot: 2 }) == 1
+            && games[1].got(&Msg::MemberLeft { slot: 2 }) == 1
+            && games[3].got(&Msg::MemberLeft { slot: 2 }) == 1
+    }));
+    assert_eq!(bridges[0].status().state, ConnectionState::Connected);
+    assert_eq!(bridges[1].status().state, ConnectionState::Connected);
+    assert_eq!(bridges[3].status().state, ConnectionState::Connected);
+    assert_eq!(
+        bridges[0]
+            .status()
+            .members
+            .iter()
+            .map(|m| m.slot)
+            .collect::<Vec<_>>(),
+        vec![1, 3]
+    );
+    assert_eq!(
+        bridges[1]
+            .status()
+            .members
+            .iter()
+            .map(|m| m.slot)
+            .collect::<Vec<_>>(),
+        vec![0, 3]
+    );
+
+    let still_alive = Msg::Chat("still here".to_owned());
+    games[1].send_to(3, &still_alive);
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        for game in &mut games {
+            game.poll();
+        }
+        games[3].got_from(1, &still_alive) == 1
+    }));
+
+    bridges[0].stop();
+    assert!(wait_many(&mut clock, &mut bridges, |all| {
+        for game in &mut games {
+            game.poll();
+        }
+        matches!(&all[1].status().state, ConnectionState::Failed(text) if text.starts_with("Host left"))
+            && matches!(&all[3].status().state, ConnectionState::Failed(text) if text.starts_with("Host left"))
+            && games[1].got(&Msg::Bye) == 1
+            && games[3].got(&Msg::Bye) == 1
+    }));
+    assert!(bridges[1].status().members.is_empty());
+    assert!(bridges[3].status().members.is_empty());
 }
