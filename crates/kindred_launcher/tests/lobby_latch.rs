@@ -45,6 +45,7 @@ thread_local! {
     pub static HOST_IN_GAME: Cell<bool> = const { Cell::new(false) };
     pub static NO_PARTNER: Cell<bool> = const { Cell::new(false) };
     pub static GUEST: Cell<bool> = const { Cell::new(false) };
+    pub static LINK_OPEN: Cell<bool> = const { Cell::new(true) };
     pub static MAX_PLAYERS: Cell<usize> = const { Cell::new(2) };
     pub static MEMBERS: RefCell<Vec<MemberStatus>> = const { RefCell::new(Vec::new()) };
     pub static LAUNCHED: RefCell<Vec<LaunchRequest>> = const { RefCell::new(Vec::new()) };
@@ -57,6 +58,7 @@ pub fn reset_thread_state() {
     DROP_IN_OUT.set(false);
     HOST_IN_GAME.set(false);
     GUEST.set(false);
+    LINK_OPEN.set(true);
     NO_PARTNER.set(false);
     MAX_PLAYERS.set(2);
     MEMBERS.take();
@@ -106,6 +108,9 @@ impl LobbyGame for SoloSession {
     }
 
     fn link_view(_launcher: &Launcher<Self>) -> Option<LobbyLinkView> {
+        if !LINK_OPEN.get() {
+            return None;
+        }
         Some(LobbyLinkView {
             role: if GUEST.get() {
                 CopyRole::Guest

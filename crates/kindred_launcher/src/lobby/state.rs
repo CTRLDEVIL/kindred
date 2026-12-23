@@ -21,6 +21,7 @@ pub struct LobbyState {
     pub pending_start: Option<LaunchRequest>,
     pub seatless: bool,
     pub drop_in_out: bool,
+    pub last_role: Option<CopyRole>,
 }
 
 impl LobbyState {
@@ -163,6 +164,7 @@ impl LobbyState {
         self.started = false;
         self.own_game_was_up = false;
         self.start_waits_for_own_game = None;
+        self.last_role = None;
     }
 
     fn seats_distinct(&self) -> bool {

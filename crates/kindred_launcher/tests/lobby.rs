@@ -160,8 +160,8 @@ mod drop_in_out {
     use kindred_wire::{LOBBY_MODE_NEW_GAME, LobbyPayload, LobbyStart};
 
     use crate::lobby_latch::{
-        DROP_IN_OUT, GUEST, HOST_IN_GAME, INBOX, LAUNCHED, MAX_PLAYERS, MEMBERS, NO_PARTNER,
-        SEATLESS, SENT, reset_thread_state,
+        DROP_IN_OUT, GUEST, HOST_IN_GAME, INBOX, LAUNCHED, LINK_OPEN, MAX_PLAYERS, MEMBERS,
+        NO_PARTNER, SEATLESS, SENT, reset_thread_state,
     };
     use crate::one_game::solo_launcher;
 
@@ -319,6 +319,104 @@ mod drop_in_out {
             });
         });
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn guest_game_stops_when_host_exits_and_can_rejoin_when_host_returns() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        GUEST.set(true);
+        HOST_IN_GAME.set(true);
+        MEMBERS.with_borrow_mut(|members| members.push(member(0, "Host", true)));
+
+        let mut guest = solo_launcher();
+        step_lobby(&mut guest);
+        press_join_game(&mut guest);
+        assert!(guest.lobby.started);
+        assert!(guest.two_copies.games_started);
+        assert_eq!(LAUNCHED.take().len(), 1);
+
+        guest.session.own_running = true;
+        guest.session.own_linked = true;
+        step_lobby(&mut guest);
+        assert!(guest.lobby.started);
+
+        HOST_IN_GAME.set(false);
+        MEMBERS.with_borrow_mut(|members| members[0].in_game = false);
+        step_lobby(&mut guest);
+        assert!(!guest.two_copies.games_started);
+        assert!(guest.two_copies.copies.is_empty());
+        assert!(!guest.lobby.started);
+        assert!(!guest.lobby.own_game_was_up);
+        assert_eq!(guest.lobby.pending_start, None);
+        assert_eq!(guest.lobby.start_waits_for_own_game, None);
+        assert_eq!(guest.lobby.note.as_deref(), Some("Host left the game"));
+        assert!(guest.lobby.partner_present);
+        assert!(!guest.lobby.join_game_allowed(CopyRole::Guest, false, true));
+
+        guest.session.own_running = false;
+        guest.session.own_linked = false;
+        HOST_IN_GAME.set(true);
+        MEMBERS.with_borrow_mut(|members| members[0].in_game = true);
+        step_lobby(&mut guest);
+        assert_eq!(guest.lobby.note, None);
+        assert!(guest.lobby.join_game_allowed(CopyRole::Guest, true, true));
+
+        press_join_game(&mut guest);
+        assert!(guest.lobby.started);
+        assert!(guest.two_copies.games_started);
+        assert_eq!(LAUNCHED.take().len(), 1);
+    }
+
+    #[test]
+    fn guest_game_stops_when_host_closes_lobby() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        GUEST.set(true);
+        HOST_IN_GAME.set(true);
+        MEMBERS.with_borrow_mut(|members| members.push(member(0, "Host", true)));
+
+        let mut guest = solo_launcher();
+        step_lobby(&mut guest);
+        assert_eq!(guest.lobby.last_role, Some(CopyRole::Guest));
+
+        press_join_game(&mut guest);
+        assert!(guest.two_copies.games_started);
+        assert!(guest.lobby.started);
+        assert_eq!(LAUNCHED.take().len(), 1);
+
+        LINK_OPEN.set(false);
+        step_lobby(&mut guest);
+        assert!(!guest.two_copies.games_started);
+        assert!(guest.two_copies.copies.is_empty());
+        assert!(!guest.lobby.started);
+        assert!(!guest.lobby.partner_present);
+        assert_eq!(guest.lobby.last_role, None);
+    }
+
+    #[test]
+    fn guest_pending_start_is_dropped_when_host_leaves_game() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        GUEST.set(true);
+        HOST_IN_GAME.set(false);
+        MEMBERS.with_borrow_mut(|members| members.push(member(0, "Host", false)));
+
+        let mut guest = solo_launcher();
+        guest.lobby.pending_start = Some(LaunchRequest {
+            role: CopyRole::Guest,
+            seat: None,
+            save: None,
+            mode: LOBBY_MODE_NEW_GAME,
+        });
+        step_lobby(&mut guest);
+        assert_eq!(guest.lobby.pending_start, None);
+        assert!(LAUNCHED.take().is_empty());
+        assert!(!guest.lobby.started);
+        assert!(!guest.two_copies.games_started);
     }
 }
 
