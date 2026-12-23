@@ -20,6 +20,7 @@ pub struct LobbyState {
     pub start_latched: bool,
     pub pending_start: Option<LaunchRequest>,
     pub seatless: bool,
+    pub drop_in_out: bool,
 }
 
 impl LobbyState {
@@ -119,9 +120,22 @@ impl LobbyState {
     }
 
     pub fn start_allowed(&self, role: CopyRole, can_start: bool) -> bool {
+        if self.drop_in_out {
+            return role == CopyRole::Host
+                && !self.started
+                && self.seat_and_save_valid(role, can_start);
+        }
         role == CopyRole::Host
             && self.partner_present
             && (self.seatless || self.partner_seat.is_some())
+            && !self.started
+            && self.seat_and_save_valid(role, can_start)
+    }
+
+    pub fn join_game_allowed(&self, role: CopyRole, host_in_game: bool, can_start: bool) -> bool {
+        self.drop_in_out
+            && role == CopyRole::Guest
+            && host_in_game
             && !self.started
             && self.seat_and_save_valid(role, can_start)
     }
@@ -136,7 +150,18 @@ impl LobbyState {
         self.partner_present = false;
         self.member_count = 0;
         self.partner_seat = None;
+        if !self.drop_in_out {
+            self.started = false;
+            self.start_waits_for_own_game = None;
+        }
+    }
+
+    pub fn session_closed(&mut self) {
+        self.partner_present = false;
+        self.member_count = 0;
+        self.partner_seat = None;
         self.started = false;
+        self.own_game_was_up = false;
         self.start_waits_for_own_game = None;
     }
 

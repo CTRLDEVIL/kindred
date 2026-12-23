@@ -23,6 +23,7 @@ pub struct LobbyLinkView {
     pub partner_line: Option<String>,
     pub partner_ping_ms: Option<u32>,
     pub members: Vec<MemberStatus>,
+    pub host_in_game: bool,
     pub game_line: String,
     pub game_tone: LobbyTone,
     pub in_process_pair: bool,
@@ -41,6 +42,10 @@ pub trait LobbyGame: Session {
 
     fn max_players() -> usize {
         2
+    }
+
+    fn drop_in_out() -> bool {
+        false
     }
 
     fn bundled_portrait(_character_id: &str) -> Option<&'static [u8]> {

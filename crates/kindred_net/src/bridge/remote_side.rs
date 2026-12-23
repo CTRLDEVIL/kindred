@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use kindred_wire::{LinkPayload, LobbyPayload, Member, MemberPing, Reject};
+use kindred_wire::{GameReadiness, LinkPayload, LobbyPayload, Member, MemberPing, Reject};
 
 use crate::bridge::{Bridge, BridgeGame, ConnectionState, Partner};
 use crate::{LeaveReason, PeerId, SessionEvent};
@@ -34,6 +34,7 @@ impl<M: BridgeGame> Bridge<M> {
                 ..
             } => {
                 if self.partners.contains_key(&from) {
+                    self.on_partner_game_presence(from, true);
                     self.relay_to_game(from, &message, Some(&body));
                 }
             }
@@ -50,6 +51,9 @@ impl<M: BridgeGame> Bridge<M> {
                 self.send_to_game(&M::from_link(LinkPayload::Rules(rules)));
             }
             SessionEvent::MemberPings(pings) => self.on_member_pings(&pings),
+            SessionEvent::GamePresence { slot, in_game } => {
+                self.on_partner_game_presence(slot, in_game);
+            }
             SessionEvent::PeerRefused { reason, .. } => {
                 self.notes.push(format!("Player refused: {reason:?}"));
             }
@@ -59,12 +63,16 @@ impl<M: BridgeGame> Bridge<M> {
     fn on_partner_message(&mut self, from: u8, message: M) {
         match message.into_lobby() {
             Ok(LobbyPayload::GameReadiness(readiness)) => {
+                if readiness != GameReadiness::NotLinked {
+                    self.on_partner_game_presence(from, true);
+                }
                 if let Some(message) = M::from_game_readiness(readiness) {
                     self.relay_to_game(from, &message, None);
                 }
             }
             Ok(payload) => self.lobby_inbox.push((from, payload)),
             Err(message) => {
+                self.on_partner_game_presence(from, true);
                 self.keep_for_a_late_game(from, &message);
                 self.relay_to_game(from, &message, None);
             }
@@ -85,15 +93,15 @@ impl<M: BridgeGame> Bridge<M> {
 
     fn on_partner_joined(&mut self, slot: u8, name: String, peer: PeerId) {
         self.notes.push(format!("{name} joined (slot {slot})"));
-        let was_empty = self.partners.is_empty();
         self.partners.insert(
             slot,
             Partner {
                 slot,
-                name: name.clone(),
+                name,
                 peer,
                 rtt: None,
                 direct_path: None,
+                in_game: false,
             },
         );
         self.status.state = ConnectionState::Connected;
@@ -103,11 +111,35 @@ impl<M: BridgeGame> Bridge<M> {
             .and_then(|session| session.local_slot());
         self.last_path_info = None;
         self.sync_members();
-        self.share_own_readiness(slot);
-        if was_empty {
+        if self.status.game_linked && !self.game_welcomed {
             self.welcome_game();
+        }
+    }
+
+    fn on_partner_game_presence(&mut self, slot: u8, in_game: bool) {
+        let Some(partner) = self.partners.get_mut(&slot) else {
+            return;
+        };
+        if partner.in_game == in_game {
+            return;
+        }
+        partner.in_game = in_game;
+        let name = partner.name.clone();
+        self.sync_members();
+        if in_game {
+            self.share_own_readiness(slot);
+            if self.status.game_linked {
+                if !self.game_welcomed {
+                    self.welcome_game();
+                } else {
+                    self.send_to_game(&M::from_link(LinkPayload::Member(Member { slot, name })));
+                }
+            }
         } else {
-            self.send_to_game(&M::from_link(LinkPayload::Member(Member { slot, name })));
+            self.kept_for_late_game.retain(|(from, _, _)| *from != slot);
+            if self.status.game_linked {
+                self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            }
         }
     }
 
@@ -128,12 +160,16 @@ impl<M: BridgeGame> Bridge<M> {
             if self.partners.is_empty() {
                 self.status.state = ConnectionState::Hosting;
             }
-            self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            if partner.in_game {
+                self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            }
             return;
         }
         if slot != 0 {
             self.sync_members();
-            self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            if partner.in_game {
+                self.send_to_game(&M::from_link(LinkPayload::MemberLeft { slot }));
+            }
             return;
         }
         self.remote = None;

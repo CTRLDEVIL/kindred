@@ -24,4 +24,4 @@ pub use game_line::own_game_line;
 pub use kindred_net::MemberStatus;
 pub use page::draw_lobby_page;
 pub use state::LobbyState;
-pub use step::{press_start, refresh_lobby_saves, step_lobby};
+pub use step::{press_join_game, press_start, refresh_lobby_saves, step_lobby};

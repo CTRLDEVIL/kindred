@@ -23,9 +23,10 @@ pub fn refresh_lobby_saves<S: LobbyGame>(launcher: &mut Launcher<S>) {
 
 pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
     launcher.lobby.seatless = S::seats().is_empty();
+    launcher.lobby.drop_in_out = S::drop_in_out();
     resume_pending_start(launcher);
     let Some(view) = S::link_view(launcher) else {
-        launcher.lobby.partner_gone();
+        launcher.lobby.session_closed();
         return;
     };
     if view.in_process_pair {
@@ -51,8 +52,22 @@ pub fn step_lobby<S: LobbyGame>(launcher: &mut Launcher<S>) {
             receive(launcher, &view, payload);
         }
     }
-    if S::own_game_state(launcher).linked {
+    let own = S::own_game_state(launcher);
+    if own.linked {
         launcher.lobby.own_game_was_up = true;
+        if launcher.lobby.drop_in_out {
+            launcher.lobby.started = true;
+        }
+    }
+    if launcher.lobby.drop_in_out && launcher.lobby.started {
+        let ended = launcher.own_copy_ended().is_some()
+            || (launcher.lobby.own_game_was_up && !own.linked && !own.running)
+            || (!launcher.two_copies.games_started && !own.linked && !own.running);
+        if ended {
+            launcher.lobby.started = false;
+            launcher.lobby.own_game_was_up = false;
+            launcher.lobby.start_waits_for_own_game = None;
+        }
     }
     auto_pick_save(launcher, view.role);
     settle_defaults(launcher, view.role);
@@ -74,8 +89,28 @@ pub fn press_start<S: LobbyGame>(launcher: &mut Launcher<S>) {
     begin_host_start(launcher, &request);
 }
 
+pub fn press_join_game<S: LobbyGame>(launcher: &mut Launcher<S>) {
+    let Some(view) = S::link_view(launcher) else {
+        return;
+    };
+    let can_start = S::can_start(launcher).is_ok();
+    if !launcher
+        .lobby
+        .join_game_allowed(view.role, view.host_in_game, can_start)
+    {
+        return;
+    }
+    launcher.lobby.start_latched = false;
+    let request = request_for(launcher, CopyRole::Guest);
+    if let Err(error) = S::prepare_guest_save(launcher, &request) {
+        launcher.lobby.note = Some(error);
+        return;
+    }
+    start_game(launcher, &request);
+}
+
 fn begin_host_start<S: LobbyGame>(launcher: &mut Launcher<S>, request: &LaunchRequest) {
-    if start_game(launcher, request) {
+    if start_game(launcher, request) && !launcher.lobby.drop_in_out {
         launcher.lobby.start_waits_for_own_game = Some(request.mode);
     }
 }
@@ -130,6 +165,9 @@ fn receive<S: LobbyGame>(launcher: &mut Launcher<S>, view: &LobbyLinkView, paylo
             launcher.lobby.mirror_host_save(save);
         }
         LobbyPayload::Start(start) if view.role == CopyRole::Guest => {
+            if launcher.lobby.drop_in_out {
+                return;
+            }
             let can_start = S::can_start(launcher).is_ok();
             if !launcher
                 .lobby

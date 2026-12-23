@@ -41,22 +41,28 @@ const FRAMES_WITH_A_FAILING_START: usize = 50;
 
 thread_local! {
     pub static SEATLESS: Cell<bool> = const { Cell::new(false) };
+    pub static DROP_IN_OUT: Cell<bool> = const { Cell::new(false) };
+    pub static HOST_IN_GAME: Cell<bool> = const { Cell::new(false) };
     pub static NO_PARTNER: Cell<bool> = const { Cell::new(false) };
     pub static GUEST: Cell<bool> = const { Cell::new(false) };
     pub static MAX_PLAYERS: Cell<usize> = const { Cell::new(2) };
     pub static MEMBERS: RefCell<Vec<MemberStatus>> = const { RefCell::new(Vec::new()) };
     pub static LAUNCHED: RefCell<Vec<LaunchRequest>> = const { RefCell::new(Vec::new()) };
     pub static INBOX: RefCell<Vec<LobbyPayload>> = const { RefCell::new(Vec::new()) };
+    pub static SENT: RefCell<Vec<LobbyPayload>> = const { RefCell::new(Vec::new()) };
 }
 
 pub fn reset_thread_state() {
     SEATLESS.set(false);
+    DROP_IN_OUT.set(false);
+    HOST_IN_GAME.set(false);
     GUEST.set(false);
     NO_PARTNER.set(false);
     MAX_PLAYERS.set(2);
     MEMBERS.take();
     LAUNCHED.take();
     INBOX.take();
+    SENT.take();
 }
 
 static LAUNCH_ATTEMPTS: AtomicUsize = AtomicUsize::new(0);
@@ -68,6 +74,10 @@ impl LobbyGame for SoloSession {
 
     fn max_players() -> usize {
         MAX_PLAYERS.get()
+    }
+
+    fn drop_in_out() -> bool {
+        DROP_IN_OUT.get()
     }
 
     fn scan_saves(_launcher: &Launcher<Self>) -> Vec<SaveEntry> {
@@ -110,13 +120,16 @@ impl LobbyGame for SoloSession {
             partner_line: (!NO_PARTNER.get()).then(|| "Ready".to_owned()),
             partner_ping_ms: None,
             members: MEMBERS.with_borrow(Clone::clone),
+            host_in_game: HOST_IN_GAME.get(),
             game_line: String::new(),
             game_tone: LobbyTone::Plain,
             in_process_pair: false,
         })
     }
 
-    fn send_lobby(_launcher: &mut Launcher<Self>, _payload: LobbyPayload) {}
+    fn send_lobby(_launcher: &mut Launcher<Self>, payload: LobbyPayload) {
+        SENT.with_borrow_mut(|sent| sent.push(payload));
+    }
 
     fn take_lobby_inbox(_launcher: &mut Launcher<Self>) -> Vec<LobbyPayload> {
         INBOX.take()

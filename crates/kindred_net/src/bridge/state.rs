@@ -52,6 +52,7 @@ pub(super) struct Partner {
     pub(super) peer: PeerId,
     pub(super) rtt: Option<Duration>,
     pub(super) direct_path: Option<bool>,
+    pub(super) in_game: bool,
 }
 
 pub struct Bridge<M: BridgeGame> {
@@ -66,6 +67,7 @@ pub struct Bridge<M: BridgeGame> {
     pub(super) partners: BTreeMap<u8, Partner>,
     pub(super) notes: Vec<String>,
     pub(super) own_readiness: Option<M>,
+    pub(super) game_welcomed: bool,
     pub(super) progress: ProgressBoard,
     pub(super) progress_logged: usize,
     pub(super) asked_at: Option<Instant>,
@@ -96,6 +98,7 @@ impl<M: BridgeGame> Bridge<M> {
             partners: BTreeMap::new(),
             notes: Vec::new(),
             own_readiness: None,
+            game_welcomed: false,
             progress: ProgressBoard::default(),
             progress_logged: 0,
             asked_at: None,
@@ -158,6 +161,10 @@ impl<M: BridgeGame> Bridge<M> {
         self.status.state = ConnectionState::Hosting;
         self.status.ticket = Some(ticket.clone());
         self.status.own_slot = Some(0);
+        self.status.host_in_game = self.status.game_linked;
+        if self.status.game_linked {
+            self.welcome_game();
+        }
         self.notes.push("Waiting for player".to_owned());
         Ok(ticket)
     }
@@ -211,6 +218,7 @@ impl<M: BridgeGame> Bridge<M> {
             },
         );
         session.report_progress(sink);
+        session.set_in_game(self.status.game_linked);
         Ok(session)
     }
 
@@ -218,6 +226,7 @@ impl<M: BridgeGame> Bridge<M> {
         self.partners.clear();
         self.lobby_inbox.clear();
         self.kept_for_late_game.clear();
+        self.game_welcomed = false;
         self.last_refused = None;
         self.asked_at = None;
         self.last_reject = None;
@@ -228,6 +237,7 @@ impl<M: BridgeGame> Bridge<M> {
         self.status.rtt = None;
         self.status.direct_path = None;
         self.status.members.clear();
+        self.status.host_in_game = false;
     }
 
     pub(super) fn sync_members(&mut self) {
@@ -241,12 +251,18 @@ impl<M: BridgeGame> Bridge<M> {
                     .rtt
                     .map(|rtt| u32::try_from(rtt.as_millis()).unwrap_or(u32::MAX)),
                 direct_path: partner.direct_path.unwrap_or(false),
+                in_game: partner.in_game,
             })
             .collect();
         let first = self.partners.values().next();
         self.status.partner_name = first.map(|partner| partner.name.clone());
         self.status.rtt = first.and_then(|partner| partner.rtt);
         self.status.direct_path = first.and_then(|partner| partner.direct_path);
+        self.status.host_in_game = match self.status.own_slot {
+            Some(0) => self.status.game_linked,
+            Some(_) => self.partners.get(&0).is_some_and(|partner| partner.in_game),
+            None => false,
+        };
     }
 
     fn log_progress(&mut self) {

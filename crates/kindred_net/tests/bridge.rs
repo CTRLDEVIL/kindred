@@ -3,13 +3,14 @@ use std::time::{Duration, Instant};
 
 use kindred_net::{
     Bridge, BridgeConfig, BridgeGame, Channel, ConnectionState, Invite, LINK_LAUNCHER_PEER,
-    LocalLinkTransport, LoopbackNetwork, Transport, TransportEvent, loopback_factory,
+    LocalLinkTransport, LoopbackNetwork, Role, Session, SessionConfig, SessionEvent, Transport,
+    TransportEvent, loopback_factory,
 };
 use kindred_wire::{
-    BuildGate, EnvPrefixes, Envelope, GameMessage, GameReadiness, Hello, InvitePrefixes,
-    LinkPayload, LobbyCharacter, LobbyMessage, LobbyPayload, LobbyReady, LobbySave, LobbyStart,
-    Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError,
-    decode_enveloped, encode_enveloped,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, GameReadiness, Hello,
+    InvitePrefixes, LinkPayload, LobbyCharacter, LobbyMessage, LobbyPayload, LobbyReady, LobbySave,
+    LobbyStart, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome,
+    WireError, decode_enveloped, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +52,7 @@ enum Msg<const VERSION: u16> {
     MemberLeft { slot: u8 },
     Rules(SessionRules),
     MemberPings(Vec<MemberPing>),
+    GamePresence(GamePresence),
     Position { tick: u32, x: i32 },
     Step { tick: u32 },
     Chat(String),
@@ -91,6 +93,7 @@ impl<const VERSION: u16> GameMessage for Msg<VERSION> {
             LinkPayload::MemberLeft { slot } => Msg::MemberLeft { slot },
             LinkPayload::Rules(rules) => Msg::Rules(rules),
             LinkPayload::MemberPings(pings) => Msg::MemberPings(pings),
+            LinkPayload::GamePresence(presence) => Msg::GamePresence(presence),
         }
     }
 
@@ -106,6 +109,7 @@ impl<const VERSION: u16> GameMessage for Msg<VERSION> {
             Msg::MemberLeft { slot } => Ok(LinkPayload::MemberLeft { slot }),
             Msg::Rules(rules) => Ok(LinkPayload::Rules(rules)),
             Msg::MemberPings(pings) => Ok(LinkPayload::MemberPings(pings)),
+            Msg::GamePresence(presence) => Ok(LinkPayload::GamePresence(presence)),
             other => Err(other),
         }
     }
@@ -500,11 +504,14 @@ fn the_game_link_dropping_and_coming_back_greets_the_game_again() {
     let net = LoopbackNetwork::new();
     let (mut host, mut guest) = pair(&net);
     let mut clock = clock();
+    let mut host_game = Game::attach(host.port());
     let mut guest_game = Game::attach(guest.port());
     connect(&mut clock, &mut host, &mut guest);
-    assert!(wait(&mut clock, &mut host, &mut guest, |_, g| {
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, g| {
+        host_game.poll();
         guest_game.poll();
-        g.status().game_linked
+        h.status().game_linked
+            && g.status().game_linked
             && guest_game
                 .seen
                 .iter()
@@ -512,6 +519,7 @@ fn the_game_link_dropping_and_coming_back_greets_the_game_again() {
     }));
     drop(guest_game);
     assert!(wait(&mut clock, &mut host, &mut guest, |_, g| {
+        host_game.poll();
         !g.status().game_linked
     }));
     assert!(
@@ -522,6 +530,7 @@ fn the_game_link_dropping_and_coming_back_greets_the_game_again() {
     );
     let mut returned = Game::attach(guest.port());
     assert!(wait(&mut clock, &mut host, &mut guest, |_, g| {
+        host_game.poll();
         returned.poll();
         g.status().game_linked
             && returned
@@ -1005,4 +1014,283 @@ fn guest_leaving_keeps_other_peers_alive_and_host_leaving_tears_down_guests() {
     }));
     assert!(bridges[1].status().members.is_empty());
     assert!(bridges[3].status().members.is_empty());
+}
+
+#[test]
+fn drop_in_out_host_solo_guest_joins_attaches_detaches_and_reattaches() {
+    let net = LoopbackNetwork::new();
+    let (mut host, mut guest) = pair(&net);
+    let mut clock = clock();
+
+    let ticket = host.host().expect("hosts");
+    let mut host_game = Game::attach(host.port());
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, _| {
+        host_game.poll();
+        h.status().game_linked
+            && h.status().host_in_game
+            && host_game
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(w) if w.slot == 0))
+    }));
+    assert!(
+        host_game
+            .seen
+            .iter()
+            .all(|(_, _, m)| !matches!(m, Msg::Member(_)))
+    );
+
+    guest.join(&ticket).expect("joins");
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, g| {
+        host_game.poll();
+        h.status().state == ConnectionState::Connected
+            && g.status().state == ConnectionState::Connected
+            && g.status().host_in_game
+    }));
+    settle_polling(&mut clock, &mut host, &mut guest, &mut host_game);
+    assert!(!guest.status().game_linked);
+    assert!(guest.status().host_in_game);
+    assert!(guest.status().members[0].in_game);
+    assert!(!host.status().members[0].in_game);
+    assert!(
+        host_game
+            .seen
+            .iter()
+            .all(|(_, _, m)| !matches!(m, Msg::Member(_)))
+    );
+
+    let host_state = Msg::Note("host world state".to_owned());
+    host_game.send(&host_state);
+    settle_polling(&mut clock, &mut host, &mut guest, &mut host_game);
+
+    let mut guest_game_1 = Game::attach(guest.port());
+    let guest_member = Msg::Member(Member {
+        slot: 1,
+        name: "Guest".to_owned(),
+    });
+    let host_member = Msg::Member(Member {
+        slot: 0,
+        name: "Host".to_owned(),
+    });
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, g| {
+        host_game.poll();
+        guest_game_1.poll();
+        h.status().members[0].in_game
+            && g.status().game_linked
+            && host_game.got(&guest_member) == 1
+            && guest_game_1
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(w) if w.slot == 1))
+            && guest_game_1.got(&host_member) == 1
+            && guest_game_1.got_from(0, &host_state) == 1
+    }));
+
+    let high_tick = Msg::Position { tick: 100, x: 10 };
+    guest_game_1.send(&high_tick);
+    assert!(wait(&mut clock, &mut host, &mut guest, |_, _| {
+        host_game.poll();
+        guest_game_1.poll();
+        host_game.got_from(1, &high_tick) == 1
+    }));
+
+    drop(guest_game_1);
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, g| {
+        host_game.poll();
+        !g.status().game_linked
+            && !h.status().members[0].in_game
+            && host_game.got(&Msg::MemberLeft { slot: 1 }) == 1
+    }));
+    assert_eq!(host.status().state, ConnectionState::Connected);
+    assert_eq!(guest.status().state, ConnectionState::Connected);
+    assert!(host.status().game_linked);
+    assert!(guest.status().host_in_game);
+    assert_eq!(host.status().members.len(), 1);
+    assert_eq!(host_game.got(&Msg::Bye), 0);
+
+    let mut guest_game_2 = Game::attach(guest.port());
+    assert!(wait(&mut clock, &mut host, &mut guest, |h, g| {
+        host_game.poll();
+        guest_game_2.poll();
+        h.status().members[0].in_game
+            && g.status().game_linked
+            && host_game.got(&guest_member) == 2
+            && guest_game_2
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(w) if w.slot == 1))
+            && guest_game_2.got(&host_member) == 1
+            && guest_game_2.got_from(0, &host_state) == 1
+    }));
+
+    let restarted_tick = Msg::Position { tick: 1, x: 42 };
+    let rejoined_chat = Msg::Chat("back in game".to_owned());
+    let host_reply = Msg::Chat("welcome back".to_owned());
+    guest_game_2.send(&restarted_tick);
+    guest_game_2.send(&rejoined_chat);
+    host_game.send(&host_reply);
+    assert!(wait(&mut clock, &mut host, &mut guest, |_, _| {
+        host_game.poll();
+        guest_game_2.poll();
+        host_game.got_from(1, &restarted_tick) == 1
+            && host_game.got_from(1, &rejoined_chat) == 1
+            && guest_game_2.got_from(0, &host_reply) == 1
+    }));
+}
+
+#[test]
+fn drop_in_out_multi_guest_presence_fans_out_to_all_peers() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let mut bridges = connect_multi(&mut clock, &net, 2);
+    let mut host_game = Game::attach(bridges[0].port());
+    let mut guest1_game = Game::attach(bridges[1].port());
+    let mut guest2_game = Game::attach(bridges[2].port());
+    let guest1_member = Msg::Member(Member {
+        slot: 1,
+        name: "Guest1".to_owned(),
+    });
+    assert!(wait_many(&mut clock, &mut bridges, |all| {
+        host_game.poll();
+        guest1_game.poll();
+        guest2_game.poll();
+        all.iter()
+            .all(|bridge| bridge.status().members.iter().all(|m| m.in_game))
+            && host_game.got(&guest1_member) == 1
+            && guest2_game.got(&guest1_member) == 1
+    }));
+
+    drop(guest1_game);
+    assert!(wait_many(&mut clock, &mut bridges, |all| {
+        host_game.poll();
+        guest2_game.poll();
+        !all[1].status().game_linked
+            && all[0]
+                .status()
+                .members
+                .iter()
+                .any(|m| m.slot == 1 && !m.in_game)
+            && all[2]
+                .status()
+                .members
+                .iter()
+                .any(|m| m.slot == 1 && !m.in_game)
+            && host_game.got(&Msg::MemberLeft { slot: 1 }) == 1
+            && guest2_game.got(&Msg::MemberLeft { slot: 1 }) == 1
+    }));
+    assert_eq!(bridges[0].status().members.len(), 2);
+    assert_eq!(bridges[2].status().members.len(), 2);
+
+    let still_playing = Msg::Chat("host and guest2 keep playing".to_owned());
+    host_game.send(&still_playing);
+    assert!(wait_many(&mut clock, &mut bridges, |_| {
+        host_game.poll();
+        guest2_game.poll();
+        guest2_game.got_from(0, &still_playing) == 1
+    }));
+
+    let mut guest1_rejoined = Game::attach(bridges[1].port());
+    assert!(wait_many(&mut clock, &mut bridges, |all| {
+        host_game.poll();
+        guest1_rejoined.poll();
+        guest2_game.poll();
+        all[1].status().game_linked
+            && all[0]
+                .status()
+                .members
+                .iter()
+                .all(|member| member.in_game)
+            && all[2]
+                .status()
+                .members
+                .iter()
+                .all(|member| member.in_game)
+            && host_game.got(&guest1_member) == 2
+            && guest2_game.got(&guest1_member) == 2
+            && guest1_rejoined.got(&Msg::Member(Member {
+                slot: 0,
+                name: "Host".to_owned(),
+            })) == 1
+            && guest1_rejoined.got(&Msg::Member(Member {
+                slot: 2,
+                name: "Guest2".to_owned(),
+            })) == 1
+    }));
+}
+
+#[test]
+fn headless_session_peer_sending_gameplay_implicitly_marks_in_game() {
+    let net = LoopbackNetwork::new();
+    let mut clock = clock();
+    let mut host: Bridge<Current> = bridge_on(&net, BUILD, "Host");
+    let ticket = host.host().expect("hosts");
+    let mut host_game = Game::attach(host.port());
+
+    let mut raw_guest: Session<_, Current> = Session::new(
+        net.endpoint(),
+        SessionConfig {
+            role: Role::Guest,
+            name: "Headless".to_owned(),
+            build: BUILD,
+            rules: RULES,
+        },
+    );
+    raw_guest
+        .join(&Invite::new(ticket).expect("invite"))
+        .expect("joins");
+
+    let deadline = Instant::now() + WAIT_LIMIT;
+    let mut joined = false;
+    while Instant::now() < deadline {
+        let now = clock.step();
+        host.pump(now);
+        host_game.poll();
+        let mut events = Vec::new();
+        raw_guest.poll(now, &mut events);
+        if events
+            .iter()
+            .any(|event| matches!(event, SessionEvent::PlayerJoined { slot: 0, .. }))
+        {
+            joined = true;
+        }
+        if joined && host.status().game_linked && host.status().members.len() == 1 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    assert!(joined);
+    assert!(!host.status().members[0].in_game);
+
+    let msg = Msg::Chat("direct session traffic".to_owned());
+    raw_guest.send_relayed(&msg).expect("sends");
+
+    let deadline = Instant::now() + WAIT_LIMIT;
+    while Instant::now() < deadline {
+        let now = clock.step();
+        host.pump(now);
+        host_game.poll();
+        let mut events = Vec::new();
+        raw_guest.poll(now, &mut events);
+        if host_game.got_from(1, &msg) == 1 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    assert!(host.status().members[0].in_game);
+    let member_pos = host_game
+        .seen
+        .iter()
+        .position(|(_, _, m)| {
+            *m == Msg::Member(Member {
+                slot: 1,
+                name: "Headless".to_owned(),
+            })
+        })
+        .expect("member announced");
+    let msg_pos = host_game
+        .seen
+        .iter()
+        .position(|(from, _, m)| *from == 1 && *m == msg)
+        .expect("message relayed");
+    assert!(member_pos < msg_pos);
 }

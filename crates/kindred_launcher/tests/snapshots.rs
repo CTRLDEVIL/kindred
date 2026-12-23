@@ -601,6 +601,7 @@ impl LobbyGame for SoloSession {
             partner_line: Some("Ready".to_owned()),
             partner_ping_ms: Some(38),
             members: Vec::new(),
+            host_in_game: false,
             game_line: "Ready".to_owned(),
             game_tone: LobbyTone::Good,
             in_process_pair: false,

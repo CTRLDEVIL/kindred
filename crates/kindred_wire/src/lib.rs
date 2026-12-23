@@ -21,7 +21,9 @@ pub use error::WireError;
 pub use game_message::GameMessage;
 pub use game_readiness::GameReadiness;
 pub use invite_prefixes::InvitePrefixes;
-pub use link::{Hello, LinkPayload, Member, MemberPing, Ping, Pong, Reject, RejectReason, Welcome};
+pub use link::{
+    GamePresence, Hello, LinkPayload, Member, MemberPing, Ping, Pong, Reject, RejectReason, Welcome,
+};
 pub use lobby::{
     LOBBY_MODE_CONTINUE, LOBBY_MODE_NEW_GAME, LobbyCharacter, LobbyMessage, LobbyPayload,
     LobbyReady, LobbySave, LobbyStart, MAX_LOBBY_SLOT,

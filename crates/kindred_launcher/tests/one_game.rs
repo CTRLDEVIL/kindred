@@ -160,6 +160,8 @@ pub struct SoloSettings {
 #[derive(Default)]
 pub struct SoloSession {
     pub apply_settings_calls: usize,
+    pub own_running: bool,
+    pub own_linked: bool,
 }
 
 impl GameProfile for SoloGame {
@@ -337,10 +339,10 @@ impl Session for SoloSession {
         launcher.config.game.nickname.clone().unwrap_or_default()
     }
 
-    fn own_game_state(_launcher: &Launcher<Self>) -> OwnGameState {
+    fn own_game_state(launcher: &Launcher<Self>) -> OwnGameState {
         OwnGameState {
-            running: false,
-            linked: false,
+            running: launcher.session.own_running,
+            linked: launcher.session.own_linked,
         }
     }
 

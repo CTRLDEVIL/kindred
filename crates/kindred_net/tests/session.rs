@@ -5,9 +5,9 @@ use kindred_net::{
     Role, Session, SessionConfig, SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload,
-    MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome,
-    WireError, decode, decode_enveloped, encode, encode_enveloped,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, Hello, InvitePrefixes,
+    LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, RejectReason,
+    SessionRules, Welcome, WireError, decode, decode_enveloped, encode, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +38,7 @@ enum Msg<const VERSION: u16, const PLAYERS: u8> {
     MemberLeft { slot: u8 },
     Rules(SessionRules),
     MemberPings(Vec<MemberPing>),
+    GamePresence(GamePresence),
 }
 
 impl<const VERSION: u16, const PLAYERS: u8> GameMessage for Msg<VERSION, PLAYERS> {
@@ -65,6 +66,7 @@ impl<const VERSION: u16, const PLAYERS: u8> GameMessage for Msg<VERSION, PLAYERS
             LinkPayload::MemberLeft { slot } => Msg::MemberLeft { slot },
             LinkPayload::Rules(rules) => Msg::Rules(rules),
             LinkPayload::MemberPings(pings) => Msg::MemberPings(pings),
+            LinkPayload::GamePresence(presence) => Msg::GamePresence(presence),
         }
     }
 
@@ -80,6 +82,7 @@ impl<const VERSION: u16, const PLAYERS: u8> GameMessage for Msg<VERSION, PLAYERS
             Msg::MemberLeft { slot } => Ok(LinkPayload::MemberLeft { slot }),
             Msg::Rules(rules) => Ok(LinkPayload::Rules(rules)),
             Msg::MemberPings(pings) => Ok(LinkPayload::MemberPings(pings)),
+            Msg::GamePresence(presence) => Ok(LinkPayload::GamePresence(presence)),
             other => Err(other),
         }
     }
@@ -1376,4 +1379,65 @@ fn a_peer_silent_past_the_timeout_is_dropped() {
             ..
         }
     )));
+}
+
+#[test]
+fn game_presence_fans_out_across_host_and_guests_and_resets_ticks() {
+    let mut trio = Trio::connected();
+    trio.host_events.clear();
+    trio.first_events.clear();
+    trio.second_events.clear();
+
+    trio.host.set_in_game(true);
+    trio.first.set_in_game(true);
+    trio.pump();
+
+    assert!(trio.first_events.contains(&SessionEvent::GamePresence {
+        slot: 0,
+        in_game: true,
+    }));
+    assert!(trio.second_events.contains(&SessionEvent::GamePresence {
+        slot: 0,
+        in_game: true,
+    }));
+    assert!(trio.host_events.contains(&SessionEvent::GamePresence {
+        slot: 1,
+        in_game: true,
+    }));
+    assert!(trio.second_events.contains(&SessionEvent::GamePresence {
+        slot: 1,
+        in_game: true,
+    }));
+
+    trio.first
+        .send_ordered(&Msg::Position { tick: 50, x: 5 })
+        .expect("sends");
+    trio.pump();
+    trio.host_events.clear();
+    trio.second_events.clear();
+
+    trio.first.set_in_game(false);
+    trio.pump();
+    assert!(trio.host_events.contains(&SessionEvent::GamePresence {
+        slot: 1,
+        in_game: false,
+    }));
+    assert!(trio.second_events.contains(&SessionEvent::GamePresence {
+        slot: 1,
+        in_game: false,
+    }));
+
+    trio.first.set_in_game(true);
+    trio.first
+        .send_ordered(&Msg::Position { tick: 1, x: 9 })
+        .expect("sends");
+    trio.pump();
+    assert!(trio.host_events.contains(&SessionEvent::Message {
+        from: 1,
+        message: Msg::Position { tick: 1, x: 9 },
+    }));
+    assert!(trio.second_events.contains(&SessionEvent::Message {
+        from: 1,
+        message: Msg::Position { tick: 1, x: 9 },
+    }));
 }

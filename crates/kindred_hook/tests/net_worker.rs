@@ -10,9 +10,9 @@ use kindred_net::{
     SessionEvent, Transport, TransportEvent,
 };
 use kindred_wire::{
-    BuildGate, EnvPrefixes, Envelope, GameMessage, Hello, InvitePrefixes, LinkPayload,
-    MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, SessionRules, Welcome, WireError,
-    decode_enveloped, encode_enveloped,
+    BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, Hello, InvitePrefixes,
+    LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, SessionRules, Welcome,
+    WireError, decode_enveloped, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +68,7 @@ enum LanternMessage {
     MemberLeft { slot: u8 },
     Rules(SessionRules),
     MemberPings(Vec<MemberPing>),
+    GamePresence(GamePresence),
     Wave { x: i32 },
     InPlay,
 }
@@ -102,6 +103,7 @@ impl GameMessage for LanternMessage {
             LinkPayload::MemberLeft { slot } => Self::MemberLeft { slot },
             LinkPayload::Rules(rules) => Self::Rules(rules),
             LinkPayload::MemberPings(pings) => Self::MemberPings(pings),
+            LinkPayload::GamePresence(presence) => Self::GamePresence(presence),
         }
     }
 
@@ -117,6 +119,7 @@ impl GameMessage for LanternMessage {
             Self::MemberLeft { slot } => Ok(LinkPayload::MemberLeft { slot }),
             Self::Rules(rules) => Ok(LinkPayload::Rules(rules)),
             Self::MemberPings(pings) => Ok(LinkPayload::MemberPings(pings)),
+            Self::GamePresence(presence) => Ok(LinkPayload::GamePresence(presence)),
             other @ (Self::Lantern { .. } | Self::Wave { .. } | Self::InPlay) => Err(other),
         }
     }

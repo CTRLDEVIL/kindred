@@ -15,6 +15,11 @@ impl<M: BridgeGame> Bridge<M> {
                 TransportEvent::PeerConnected(_) => {
                     self.protocol_skew_said = false;
                     self.status.game_linked = true;
+                    self.game_welcomed = false;
+                    if let Some(session) = self.remote.as_mut() {
+                        session.set_in_game(true);
+                    }
+                    self.sync_members();
                     self.notes
                         .push("your game linked to the launcher".to_owned());
                     self.welcome_game();
@@ -22,6 +27,12 @@ impl<M: BridgeGame> Bridge<M> {
                 }
                 TransportEvent::PeerDisconnected(_, reason) => {
                     self.status.game_linked = false;
+                    self.game_welcomed = false;
+                    self.own_readiness = None;
+                    if let Some(session) = self.remote.as_mut() {
+                        session.set_in_game(false);
+                    }
+                    self.sync_members();
                     self.notes
                         .push(format!("your game's link closed: {}", reason.label()));
                 }
@@ -64,13 +75,13 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     pub(super) fn welcome_game(&mut self) {
-        if self.partners.is_empty() {
+        let own_slot = self.remote.as_ref().and_then(|session| session.local_slot());
+        let Some(own_slot) = own_slot.filter(|slot| *slot == 0 || !self.partners.is_empty()) else {
             if let Some(reason) = self.last_reject {
                 self.send_to_game(&M::from_link(LinkPayload::Reject(Reject { reason })));
             }
             return;
-        }
-        let own_slot = self.own_slot();
+        };
         let host_name = if own_slot == 0 {
             self.name.clone()
         } else {
@@ -89,9 +100,11 @@ impl<M: BridgeGame> Bridge<M> {
             host_name,
             rules,
         })));
+        self.game_welcomed = true;
         let members: Vec<(u8, String)> = self
             .partners
             .values()
+            .filter(|partner| partner.in_game)
             .map(|partner| (partner.slot, partner.name.clone()))
             .collect();
         for (slot, name) in members {
@@ -104,6 +117,13 @@ impl<M: BridgeGame> Bridge<M> {
             return;
         }
         for (from, kind, message) in self.kept_for_late_game.clone() {
+            if !self
+                .partners
+                .get(&from)
+                .is_some_and(|partner| partner.in_game)
+            {
+                continue;
+            }
             self.notes.push(format!(
                 "gave your game the partner's {kind} it missed while it was starting"
             ));

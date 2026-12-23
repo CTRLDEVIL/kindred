@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use std::time::{Duration, Instant};
 
 use kindred_wire::{
-    ENVELOPE_BYTES, Envelope, GameMessage, Hello, LinkPayload, MAX_MESSAGE_BYTES, Member,
-    MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError, decode,
+    ENVELOPE_BYTES, Envelope, GameMessage, GamePresence, Hello, LinkPayload, MAX_MESSAGE_BYTES,
+    Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError, decode,
     decode_enveloped_ignoring_trailing, encode, encode_enveloped, frame_enveloped,
 };
 
@@ -31,6 +31,7 @@ pub struct Session<T: Transport, M: GameMessage> {
     peers: HashMap<PeerId, PeerSession>,
     next_nonce: u32,
     local_slot: Option<u8>,
+    local_in_game: bool,
     rules: SessionRules,
     refused_peer_version: Option<u16>,
     next_ping_list_at: Option<Instant>,
@@ -50,6 +51,7 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
             peers: HashMap::new(),
             next_nonce: 0,
             local_slot,
+            local_in_game: false,
             rules,
             refused_peer_version: None,
             next_ping_list_at: None,
@@ -87,6 +89,17 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
 
     pub fn local_slot(&self) -> Option<u8> {
         self.local_slot
+    }
+
+    pub fn set_in_game(&mut self, in_game: bool) {
+        self.local_in_game = in_game;
+        let slot = self.local_slot.unwrap_or(0);
+        for peer in self.ready_peers() {
+            self.send_link(
+                peer,
+                LinkPayload::GamePresence(GamePresence { slot, in_game }),
+            );
+        }
     }
 
     /// The protocol version the last player refused for a version mismatch asked with.
@@ -400,6 +413,15 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         });
         self.send_bare(peer, welcome);
         self.announce_members(peer, slot, name);
+        if self.local_in_game {
+            self.send_link(
+                peer,
+                LinkPayload::GamePresence(GamePresence {
+                    slot: 0,
+                    in_game: true,
+                }),
+            );
+        }
         out.push(SessionEvent::PlayerJoined {
             slot,
             name: name.to_owned(),
@@ -408,17 +430,17 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
     }
 
     fn announce_members(&mut self, joined: PeerId, slot: u8, name: &str) {
-        let mut others: Vec<(PeerId, u8, String)> = self
+        let mut others: Vec<(PeerId, u8, String, bool)> = self
             .peers
             .iter()
             .filter(|(peer, session)| **peer != joined && session.phase == Phase::Ready)
-            .map(|(peer, session)| (*peer, session.slot, session.name.clone()))
+            .map(|(peer, session)| (*peer, session.slot, session.name.clone(), session.in_game))
             .collect();
-        others.sort_by_key(|(_, other_slot, _)| *other_slot);
+        others.sort_by_key(|(_, other_slot, _, _)| *other_slot);
         if let Some(session) = self.peers.get_mut(&joined) {
             session.name = name.to_owned();
         }
-        for (peer, other_slot, other_name) in others {
+        for (peer, other_slot, other_name, other_in_game) in others {
             self.send_link(
                 joined,
                 LinkPayload::Member(Member {
@@ -426,6 +448,15 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
                     name: other_name,
                 }),
             );
+            if other_in_game {
+                self.send_link(
+                    joined,
+                    LinkPayload::GamePresence(GamePresence {
+                        slot: other_slot,
+                        in_game: true,
+                    }),
+                );
+            }
             self.send_link(
                 peer,
                 LinkPayload::Member(Member {
@@ -459,6 +490,15 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         }
         self.local_slot = Some(welcome.slot);
         self.rules = welcome.rules;
+        if self.local_in_game {
+            self.send_link(
+                peer,
+                LinkPayload::GamePresence(GamePresence {
+                    slot: welcome.slot,
+                    in_game: true,
+                }),
+            );
+        }
         self.tell_progress(LinkProgress::WelcomeRead {
             seat: welcome.slot,
             host_name: welcome.host_name.clone(),
@@ -621,10 +661,48 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
             LinkPayload::MemberLeft { slot }
                 if self.config.role == Role::Guest && self.is_announceable_guest_slot(slot) =>
             {
+                if let Some(session) = self.peers.get_mut(&peer) {
+                    session.last_ticks.remove(&slot);
+                }
                 out.push(SessionEvent::PlayerLeft {
                     slot,
                     reason: LeaveReason::Quit,
                     peer,
+                });
+            }
+            LinkPayload::GamePresence(presence) if self.config.role == Role::Host => {
+                let Some(peer_slot) = self.peers.get_mut(&peer).map(|session| {
+                    session.in_game = presence.in_game;
+                    session.last_ticks.remove(&session.slot);
+                    session.slot
+                }) else {
+                    return;
+                };
+                for other in self.ready_peers() {
+                    if other != peer {
+                        self.send_link(
+                            other,
+                            LinkPayload::GamePresence(GamePresence {
+                                slot: peer_slot,
+                                in_game: presence.in_game,
+                            }),
+                        );
+                    }
+                }
+                out.push(SessionEvent::GamePresence {
+                    slot: peer_slot,
+                    in_game: presence.in_game,
+                });
+            }
+            LinkPayload::GamePresence(presence)
+                if self.config.role == Role::Guest && self.is_possible_sender(presence.slot) =>
+            {
+                if let Some(session) = self.peers.get_mut(&peer) {
+                    session.last_ticks.remove(&presence.slot);
+                }
+                out.push(SessionEvent::GamePresence {
+                    slot: presence.slot,
+                    in_game: presence.in_game,
                 });
             }
             LinkPayload::Hello(_)
@@ -633,7 +711,8 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
             | LinkPayload::Member(_)
             | LinkPayload::MemberPings(_)
             | LinkPayload::MemberLeft { .. }
-            | LinkPayload::Rules(_) => {
+            | LinkPayload::Rules(_)
+            | LinkPayload::GamePresence(_) => {
                 self.drop_peer(peer, LeaveReason::ProtocolViolation, out);
             }
         }

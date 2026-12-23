@@ -42,6 +42,10 @@ pub enum SessionEvent<M: GameMessage> {
     },
     RulesChanged(SessionRules),
     MemberPings(Vec<MemberPing>),
+    GamePresence {
+        slot: u8,
+        in_game: bool,
+    },
     PeerRefused {
         peer: PeerId,
         reason: RejectReason,

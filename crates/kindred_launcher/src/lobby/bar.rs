@@ -7,7 +7,7 @@ use crate::lobby::ticket_bar::{
     BlockButtonKind, TICKET_BOX_HEIGHT_PX, TICKET_KEY_TO_BOX_PX, block_button, paint_ticket_key,
     ticket_box, ticket_key_width,
 };
-use crate::lobby::{LobbyGame, LobbyLinkView, press_start};
+use crate::lobby::{LobbyGame, LobbyLinkView, press_join_game, press_start};
 use crate::palette::{band, hairline, ink_muted};
 use crate::parts::{
     LINE_BUTTON_HEIGHT_PX, LineTone, caps_galley, command_button, copy_line, line_button,
@@ -41,9 +41,89 @@ const TICKET_KEY: &str = "Ticket";
 const CLOSE_LOBBY_LABEL: &str = "Close lobby";
 const LEAVE_LABEL: &str = "Leave";
 const START_LABEL: &str = "Start";
+const JOIN_GAME_LABEL: &str = "Join game";
+const IN_GAME_LABEL: &str = "In game";
 const WAITING_LABEL: &str = "Waiting for host";
 const TICKET_COPY_SALT: &str = "lobby-ticket";
 const PAIR_NOTE: &str = "Dev pair";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BarAction {
+    Start,
+    JoinGame,
+    None,
+}
+
+struct PrimaryButton {
+    label: &'static str,
+    enabled: bool,
+    accent: bool,
+    wide: bool,
+    action: BarAction,
+}
+
+fn primary_button<S: LobbyGame>(
+    launcher: &Launcher<S>,
+    view: &LobbyLinkView,
+    can_start: bool,
+) -> PrimaryButton {
+    let role = view.role;
+    let start_ok = launcher.lobby.start_allowed(role, can_start);
+    if !S::drop_in_out() {
+        return match role {
+            CopyRole::Host => PrimaryButton {
+                label: START_LABEL,
+                enabled: start_ok,
+                accent: true,
+                wide: false,
+                action: BarAction::Start,
+            },
+            CopyRole::Guest => PrimaryButton {
+                label: WAITING_LABEL,
+                enabled: false,
+                accent: false,
+                wide: true,
+                action: BarAction::None,
+            },
+        };
+    }
+    let own = S::own_game_state(launcher);
+    let running = launcher.lobby.started || own.linked || own.running;
+    if running {
+        return PrimaryButton {
+            label: IN_GAME_LABEL,
+            enabled: false,
+            accent: false,
+            wide: false,
+            action: BarAction::None,
+        };
+    }
+    match role {
+        CopyRole::Host => PrimaryButton {
+            label: START_LABEL,
+            enabled: start_ok,
+            accent: true,
+            wide: false,
+            action: BarAction::Start,
+        },
+        CopyRole::Guest if view.host_in_game => PrimaryButton {
+            label: JOIN_GAME_LABEL,
+            enabled: launcher
+                .lobby
+                .join_game_allowed(role, view.host_in_game, can_start),
+            accent: true,
+            wide: false,
+            action: BarAction::JoinGame,
+        },
+        CopyRole::Guest => PrimaryButton {
+            label: WAITING_LABEL,
+            enabled: false,
+            accent: false,
+            wide: true,
+            action: BarAction::None,
+        },
+    }
+}
 
 pub fn draw_lobby_bar<S: LobbyGame>(
     ui: &mut Ui,
@@ -62,7 +142,7 @@ pub fn draw_lobby_bar<S: LobbyGame>(
     let role = view.role;
     let scale = controls().padding_scale;
     let can_start = S::can_start(launcher).is_ok();
-    let start_ok = launcher.lobby.start_allowed(role, can_start);
+    let button = primary_button(launcher, view, can_start);
     let top = if blocks {
         bar.center().y - ACTIONS_HEIGHT_PX / 2.0 + BLOCK_ACTIONS_NUDGE_PX
     } else {
@@ -84,7 +164,7 @@ pub fn draw_lobby_bar<S: LobbyGame>(
     let ticket_width = narrow.map_or(BLOCK_TICKET_WIDTH_PX, |metrics| {
         metrics.narrow.ticket_width_px
     });
-    let mut start = false;
+    let mut clicked_action = BarAction::None;
     let mut leave = false;
     let actions_left = ui
         .scope_builder(
@@ -95,40 +175,29 @@ pub fn draw_lobby_bar<S: LobbyGame>(
                 ui.spacing_mut().item_spacing.x = ACTIONS_GAP_PX * scale;
                 let first = if view.in_process_pair {
                     None
-                } else if blocks && role == CopyRole::Host {
-                    Some(block_button(
-                        ui,
-                        START_LABEL,
-                        (start_width, BLOCK_START_SIZE_PX.1),
-                        BlockButtonKind::Accent,
-                        start_ok,
-                    ))
                 } else if blocks {
-                    Some(block_button(
-                        ui,
-                        WAITING_LABEL,
-                        BLOCK_START_SIZE_PX,
-                        BlockButtonKind::Ghost,
-                        false,
-                    ))
-                } else if role == CopyRole::Host {
-                    Some(command_button(
-                        ui,
-                        START_LABEL,
-                        START_SIZE_PX,
-                        true,
-                        start_ok,
-                    ))
+                    let kind = if button.accent {
+                        BlockButtonKind::Accent
+                    } else {
+                        BlockButtonKind::Ghost
+                    };
+                    let size = if button.accent {
+                        (start_width, BLOCK_START_SIZE_PX.1)
+                    } else {
+                        BLOCK_START_SIZE_PX
+                    };
+                    Some(block_button(ui, button.label, size, kind, button.enabled))
                 } else {
-                    Some(command_button(
-                        ui,
-                        WAITING_LABEL,
-                        WAITING_SIZE_PX,
-                        true,
-                        false,
-                    ))
+                    let size = if button.wide {
+                        WAITING_SIZE_PX
+                    } else {
+                        START_SIZE_PX
+                    };
+                    Some(command_button(ui, button.label, size, true, button.enabled))
                 };
-                start = first.is_some_and(|button| button.clicked()) && role == CopyRole::Host;
+                if first.is_some_and(|response| response.clicked()) {
+                    clicked_action = button.action;
+                }
                 let label = if role == CopyRole::Host {
                     CLOSE_LOBBY_LABEL
                 } else {
@@ -224,8 +293,10 @@ pub fn draw_lobby_bar<S: LobbyGame>(
             ink_muted(),
         );
     }
-    if start {
-        press_start(launcher);
+    match clicked_action {
+        BarAction::Start => press_start(launcher),
+        BarAction::JoinGame => press_join_game(launcher),
+        BarAction::None => {}
     }
     if leave {
         S::leave_lobby(launcher);

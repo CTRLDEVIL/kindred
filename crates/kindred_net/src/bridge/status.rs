@@ -18,6 +18,7 @@ pub struct MemberStatus {
     pub name: String,
     pub rtt_ms: Option<u32>,
     pub direct_path: bool,
+    pub in_game: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,6 +31,7 @@ pub struct LinkStatus {
     pub direct_path: Option<bool>,
     pub members: Vec<MemberStatus>,
     pub game_linked: bool,
+    pub host_in_game: bool,
 }
 
 impl Default for LinkStatus {
@@ -43,6 +45,7 @@ impl Default for LinkStatus {
             direct_path: None,
             members: Vec::new(),
             game_linked: false,
+            host_in_game: false,
         }
     }
 }

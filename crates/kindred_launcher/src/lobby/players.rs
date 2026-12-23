@@ -33,7 +33,11 @@ const ROSTER_ROLE_WIDTH_PX: f32 = 64.0;
 const ROSTER_YOU_GAP_PX: f32 = 12.0;
 const ROSTER_YOU_MARK_SIDE_PX: f32 = 6.0;
 const ROSTER_YOU_MARK_GAP_PX: f32 = 7.0;
+const ROSTER_PING_WIDTH_PX: f32 = 72.0;
+const ROSTER_STATUS_GAP_PX: f32 = 16.0;
 const YOU_LABEL: &str = "You";
+const IN_GAME_STATUS_TEXT: &str = "In game";
+const IN_LOBBY_STATUS_TEXT: &str = "In lobby";
 const LOCAL_PING_TEXT: &str = "Local";
 const UNKNOWN_PING_TEXT: &str = "-";
 
@@ -48,7 +52,16 @@ struct RosterRow<'a> {
     role: &'static str,
     name: &'a str,
     you: bool,
+    in_game: bool,
     ping: PingCell,
+}
+
+fn presence_status(in_game: bool) -> (String, Color32) {
+    if in_game {
+        (IN_GAME_STATUS_TEXT.to_owned(), ready())
+    } else {
+        (IN_LOBBY_STATUS_TEXT.to_owned(), ink_muted())
+    }
 }
 
 fn tone_ink(tone: LobbyTone) -> Color32 {
@@ -71,7 +84,11 @@ fn measured_ping(view: &LobbyLinkView) -> PingCell {
     ping_cell_for(view.partner_ping_ms)
 }
 
-fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<RosterRow<'a>> {
+fn roster_rows<'a>(
+    view: &'a LobbyLinkView,
+    own_in_game: bool,
+    partner_present: bool,
+) -> Vec<RosterRow<'a>> {
     let mut rows = Vec::new();
     match view.role {
         CopyRole::Host => {
@@ -79,6 +96,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                 role: HOST_ROLE_NAME,
                 name: &view.own_name,
                 you: true,
+                in_game: own_in_game || view.host_in_game,
                 ping: PingCell::Local,
             });
             if !view.members.is_empty() {
@@ -87,6 +105,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                         role: GUEST_ROLE_NAME,
                         name: &member.name,
                         you: false,
+                        in_game: member.in_game,
                         ping: ping_cell_for(member.rtt_ms),
                     });
                 }
@@ -95,6 +114,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                     role: GUEST_ROLE_NAME,
                     name,
                     you: false,
+                    in_game: false,
                     ping: measured_ping(view),
                 });
             }
@@ -106,6 +126,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                     role: HOST_ROLE_NAME,
                     name: &host.name,
                     you: false,
+                    in_game: host.in_game,
                     ping: PingCell::Local,
                 });
             } else if partner_present && let Some(name) = view.partner_name.as_deref() {
@@ -113,6 +134,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                     role: HOST_ROLE_NAME,
                     name,
                     you: false,
+                    in_game: view.host_in_game,
                     ping: PingCell::Local,
                 });
             }
@@ -123,6 +145,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                 role: GUEST_ROLE_NAME,
                 name: &view.own_name,
                 you: true,
+                in_game: own_in_game,
                 ping: ping_cell_for(own_ping),
             });
             for member in view.members.iter().filter(|member| member.slot != 0) {
@@ -130,6 +153,7 @@ fn roster_rows<'a>(view: &'a LobbyLinkView, partner_present: bool) -> Vec<Roster
                     role: GUEST_ROLE_NAME,
                     name: &member.name,
                     you: false,
+                    in_game: member.in_game,
                     ping: ping_cell_for(member.rtt_ms),
                 });
             }
@@ -144,7 +168,8 @@ fn draw_member_roster<S: LobbyGame>(
     view: &LobbyLinkView,
     main: Rect,
 ) {
-    let rows = roster_rows(view, launcher.lobby.partner_present);
+    let own_in_game = S::own_game_state(launcher).linked;
+    let rows = roster_rows(view, own_in_game, launcher.lobby.partner_present);
     let present = rows.len();
     let capacity = S::max_players().max(present);
     lobby_heading(
@@ -220,6 +245,20 @@ fn draw_member_roster<S: LobbyGame>(
                         );
                     }
                     let ping_right = pos2(rect.right() - padding, rect.center().y);
+                    let status_right = pos2(
+                        ping_right.x - ROSTER_PING_WIDTH_PX - ROSTER_STATUS_GAP_PX,
+                        rect.center().y,
+                    );
+                    let (status_text, status_color) = if row.in_game {
+                        (IN_GAME_STATUS_TEXT, ready())
+                    } else {
+                        (IN_LOBBY_STATUS_TEXT, ink_muted())
+                    };
+                    let status_galley = caps_galley(painter, status_text, status_color);
+                    let status_at = Align2::RIGHT_CENTER
+                        .anchor_size(status_right, status_galley.size())
+                        .min;
+                    painter.galley(status_at, status_galley, status_color);
                     match row.ping {
                         PingCell::Local => {
                             let galley = caps_galley(painter, LOCAL_PING_TEXT, ink_muted());
@@ -257,10 +296,17 @@ fn occupants<S: LobbyGame>(
     view: &LobbyLinkView,
 ) -> [Occupant; PLAYER_COUNT] {
     let host = view.role == CopyRole::Host;
+    let drop_in_out = S::drop_in_out();
+    let own_status = if drop_in_out {
+        let own_in_game = S::own_game_state(launcher).linked || (host && view.host_in_game);
+        Some(presence_status(own_in_game))
+    } else {
+        Some((view.game_line.clone(), tone_ink(view.game_tone)))
+    };
     let own = Occupant {
         seat: launcher.lobby.own_seat,
         name: Some(view.own_name.clone()),
-        status: Some((view.game_line.clone(), tone_ink(view.game_tone))),
+        status: own_status,
         ping: if host {
             PingCell::Local
         } else {
@@ -268,13 +314,23 @@ fn occupants<S: LobbyGame>(
         },
     };
     let partner_here = launcher.lobby.partner_present;
+    let partner_status = if drop_in_out {
+        partner_here.then(|| {
+            let in_game = view
+                .members
+                .first()
+                .map_or(!host && view.host_in_game, |member| member.in_game);
+            presence_status(in_game)
+        })
+    } else {
+        view.partner_line
+            .clone()
+            .map(|line| (line, tone_ink(view.status_tone)))
+    };
     let partner = Occupant {
         seat: launcher.lobby.partner_seat.filter(|_| partner_here),
         name: view.partner_name.clone().filter(|_| partner_here),
-        status: view
-            .partner_line
-            .clone()
-            .map(|line| (line, tone_ink(view.status_tone))),
+        status: partner_status,
         ping: if host {
             measured_ping(view)
         } else {

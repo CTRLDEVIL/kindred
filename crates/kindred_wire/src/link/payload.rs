@@ -53,6 +53,12 @@ pub struct MemberPing {
     pub rtt_ms: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GamePresence {
+    pub slot: u8,
+    pub in_game: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkPayload {
     Hello(Hello),
@@ -65,4 +71,5 @@ pub enum LinkPayload {
     MemberLeft { slot: u8 },
     Rules(SessionRules),
     MemberPings(Vec<MemberPing>),
+    GamePresence(GamePresence),
 }

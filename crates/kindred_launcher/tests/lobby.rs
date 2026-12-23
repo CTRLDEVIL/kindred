@@ -66,6 +66,7 @@ mod multi_peer {
             name: name.to_owned(),
             rtt_ms,
             direct_path: true,
+            in_game: false,
         }
     }
 
@@ -140,6 +141,177 @@ mod multi_peer {
                 member(2, "Guest2", Some(35)),
                 member(3, "Guest3", None),
             ];
+        });
+        let mut output = ctx.run_ui(input, |ui| {
+            CentralPanel::default().show(ui, |ui| {
+                draw_lobby_page(ui, &mut launcher);
+            });
+        });
+        output.textures_delta.clear();
+    }
+}
+
+mod drop_in_out {
+    use eframe::egui::{CentralPanel, Context, RawInput, Rect, pos2};
+    use kindred_launcher::lobby::{
+        LaunchRequest, MemberStatus, draw_lobby_page, press_join_game, press_start, step_lobby,
+    };
+    use kindred_launcher::two_copies::CopyRole;
+    use kindred_wire::{LOBBY_MODE_NEW_GAME, LobbyPayload, LobbyStart};
+
+    use crate::lobby_latch::{
+        DROP_IN_OUT, GUEST, HOST_IN_GAME, INBOX, LAUNCHED, MAX_PLAYERS, MEMBERS, NO_PARTNER,
+        SEATLESS, SENT, reset_thread_state,
+    };
+    use crate::one_game::solo_launcher;
+
+    fn member(slot: u8, name: &str, in_game: bool) -> MemberStatus {
+        MemberStatus {
+            slot,
+            name: name.to_owned(),
+            rtt_ms: Some(25),
+            direct_path: true,
+            in_game,
+        }
+    }
+
+    #[test]
+    fn host_can_start_solo_keep_running_when_guest_leaves_and_restart_after_exit() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        NO_PARTNER.set(true);
+        MAX_PLAYERS.set(16);
+
+        let mut host = solo_launcher();
+        step_lobby(&mut host);
+        assert!(host.lobby.start_allowed(CopyRole::Host, true));
+
+        press_start(&mut host);
+        assert!(host.lobby.started);
+        assert_eq!(
+            LAUNCHED.take(),
+            vec![LaunchRequest {
+                role: CopyRole::Host,
+                seat: None,
+                save: None,
+                mode: LOBBY_MODE_NEW_GAME,
+            }]
+        );
+
+        host.session.own_running = true;
+        host.session.own_linked = true;
+        step_lobby(&mut host);
+        assert!(SENT.take().is_empty());
+
+        MEMBERS.with_borrow_mut(|members| members.push(member(1, "Guest1", true)));
+        step_lobby(&mut host);
+        assert!(host.lobby.partner_present);
+        assert!(host.lobby.started);
+
+        MEMBERS.with_borrow_mut(Vec::clear);
+        step_lobby(&mut host);
+        assert!(!host.lobby.partner_present);
+        assert!(host.lobby.started);
+
+        host.session.own_running = false;
+        host.session.own_linked = false;
+        step_lobby(&mut host);
+        assert!(!host.lobby.started);
+        assert!(host.lobby.start_allowed(CopyRole::Host, true));
+    }
+
+    #[test]
+    fn guest_never_auto_launches_and_can_join_and_rejoin_while_host_is_in_game() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        GUEST.set(true);
+        HOST_IN_GAME.set(false);
+        MAX_PLAYERS.set(16);
+        MEMBERS.with_borrow_mut(|members| members.push(member(0, "Host", false)));
+
+        let mut guest = solo_launcher();
+        INBOX.with_borrow_mut(|inbox| {
+            inbox.push(LobbyPayload::Start(LobbyStart {
+                mode: LOBBY_MODE_NEW_GAME,
+            }));
+        });
+        step_lobby(&mut guest);
+        assert!(LAUNCHED.take().is_empty());
+        assert!(!guest.lobby.started);
+        assert!(!guest.lobby.join_game_allowed(CopyRole::Guest, false, true));
+
+        press_join_game(&mut guest);
+        assert!(LAUNCHED.take().is_empty());
+
+        HOST_IN_GAME.set(true);
+        MEMBERS.with_borrow_mut(|members| members[0].in_game = true);
+        step_lobby(&mut guest);
+        assert!(guest.lobby.join_game_allowed(CopyRole::Guest, true, true));
+
+        press_join_game(&mut guest);
+        assert!(guest.lobby.started);
+        assert_eq!(LAUNCHED.take().len(), 1);
+        assert!(!guest.lobby.join_game_allowed(CopyRole::Guest, true, true));
+
+        guest.session.own_running = true;
+        guest.session.own_linked = true;
+        step_lobby(&mut guest);
+        assert!(guest.lobby.started);
+
+        guest.session.own_running = false;
+        guest.session.own_linked = false;
+        step_lobby(&mut guest);
+        assert!(!guest.lobby.started);
+        assert!(guest.lobby.partner_present);
+        assert!(guest.lobby.join_game_allowed(CopyRole::Guest, true, true));
+
+        press_join_game(&mut guest);
+        assert!(guest.lobby.started);
+        assert_eq!(LAUNCHED.take().len(), 1);
+    }
+
+    #[test]
+    fn drop_in_out_lobby_renders_host_and_guest_controls_and_presence_states() {
+        reset_thread_state();
+        SEATLESS.set(true);
+        DROP_IN_OUT.set(true);
+        MAX_PLAYERS.set(16);
+        HOST_IN_GAME.set(true);
+        MEMBERS.with_borrow_mut(|members| {
+            *members = vec![member(1, "Guest1", true), member(2, "Guest2", false)];
+        });
+
+        let mut launcher = solo_launcher();
+        step_lobby(&mut launcher);
+        let ctx = Context::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(1280.0, 720.0))),
+            ..RawInput::default()
+        };
+        let mut output = ctx.run_ui(input.clone(), |ui| {
+            CentralPanel::default().show(ui, |ui| {
+                draw_lobby_page(ui, &mut launcher);
+            });
+        });
+        output.textures_delta.clear();
+
+        GUEST.set(true);
+        MEMBERS.with_borrow_mut(|members| {
+            *members = vec![member(0, "Host", true), member(2, "Guest2", false)];
+        });
+        step_lobby(&mut launcher);
+        let mut output = ctx.run_ui(input.clone(), |ui| {
+            CentralPanel::default().show(ui, |ui| {
+                draw_lobby_page(ui, &mut launcher);
+            });
+        });
+        output.textures_delta.clear();
+
+        MAX_PLAYERS.set(2);
+        MEMBERS.with_borrow_mut(|members| {
+            *members = vec![member(0, "Host", true)];
         });
         let mut output = ctx.run_ui(input, |ui| {
             CentralPanel::default().show(ui, |ui| {
