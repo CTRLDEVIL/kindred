@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
@@ -32,22 +33,39 @@ pub fn own_build(app: &AppIdentity) -> OwnBuild {
     }
 }
 
-pub fn is_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
+pub fn compare_build(own: &OwnBuild, manifest: &Manifest) -> Ordering {
     let versions_known = own.version.is_some() && manifest.version.is_some();
     if let (Some(own_version), Some(manifest_version)) = (&own.version, &manifest.version) {
         if own_version == manifest_version {
-            return false;
+            return Ordering::Equal;
         }
         if manifest.commit == own.commit {
-            return version_is_later(manifest_version, own_version);
+            return version_chunks(own_version).cmp(&version_chunks(manifest_version));
         }
+    }
+    if manifest.commit == own.commit {
+        return Ordering::Equal;
+    }
+    if own.commit_time > manifest.commit_time {
+        return Ordering::Greater;
     }
     let installed_by_this_launcher =
         !versions_known && own.installed_commit.as_ref() == Some(&manifest.commit);
-    if manifest.commit == own.commit || installed_by_this_launcher {
-        return false;
+    if installed_by_this_launcher {
+        return Ordering::Equal;
     }
-    own.commit_time == 0 || manifest.commit_time > own.commit_time
+    if own.commit_time == 0 {
+        return Ordering::Less;
+    }
+    own.commit_time.cmp(&manifest.commit_time)
+}
+
+pub fn is_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
+    compare_build(own, manifest).is_lt()
+}
+
+pub fn is_own_newer(own: &OwnBuild, manifest: &Manifest) -> bool {
+    compare_build(own, manifest).is_gt()
 }
 
 pub fn version_is_later(candidate: &str, current: &str) -> bool {

@@ -9,6 +9,7 @@ use kindred_launcher_core::update::{PayloadTarget, UpdateError};
 use crate::launcher::{Launcher, Session, UpdateState, run_install};
 use crate::platform::{
     add_override, build_config, ensure_game_payload, ensure_missing_hooks, fetch_release,
+    own_build,
 };
 use crate::setup::identity;
 use crate::tasks::Task;
@@ -345,14 +346,16 @@ pub fn ensure_payload_blocking(fetch: &PayloadFetch) -> PayloadResult {
         }
         Err(error) => return Err(error),
     };
+    let own = own_build();
     let mut lines = vec![format!(
         "the build server offers {}",
         release.manifest.build_name()
     )];
-    lines.extend(ensure_game_payload(&release, &fetch.targets)?);
+    lines.extend(ensure_game_payload(&release, &own, &fetch.targets)?);
     if let Some(launcher_dir) = &fetch.launcher_dir {
         lines.extend(ensure_missing_hooks(
             &release,
+            &own,
             launcher_dir,
             &fetch.targets,
         )?);

@@ -1,4 +1,8 @@
-use kindred_launcher_core::update::{OwnBuild, is_newer, parse_manifest};
+use std::cmp::Ordering;
+
+use kindred_launcher_core::update::{
+    OwnBuild, compare_build, is_newer, is_own_newer, parse_manifest,
+};
 
 use crate::update_support::{ReleaseFile, TOOL_EXE, manifest_with};
 
@@ -77,5 +81,15 @@ fn the_installed_commit_is_trusted_only_while_versions_are_unknown() {
     build.version = Some("u1-dev.82".to_owned());
     assert!(is_newer(&build, &manifest));
     manifest.version = None;
+    assert!(!is_newer(&build, &manifest));
+}
+
+#[test]
+fn newer_local_commit_time_beats_stale_installed_commit() {
+    let manifest = manifest_of("bbbbbbb", 200);
+    let mut build = own("ccccccc", Some("bbbbbbb"));
+    build.commit_time = 300;
+    assert_eq!(compare_build(&build, &manifest), Ordering::Greater);
+    assert!(is_own_newer(&build, &manifest));
     assert!(!is_newer(&build, &manifest));
 }

@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::install::exe_names_running;
 use crate::profile::GameProfile;
 use crate::update::{
-    AvailableUpdate, GameHook, PAYLOAD_STAGED_SUFFIX, UpdateError, UpdatePlan, download_verified,
-    restore_hook_dll, swap_in_hook_dll, verify_file,
+    AvailableUpdate, GameHook, OwnBuild, PAYLOAD_STAGED_SUFFIX, UpdateError, UpdatePlan,
+    download_verified, is_own_newer, restore_hook_dll, swap_in_hook_dll, verify_file,
 };
 
 #[cfg(test)]
@@ -117,11 +117,16 @@ mod tests {
             target_for("game-b", "Game B"),
             target_for("game-c", "Game C"),
         ];
-        let selected: Vec<&str> = hooks_to_install(&update, &dir, &targets)
+        let selected: Vec<&str> = hooks_to_install(&update, &dir, &targets, false)
             .into_iter()
             .map(|(hook, _)| hook.file.local_name())
             .collect();
         assert_eq!(selected, vec!["missing.dll", "stale.dll"]);
+        let missing_only: Vec<&str> = hooks_to_install(&update, &dir, &targets, true)
+            .into_iter()
+            .map(|(hook, _)| hook.file.local_name())
+            .collect();
+        assert_eq!(missing_only, vec!["missing.dll"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -145,9 +150,13 @@ mod tests {
             target_for("game-current", "Current Game"),
             target_for("game-running", "Running Game"),
         ];
-        let lines = ensure_missing_hooks_with(&update, &dir, &targets, &|target| {
-            target.game_id == "game-running"
-        })
+        let lines = ensure_missing_hooks_with(
+            &update,
+            &dir,
+            &targets,
+            &|target| target.game_id == "game-running",
+            false,
+        )
         .expect("running target is skipped without network access");
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(lines[0].contains("skipped running.dll"), "{lines:?}");
@@ -258,6 +267,16 @@ impl PayloadTarget {
             .collect()
     }
 
+    pub fn missing_payload_files(&self, plan: &UpdatePlan) -> Vec<String> {
+        if !plan.has_game_files_for(&self.game_id) {
+            return Vec::new();
+        }
+        self.expected_names(plan)
+            .into_iter()
+            .filter(|name| !self.dir.join(name).is_file())
+            .collect()
+    }
+
     fn file_matches_manifest(&self, plan: &UpdatePlan, name: &str) -> bool {
         let path = self.dir.join(name);
         let Some(expected) = plan.game_file(&self.game_id, name) else {
@@ -337,7 +356,7 @@ pub fn stage_game_payload(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
 ) -> Result<StagedPayload, UpdateError> {
-    stage_game_payload_with(update, targets, is_running, false)
+    stage_game_payload_with(update, targets, is_running, false, false)
 }
 
 pub fn ensure_game_payload(
@@ -345,16 +364,51 @@ pub fn ensure_game_payload(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
 ) -> Result<Vec<String>, UpdateError> {
+    ensure_game_payload_with(update, targets, is_running, false)
+}
+
+pub fn ensure_game_payload_for_build(
+    update: &AvailableUpdate,
+    own: &OwnBuild,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+) -> Result<Vec<String>, UpdateError> {
+    ensure_game_payload_with(
+        update,
+        targets,
+        is_running,
+        is_own_newer(own, &update.manifest),
+    )
+}
+
+fn ensure_game_payload_with(
+    update: &AvailableUpdate,
+    targets: &[PayloadTarget],
+    is_running: &dyn Fn(&PayloadTarget) -> bool,
+    only_missing: bool,
+) -> Result<Vec<String>, UpdateError> {
     let mut lines = Vec::new();
     let mut needed: Vec<PayloadTarget> = Vec::new();
     for target in targets {
-        let stale = target.files_to_install(&update.plan);
+        let stale = if only_missing {
+            target.missing_payload_files(&update.plan)
+        } else {
+            target.files_to_install(&update.plan)
+        };
         if stale.is_empty() {
-            lines.push(format!(
-                "the game files for {} already match {}",
-                target.display_name,
-                update.manifest.build_name()
-            ));
+            if only_missing {
+                lines.push(format!(
+                    "keeping local game files for {}: this build is newer than {}",
+                    target.display_name,
+                    update.manifest.build_name()
+                ));
+            } else {
+                lines.push(format!(
+                    "the game files for {} already match {}",
+                    target.display_name,
+                    update.manifest.build_name()
+                ));
+            }
             continue;
         }
         lines.push(format!(
@@ -368,9 +422,17 @@ pub fn ensure_game_payload(
     if needed.is_empty() {
         return Ok(lines);
     }
-    match install_game_payload_with(update, &needed, is_running, true) {
+    match install_game_payload_with(update, &needed, is_running, true, only_missing) {
         Ok(installed) => lines.extend(installed),
-        Err(error) if needed.iter().all(|target| target.is_complete(&update.plan)) => {
+        Err(error)
+            if needed.iter().all(|target| {
+                if only_missing {
+                    target.missing_payload_files(&update.plan).is_empty()
+                } else {
+                    target.is_complete(&update.plan)
+                }
+            }) =>
+        {
             lines.push(format!(
                 "another launcher put the game files in place first ({error})"
             ));
@@ -385,7 +447,7 @@ pub fn install_game_payload(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
 ) -> Result<Vec<String>, UpdateError> {
-    install_game_payload_with(update, targets, is_running, false)
+    install_game_payload_with(update, targets, is_running, false, false)
 }
 
 fn stage_game_payload_with(
@@ -393,10 +455,18 @@ fn stage_game_payload_with(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
     only_stale: bool,
+    only_missing: bool,
 ) -> Result<StagedPayload, UpdateError> {
     let mut staged = StagedPayload::default();
     for target in targets {
-        if let Err(error) = stage_one_target(update, target, is_running, &mut staged, only_stale) {
+        if let Err(error) = stage_one_target(
+            update,
+            target,
+            is_running,
+            &mut staged,
+            only_stale,
+            only_missing,
+        ) {
             staged.discard();
             return Err(error);
         }
@@ -409,8 +479,9 @@ fn install_game_payload_with(
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
     only_stale: bool,
+    only_missing: bool,
 ) -> Result<Vec<String>, UpdateError> {
-    let staged = stage_game_payload_with(update, targets, is_running, only_stale)?;
+    let staged = stage_game_payload_with(update, targets, is_running, only_stale, only_missing)?;
     if let Some(target) = targets.iter().find(|target| is_running(target)) {
         staged.discard();
         return Err(UpdateError::GameRunning(target.display_name.clone()));
@@ -424,6 +495,7 @@ fn stage_one_target(
     is_running: &dyn Fn(&PayloadTarget) -> bool,
     staged: &mut StagedPayload,
     only_stale: bool,
+    only_missing: bool,
 ) -> Result<(), UpdateError> {
     if !update.plan.has_game_files_for(&target.game_id) {
         staged.lines.push(format!(
@@ -452,6 +524,9 @@ fn stage_one_target(
                 UpdateError::MissingFile(format!("{name} for {}", target.display_name))
             })?;
         let destination = target.dir.join(&name);
+        if only_missing && destination.is_file() {
+            continue;
+        }
         if only_stale && verify_file(&destination, file).is_ok() {
             continue;
         }
@@ -485,7 +560,22 @@ pub fn ensure_missing_hooks(
     launcher_dir: &Path,
     targets: &[PayloadTarget],
 ) -> Result<Vec<String>, UpdateError> {
-    ensure_missing_hooks_with(update, launcher_dir, targets, &payload_running)
+    ensure_missing_hooks_with(update, launcher_dir, targets, &payload_running, false)
+}
+
+pub fn ensure_missing_hooks_for_build(
+    update: &AvailableUpdate,
+    own: &OwnBuild,
+    launcher_dir: &Path,
+    targets: &[PayloadTarget],
+) -> Result<Vec<String>, UpdateError> {
+    ensure_missing_hooks_with(
+        update,
+        launcher_dir,
+        targets,
+        &payload_running,
+        is_own_newer(own, &update.manifest),
+    )
 }
 
 fn ensure_missing_hooks_with(
@@ -493,9 +583,10 @@ fn ensure_missing_hooks_with(
     launcher_dir: &Path,
     targets: &[PayloadTarget],
     is_running: &dyn Fn(&PayloadTarget) -> bool,
+    only_missing: bool,
 ) -> Result<Vec<String>, UpdateError> {
     let mut lines = Vec::new();
-    for (hook, target) in hooks_to_install(update, launcher_dir, targets) {
+    for (hook, target) in hooks_to_install(update, launcher_dir, targets, only_missing) {
         let file_name = hook.file.local_name();
         if hook_target_running(targets, &hook.game_id, is_running) {
             lines.push(format!(
@@ -550,6 +641,7 @@ fn hooks_to_install<'a>(
     update: &'a AvailableUpdate,
     launcher_dir: &Path,
     targets: &'a [PayloadTarget],
+    only_missing: bool,
 ) -> Vec<(&'a GameHook, &'a PayloadTarget)> {
     update
         .plan
@@ -560,9 +652,12 @@ fn hooks_to_install<'a>(
                 .iter()
                 .find(|target| target.game_id == hook.game_id)?;
             let destination = launcher_dir.join(hook.file.local_name());
-            verify_file(&destination, &hook.file)
-                .is_err()
-                .then_some((hook, target))
+            let needs_install = if only_missing {
+                !destination.is_file()
+            } else {
+                verify_file(&destination, &hook.file).is_err()
+            };
+            needs_install.then_some((hook, target))
         })
         .collect()
 }

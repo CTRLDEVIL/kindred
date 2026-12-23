@@ -1,13 +1,12 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-pub use kindred_launcher_core::update::ensure_missing_hooks;
 use kindred_launcher_core::update::{
     AvailableUpdate, BuildConfig, OwnBuild, PayloadTarget, UpdateError, UpdateSource, WhatsNew,
     apply_hook_update_with_payload, apply_update_with_payload, build_config as build_config_of,
-    channel_label, check_for_update as check_for_update_of,
-    ensure_game_payload as ensure_game_payload_of, fetch_release as fetch_release_of,
-    own_build as own_build_of, own_build_name as own_build_name_of, payload_running,
+    channel_label, check_for_update as check_for_update_of, ensure_game_payload_for_build,
+    ensure_missing_hooks_for_build, fetch_release as fetch_release_of, own_build as own_build_of,
+    own_build_name as own_build_name_of, payload_running,
 };
 
 use crate::saved::data_dir;
@@ -94,7 +93,17 @@ pub fn apply_hook_update(
 
 pub fn ensure_game_payload(
     update: &AvailableUpdate,
+    own: &OwnBuild,
     payload: &[PayloadTarget],
 ) -> Result<Vec<String>, UpdateError> {
-    ensure_game_payload_of(update, payload, &payload_running)
+    ensure_game_payload_for_build(update, own, payload, &payload_running)
+}
+
+pub fn ensure_missing_hooks(
+    update: &AvailableUpdate,
+    own: &OwnBuild,
+    launcher_dir: &Path,
+    payload: &[PayloadTarget],
+) -> Result<Vec<String>, UpdateError> {
+    ensure_missing_hooks_for_build(update, own, launcher_dir, payload)
 }

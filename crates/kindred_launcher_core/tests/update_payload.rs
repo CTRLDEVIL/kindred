@@ -5,8 +5,10 @@ use kindred_hook::net::LinkFiles;
 use kindred_launcher_core::GameProfile;
 use kindred_launcher_core::profile::{GamePayload, PayloadPlace};
 use kindred_launcher_core::update::{
-    AvailableUpdate, PayloadTarget, UpdateError, UpdateSource, apply_hook_update_with_payload,
-    download_verified, ensure_game_payload, fetch_release, install_game_payload, parse_manifest,
+    AvailableUpdate, OwnBuild, PayloadTarget, UpdateError, UpdateSource,
+    apply_hook_update_with_payload, download_verified, ensure_game_payload,
+    ensure_game_payload_for_build, ensure_missing_hooks_for_build, fetch_release,
+    install_game_payload, parse_manifest,
 };
 use kindred_wire::EnvPrefixes;
 
@@ -596,4 +598,100 @@ fn update_plan_game_file_matches_flat_and_relative_paths() {
             .game_file(PAYLOAD_GAME_ID, "shader-replace/missing.dxil"),
         None
     );
+}
+
+#[test]
+fn newer_local_build_keeps_existing_game_files_when_manifest_is_older() {
+    let dir = fresh_dir("payload_keep_newer");
+    std::fs::write(dir.join(TOOL_EXE), b"local newer tool").expect("local tool writes");
+    std::fs::write(dir.join(OVERLAY_DLL), b"local newer overlay").expect("local overlay writes");
+    std::fs::write(dir.join(HOOK_DLL), b"local newer hook").expect("local hook writes");
+    let mut release = release_from(&payload_files());
+    release.base_url = "http://127.0.0.1:0/".to_owned();
+    let own = OwnBuild {
+        commit: "ccccccc".to_owned(),
+        commit_time: release.manifest.commit_time + 100,
+        installed_commit: None,
+        version: None,
+    };
+    let target = target_in(&dir);
+    let lines = ensure_game_payload_for_build(&release, &own, std::slice::from_ref(&target), &|_| {
+        false
+    })
+    .expect("older manifest does not download or overwrite local files");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("keeping local game files for")
+                && line.contains(&release.manifest.build_name())),
+        "{lines:?}"
+    );
+    let hook_lines = ensure_missing_hooks_for_build(&release, &own, &dir, &[target])
+        .expect("older manifest does not overwrite local hook");
+    assert!(hook_lines.is_empty(), "{hook_lines:?}");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"local newer tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"local newer overlay");
+    assert_eq!(read(&dir.join(HOOK_DLL)), b"local newer hook");
+}
+
+#[test]
+fn newer_local_build_downloads_only_missing_files_without_overwriting_existing() {
+    let dir = fresh_dir("payload_newer_missing_only");
+    std::fs::write(dir.join(TOOL_EXE), b"local newer tool").expect("local tool writes");
+    let mut files = payload_files();
+    files[2].served = b"must not download older tool".to_vec();
+    let release = release_from(&files);
+    let own = OwnBuild {
+        commit: "ccccccc".to_owned(),
+        commit_time: release.manifest.commit_time + 100,
+        installed_commit: None,
+        version: None,
+    };
+    let target = target_in(&dir);
+    let lines = ensure_game_payload_for_build(&release, &own, &[target], &|_| false)
+        .expect("missing file installs while existing newer file stays");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains(&format!("downloaded and verified {OVERLAY_DLL}"))),
+        "{lines:?}"
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.contains(&format!("downloaded and verified {TOOL_EXE}"))),
+        "{lines:?}"
+    );
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"local newer tool");
+    assert_eq!(read(&dir.join(OVERLAY_DLL)), b"new overlay");
+}
+
+#[test]
+fn manifest_newer_or_equal_replaces_mismatched_game_files() {
+    let dir = fresh_dir("payload_replace_newer_or_equal");
+    let release = release_from(&payload_files());
+    let target = target_in(&dir);
+
+    std::fs::write(dir.join(TOOL_EXE), b"stale tool").expect("stale tool writes");
+    std::fs::write(dir.join(OVERLAY_DLL), b"new overlay").expect("overlay writes");
+    let older_own = OwnBuild {
+        commit: "aaaaaaa".to_owned(),
+        commit_time: release.manifest.commit_time - 10,
+        installed_commit: None,
+        version: None,
+    };
+    ensure_game_payload_for_build(&release, &older_own, std::slice::from_ref(&target), &|_| false)
+        .expect("newer manifest replaces stale file");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
+
+    std::fs::write(dir.join(TOOL_EXE), b"corrupt tool").expect("corrupt tool writes");
+    let equal_own = OwnBuild {
+        commit: "ccccccc".to_owned(),
+        commit_time: release.manifest.commit_time + 100,
+        installed_commit: None,
+        version: release.manifest.version.clone(),
+    };
+    ensure_game_payload_for_build(&release, &equal_own, &[target], &|_| false)
+        .expect("equal manifest repairs mismatched file");
+    assert_eq!(read(&dir.join(TOOL_EXE)), b"new tool");
 }
