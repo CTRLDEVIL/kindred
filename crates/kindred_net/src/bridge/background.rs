@@ -10,11 +10,16 @@ use crate::bridge::{Bridge, BridgeConfig, BridgeGame, LinkStatus, TransportFacto
 pub const BRIDGE_PUMP_INTERVAL: Duration = Duration::from_millis(2);
 const WORKER_THREAD_NAME: &str = "kindred-bridge";
 const PUMP_STOPPED_TEXT: &str = "bridge pump stopped";
+const MAX_COMMANDS_PER_TICK: usize = 64;
+
+struct SharedState {
+    status: LinkStatus,
+    notes: Vec<String>,
+    lobby_inbox: Vec<LobbyPayload>,
+}
 
 struct Shared {
-    status: Mutex<LinkStatus>,
-    notes: Mutex<Vec<String>>,
-    lobby_inbox: Mutex<Vec<LobbyPayload>>,
+    state: Mutex<SharedState>,
 }
 
 enum Command<M> {
@@ -51,9 +56,11 @@ impl<M: BridgeGame + Send + 'static> BackgroundBridge<M> {
     pub fn spawn(mut bridge: Bridge<M>) -> Result<Self, String> {
         let port = bridge.port();
         let shared = Arc::new(Shared {
-            status: Mutex::new(bridge.status().clone()),
-            notes: Mutex::new(bridge.take_notes()),
-            lobby_inbox: Mutex::new(bridge.take_lobby_inbox()),
+            state: Mutex::new(SharedState {
+                status: bridge.status().clone(),
+                notes: bridge.take_notes(),
+                lobby_inbox: bridge.take_lobby_inbox(),
+            }),
         });
         let (commands, rx) = channel();
         let worker_shared = Arc::clone(&shared);
@@ -74,7 +81,7 @@ impl<M: BridgeGame + Send + 'static> BackgroundBridge<M> {
     }
 
     pub fn status(&self) -> LinkStatus {
-        lock(&self.shared.status).clone()
+        lock(&self.shared.state).status.clone()
     }
 
     pub fn set_name(&mut self, name: &str) {
@@ -82,11 +89,11 @@ impl<M: BridgeGame + Send + 'static> BackgroundBridge<M> {
     }
 
     pub fn take_notes(&mut self) -> Vec<String> {
-        std::mem::take(&mut *lock(&self.shared.notes))
+        std::mem::take(&mut lock(&self.shared.state).notes)
     }
 
     pub fn take_lobby_inbox(&mut self) -> Vec<LobbyPayload> {
-        std::mem::take(&mut *lock(&self.shared.lobby_inbox))
+        std::mem::take(&mut lock(&self.shared.state).lobby_inbox)
     }
 
     pub fn send_lobby(&mut self, payload: LobbyPayload) {
@@ -152,9 +159,16 @@ fn run_loop<M: BridgeGame + Send + 'static>(
                 if !handle_command(&mut bridge, command, &shared, &mut last_status) {
                     break 'outer;
                 }
-                while let Ok(command) = commands.try_recv() {
-                    if !handle_command(&mut bridge, command, &shared, &mut last_status) {
-                        break 'outer;
+                let mut drained = 1_usize;
+                while drained < MAX_COMMANDS_PER_TICK && Instant::now() < next_pump {
+                    match commands.try_recv() {
+                        Ok(command) => {
+                            if !handle_command(&mut bridge, command, &shared, &mut last_status) {
+                                break 'outer;
+                            }
+                            drained += 1;
+                        }
+                        Err(_) => break,
                     }
                 }
             }
@@ -209,18 +223,25 @@ fn publish_state<M: BridgeGame>(
     shared: &Shared,
     last_status: &mut LinkStatus,
 ) {
-    let current = bridge.status();
-    if current != last_status {
-        *last_status = current.clone();
-        *lock(&shared.status) = current.clone();
-    }
+    let next_status = (bridge.status() != last_status).then(|| {
+        let cloned = bridge.status().clone();
+        *last_status = cloned.clone();
+        cloned
+    });
     let notes = bridge.take_notes();
-    if !notes.is_empty() {
-        lock(&shared.notes).extend(notes);
-    }
     let inbox = bridge.take_lobby_inbox();
+    if next_status.is_none() && notes.is_empty() && inbox.is_empty() {
+        return;
+    }
+    let mut state = lock(&shared.state);
+    if let Some(status) = next_status {
+        state.status = status;
+    }
+    if !notes.is_empty() {
+        state.notes.extend(notes);
+    }
     if !inbox.is_empty() {
-        lock(&shared.lobby_inbox).extend(inbox);
+        state.lobby_inbox.extend(inbox);
     }
 }
 

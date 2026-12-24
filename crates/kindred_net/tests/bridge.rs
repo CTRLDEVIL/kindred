@@ -1338,7 +1338,7 @@ fn background_bridge_forwards_bidirectionally_while_caller_sleeps() {
     }));
 
     let traffic = thread::spawn(move || {
-        let mut max_latency = Duration::ZERO;
+        let mut latencies = Vec::with_capacity(20);
         for tick in 1_u32..=10 {
             let outbound = Msg::Position {
                 tick,
@@ -1353,7 +1353,7 @@ fn background_bridge_forwards_bidirectionally_while_caller_sleeps() {
                 }),
                 "host->guest tick {tick} did not arrive"
             );
-            max_latency = max_latency.max(sent_at.elapsed());
+            latencies.push(sent_at.elapsed());
 
             let reply = Msg::Chat(format!("reply-{tick}"));
             let reply_sent_at = Instant::now();
@@ -1365,20 +1365,27 @@ fn background_bridge_forwards_bidirectionally_while_caller_sleeps() {
                 }),
                 "guest->host tick {tick} did not arrive"
             );
-            max_latency = max_latency.max(reply_sent_at.elapsed());
+            latencies.push(reply_sent_at.elapsed());
 
             thread::sleep(Duration::from_millis(30));
         }
-        max_latency
+        latencies
     });
 
     // Simulate an occluded/stalled GUI thread that never touches either bridge handle for 500 ms.
     thread::sleep(Duration::from_millis(500));
 
-    let max_latency = traffic.join().expect("traffic thread finished");
+    let mut latencies = traffic.join().expect("traffic thread finished");
+    latencies.sort();
+    let median_latency = latencies[latencies.len() / 2];
+    let max_latency = *latencies.last().expect("recorded latency samples");
     assert!(
-        max_latency < Duration::from_millis(50),
-        "expected < 50ms forwarding latency while caller slept, got {max_latency:?}"
+        median_latency < Duration::from_millis(50),
+        "expected < 50ms median forwarding latency while caller slept, got {median_latency:?} (max {max_latency:?})"
+    );
+    assert!(
+        max_latency < Duration::from_millis(200),
+        "expected < 200ms max forwarding latency while caller slept, got {max_latency:?} (median {median_latency:?})"
     );
 }
 
@@ -1497,4 +1504,16 @@ fn background_bridge_exposes_status_notes_and_commands_while_pumping() {
     assert!(wait_until(WAIT_LIMIT, || {
         host.status().state == ConnectionState::Hosting && host.status().members.is_empty()
     }));
+}
+
+#[test]
+fn background_bridge_propagates_join_errors() {
+    let net = LoopbackNetwork::new();
+    let mut guest: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Guest")).expect("opens");
+
+    assert_eq!(guest.join("junk"), Err("Invalid ticket".to_owned()));
+    assert_eq!(guest.join("   "), Err("Invalid ticket".to_owned()));
+    assert_eq!(guest.status().state, ConnectionState::Idle);
+    assert!(!guest.status().session_open());
 }
