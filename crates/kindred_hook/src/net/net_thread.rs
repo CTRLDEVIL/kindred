@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use kindred_net::Transport;
+use kindred_wire::Target;
 
 use crate::net::MAX_RELAYED_INBOX;
 use crate::net::link_peer::LinkPeer;
@@ -15,7 +16,7 @@ use crate::relay::RelayInbox;
 
 pub struct NetThread<G: NetGame> {
     snapshots: Sender<G::Snapshot>,
-    relay_outbox: Sender<(Option<u8>, G::Message)>,
+    relay_outbox: Sender<(Target, G::Message)>,
     launcher_outbox: Sender<G::Message>,
     relay_inbox: Arc<RelayInbox<G::Message>>,
     shared: SharedNetOf<G>,
@@ -61,12 +62,17 @@ impl<G: NetGame> NetThread<G> {
 
     /// Queues a game message for the other players; dropped unless another player is in play.
     pub fn send_relayed(&self, message: G::Message) {
-        let _ = self.relay_outbox.send((None, message));
+        let _ = self.relay_outbox.send((Target::Everyone, message));
     }
 
     /// Queues a game message for one player by slot; dropped unless that player is in play.
     pub fn send_relayed_to(&self, to: u8, message: G::Message) {
-        let _ = self.relay_outbox.send((Some(to), message));
+        let _ = self.relay_outbox.send((Target::Slot(to), message));
+    }
+
+    /// Queues a game message for the players selected by `mask`; dropped unless at least one is in play.
+    pub fn send_relayed_to_mask(&self, mask: u16, message: G::Message) {
+        let _ = self.relay_outbox.send((Target::Slots(mask), message));
     }
 
     /// Removes and returns the waiting game messages `wanted` accepts, oldest first; others stay queued.

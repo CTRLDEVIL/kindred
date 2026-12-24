@@ -9,8 +9,8 @@ use kindred_net::{
 use kindred_wire::{
     BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, GameReadiness, Hello,
     InvitePrefixes, LinkPayload, LobbyCharacter, LobbyMessage, LobbyPayload, LobbyReady, LobbySave,
-    LobbyStart, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome,
-    WireError, decode_enveloped, encode_enveloped,
+    LobbyStart, Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Target,
+    Welcome, WireError, decode_enveloped, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -255,14 +255,14 @@ impl Game {
     }
 
     fn send(&mut self, message: &Msg<4>) {
-        self.send_enveloped(None, message);
+        self.send_enveloped(Target::Everyone, message);
     }
 
     fn send_to(&mut self, to: u8, message: &Msg<4>) {
-        self.send_enveloped(Some(to), message);
+        self.send_enveloped(Target::Slot(to), message);
     }
 
-    fn send_enveloped(&mut self, to: Option<u8>, message: &Msg<4>) {
+    fn send_enveloped(&mut self, to: Target, message: &Msg<4>) {
         let frame = encode_enveloped(&Envelope { from: 0, to }, message).expect("encodes");
         let channel = if message.is_latest_wins() {
             Channel::UnreliableLatest

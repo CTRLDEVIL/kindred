@@ -7,7 +7,7 @@ use kindred_net::{
 use kindred_wire::{
     BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, Hello, InvitePrefixes,
     LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, RejectReason,
-    SessionRules, Welcome, WireError, decode, decode_enveloped, encode, encode_enveloped,
+    SessionRules, Target, Welcome, WireError, decode, decode_enveloped, encode, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +19,10 @@ const THREE_PLAYERS: u8 = 3;
 const TWO_PLAYERS: u8 = 2;
 const ONE_SECOND: Duration = Duration::from_secs(1);
 const MAX_CHAT_BYTES: usize = 16;
-const GUEST_ENVELOPE: Envelope = Envelope { from: 1, to: None };
+const GUEST_ENVELOPE: Envelope = Envelope {
+    from: 1,
+    to: Target::Everyone,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum Msg<const VERSION: u16, const PLAYERS: u8> {
@@ -585,7 +588,10 @@ fn a_guest_cannot_send_as_another_slot() {
     let mut host = pair_session(&network, Role::Host, "Host");
     let mut events = Vec::new();
     let (mut raw, host_id) = raw_guest_says_hello(&network, &mut host, 4, &mut events);
-    let posing_as_the_host = Envelope { from: 0, to: None };
+    let posing_as_the_host = Envelope {
+        from: 0,
+        to: Target::Everyone,
+    };
     let frame =
         encode_enveloped(&posing_as_the_host, &Pair::Chat("spoof".to_owned())).expect("encodes");
     raw.send(host_id, Channel::ReliableOrdered, &frame)
@@ -611,7 +617,13 @@ fn the_handshake_is_bare_and_later_frames_carry_the_envelope() {
         .iter()
         .filter_map(|frame| decode_enveloped::<Pair>(frame).ok())
         .collect();
-    assert!(ready.contains(&(Envelope { from: 0, to: None }, Msg::Chat("hi".to_owned()))));
+    assert!(ready.contains(&(
+        Envelope {
+            from: 0,
+            to: Target::Everyone,
+        },
+        Msg::Chat("hi".to_owned()),
+    )));
 }
 
 #[test]
@@ -622,7 +634,7 @@ fn a_frame_for_another_slot_is_not_taken() {
     let (mut raw, host_id) = raw_guest_says_hello(&network, &mut host, 4, &mut events);
     let for_the_guest_itself = Envelope {
         from: 1,
-        to: Some(1),
+        to: Target::Slot(1),
     };
     let frame =
         encode_enveloped(&for_the_guest_itself, &Pair::Chat("x".to_owned())).expect("encodes");
@@ -1003,7 +1015,10 @@ fn a_guest_cannot_choose_its_sender_slot() {
     )
     .expect("sends");
     gathering.pump();
-    let posing_as_two = Envelope { from: 2, to: None };
+    let posing_as_two = Envelope {
+        from: 2,
+        to: Target::Everyone,
+    };
     let frame =
         encode_enveloped(&posing_as_two, &Crowd::Shout("spoof".to_owned())).expect("encodes");
     raw.send(host_id, Channel::ReliableOrdered, &frame)
@@ -1019,7 +1034,7 @@ fn a_guest_cannot_choose_its_sender_slot() {
     );
     let addressed_as_two = Envelope {
         from: 2,
-        to: Some(1),
+        to: Target::Slot(1),
     };
     let frame =
         encode_enveloped(&addressed_as_two, &Crowd::Whisper("spoof".to_owned())).expect("encodes");
@@ -1183,7 +1198,10 @@ fn a_frame_with_an_impossible_sender_is_dropped_by_a_guest() {
         .expect("sends");
     guest.poll(Instant::now(), &mut guest_events);
     for from in [1, 2, 9, 0] {
-        let envelope = Envelope { from, to: None };
+        let envelope = Envelope {
+            from,
+            to: Target::Everyone,
+        };
         let frame =
             encode_enveloped(&envelope, &Pair::Chat(format!("from {from}"))).expect("encodes");
         raw_host
@@ -1440,4 +1458,323 @@ fn game_presence_fans_out_across_host_and_guests_and_resets_ticks() {
         from: 1,
         message: Msg::Position { tick: 1, x: 9 },
     }));
+}
+
+#[test]
+fn bitmask_relay_delivers_only_to_masked_subset_and_never_double_forwards_bit_zero() {
+    let mut gathering = gathering_of(15);
+    gathering.guests[2]
+        .0
+        .send_relayed_to_mask(0x00FF, &Msg::Shout("subset".to_owned()))
+        .expect("relayed kind");
+    gathering.pump();
+    assert_eq!(
+        shouts_seen(&gathering.host_events),
+        vec![(3, "subset".to_owned())]
+    );
+    for (index, (_, events)) in gathering.guests.iter().enumerate() {
+        let slot = u8::try_from(index + 1).expect("slot");
+        if slot <= 7 && slot != 3 {
+            assert_eq!(
+                shouts_seen(events),
+                vec![(3, "subset".to_owned())],
+                "slot {slot} should receive masked shout"
+            );
+        } else {
+            assert!(
+                shouts_seen(events).is_empty(),
+                "slot {slot} should not receive masked shout"
+            );
+        }
+    }
+}
+
+#[test]
+fn bitmask_relay_stamps_sender_forwards_two_byte_frames_and_preserves_trailing_bytes() {
+    let network = LoopbackNetwork::new();
+    let mut host: Session<LoopbackTransport, Crowd> = Session::new(
+        network.endpoint(),
+        config_for(Role::Host, "Host", MAX_SESSION_SLOTS),
+    );
+    let invite = host.host().expect("invite");
+    let host_id = host.transport().local_peer();
+    let mut raws = Vec::new();
+    let mut events = Vec::new();
+    for slot in 1..=3 {
+        let mut raw = network.endpoint();
+        raw.join(&invite).expect("join");
+        let hello = Crowd::Hello(Hello {
+            version: 4,
+            build: BUILD,
+            name: format!("Raw{slot}"),
+        });
+        raw.send(
+            host_id,
+            Channel::ReliableOrdered,
+            &encode(&hello).expect("encodes"),
+        )
+        .expect("sends");
+        raws.push(raw);
+    }
+    let mut handshaking = network.endpoint();
+    handshaking.join(&invite).expect("join");
+    host.poll(Instant::now(), &mut events);
+    for raw in &mut raws {
+        let _ = frames_received(raw);
+    }
+    let _ = frames_received(&mut handshaking);
+    events.clear();
+
+    let trailing = [0xDE, 0xAD, 0xBE];
+    let message = Crowd::Shout("masked".to_owned());
+    let mut frame = encode_enveloped(
+        &Envelope {
+            from: 9,
+            to: Target::Slots(0b0000_0000_0001_0111),
+        },
+        &message,
+    )
+    .expect("encodes");
+    frame.extend_from_slice(&trailing);
+    raws[0]
+        .send(host_id, Channel::ReliableOrdered, &frame)
+        .expect("sends");
+    host.poll(Instant::now(), &mut events);
+
+    let expected_body = [&encode(&message).expect("encodes")[..], &trailing].concat();
+    assert_eq!(
+        events,
+        vec![SessionEvent::MessageWithTrailingBytes {
+            from: 1,
+            message: message.clone(),
+            extra: trailing.len(),
+            body: expected_body.clone(),
+        }]
+    );
+
+    let slot2_frames = frames_received(&mut raws[1]);
+    assert_eq!(slot2_frames.len(), 1);
+    assert_eq!(slot2_frames[0][..2], [1, 2]);
+    assert_eq!(&slot2_frames[0][2..], expected_body.as_slice());
+
+    assert!(frames_received(&mut raws[0]).is_empty());
+    assert!(frames_received(&mut raws[2]).is_empty());
+    assert!(frames_received(&mut handshaking).is_empty());
+}
+
+#[test]
+fn bitmask_relay_skips_disconnected_slots_and_strips_out_of_range_bits() {
+    let mut gathering = Gathering::with_cap(4);
+    gathering.join_guests(3);
+    let (mut leaver, _) = gathering.guests.remove(1);
+    leaver.close();
+    drop(leaver);
+    gathering.pump();
+    gathering.host_events.clear();
+    for (_, events) in &mut gathering.guests {
+        events.clear();
+    }
+
+    gathering.guests[0]
+        .0
+        .send_relayed_to_mask(0b1111_1111_1111_1111, &Msg::Shout("alive".to_owned()))
+        .expect("sends");
+    gathering.pump();
+    assert_eq!(
+        shouts_seen(&gathering.host_events),
+        vec![(1, "alive".to_owned())]
+    );
+    assert_eq!(
+        shouts_seen(&gathering.guests[1].1),
+        vec![(1, "alive".to_owned())]
+    );
+    assert!(shouts_seen(&gathering.guests[0].1).is_empty());
+
+    type Quad = Msg<4, 4>;
+    let network = LoopbackNetwork::new();
+    let mut host: Session<LoopbackTransport, Quad> =
+        Session::new(network.endpoint(), config_for(Role::Host, "Host", 4));
+    let invite = host.host().expect("invite");
+    let host_id = host.transport().local_peer();
+    let mut raw = network.endpoint();
+    raw.join(&invite).expect("join");
+    let hello = Quad::Hello(Hello {
+        version: 4,
+        build: BUILD,
+        name: "Quad".to_owned(),
+    });
+    raw.send(
+        host_id,
+        Channel::ReliableOrdered,
+        &encode(&hello).expect("encodes"),
+    )
+    .expect("sends");
+    let mut events = Vec::new();
+    host.poll(Instant::now(), &mut events);
+    events.clear();
+
+    let out_of_range_and_self = encode_enveloped(
+        &Envelope {
+            from: 1,
+            to: Target::Slots(0b1111_0000_0000_0010),
+        },
+        &Quad::Position { tick: 99, x: 1 },
+    )
+    .expect("encodes");
+    raw.send(host_id, Channel::UnreliableLatest, &out_of_range_and_self)
+        .expect("sends");
+    host.poll(Instant::now(), &mut events);
+    assert!(events.is_empty());
+
+    let to_host = encode_enveloped(
+        &Envelope {
+            from: 1,
+            to: Target::Slots(0b1111_0000_0000_0001),
+        },
+        &Quad::Position { tick: 5, x: 2 },
+    )
+    .expect("encodes");
+    raw.send(host_id, Channel::UnreliableLatest, &to_host)
+        .expect("sends");
+    host.poll(Instant::now(), &mut events);
+    assert_eq!(
+        events,
+        vec![SessionEvent::Message {
+            from: 1,
+            message: Quad::Position { tick: 5, x: 2 },
+        }]
+    );
+}
+
+#[test]
+fn bitmask_relay_with_link_payload_drops_sender() {
+    let network = LoopbackNetwork::new();
+    let mut host: Session<LoopbackTransport, Crowd> = Session::new(
+        network.endpoint(),
+        config_for(Role::Host, "Host", MAX_SESSION_SLOTS),
+    );
+    let invite = host.host().expect("invite");
+    let host_id = host.transport().local_peer();
+    let mut raw = network.endpoint();
+    raw.join(&invite).expect("join");
+    let hello = Crowd::Hello(Hello {
+        version: 4,
+        build: BUILD,
+        name: "Bad".to_owned(),
+    });
+    raw.send(
+        host_id,
+        Channel::ReliableOrdered,
+        &encode(&hello).expect("encodes"),
+    )
+    .expect("sends");
+    let mut events = Vec::new();
+    host.poll(Instant::now(), &mut events);
+
+    let frame = encode_enveloped(
+        &Envelope {
+            from: 1,
+            to: Target::Slots(0b0010),
+        },
+        &Crowd::MemberPings(Vec::new()),
+    )
+    .expect("encodes");
+    raw.send(host_id, Channel::ReliableOrdered, &frame)
+        .expect("sends");
+    host.poll(Instant::now(), &mut events);
+    assert!(events.iter().any(|event| matches!(
+        event,
+        SessionEvent::PlayerLeft {
+            reason: LeaveReason::ProtocolViolation,
+            ..
+        }
+    )));
+    assert!(host.ready_peers().is_empty());
+}
+
+#[test]
+fn host_send_to_mask_emits_two_byte_frames_and_guests_drop_bitmask_frames() {
+    let network = LoopbackNetwork::new();
+    let mut host: Session<LoopbackTransport, Crowd> = Session::new(
+        network.endpoint(),
+        config_for(Role::Host, "Host", MAX_SESSION_SLOTS),
+    );
+    let invite = host.host().expect("invite");
+    let host_id = host.transport().local_peer();
+    let mut raws = Vec::new();
+    let mut events = Vec::new();
+    for slot in 1..=3 {
+        let mut raw = network.endpoint();
+        raw.join(&invite).expect("join");
+        let hello = Crowd::Hello(Hello {
+            version: 4,
+            build: BUILD,
+            name: format!("Raw{slot}"),
+        });
+        raw.send(
+            host_id,
+            Channel::ReliableOrdered,
+            &encode(&hello).expect("encodes"),
+        )
+        .expect("sends");
+        raws.push(raw);
+    }
+    host.poll(Instant::now(), &mut events);
+    for raw in &mut raws {
+        let _ = frames_received(raw);
+    }
+    host.send_relayed_to_mask(0b0000_0000_0000_1010, &Msg::Whisper("hi".to_owned()))
+        .expect("sends");
+    let f1 = frames_received(&mut raws[0]);
+    let f2 = frames_received(&mut raws[1]);
+    let f3 = frames_received(&mut raws[2]);
+    assert_eq!(f1.len(), 1);
+    assert_eq!(f1[0][..2], [0, 1]);
+    assert!(f2.is_empty());
+    assert_eq!(f3.len(), 1);
+    assert_eq!(f3[0][..2], [0, 3]);
+
+    let mut raw_host = network.endpoint();
+    let raw_invite = raw_host.host().expect("invite");
+    let mut guest = pair_session(&network, Role::Guest, "Guest");
+    guest.join(&raw_invite).expect("join");
+    let mut guest_events = Vec::new();
+    guest.poll(Instant::now(), &mut guest_events);
+    let mut raw_events = Vec::new();
+    raw_host.poll(&mut raw_events);
+    let guest_id = raw_events
+        .iter()
+        .find_map(|event| match event {
+            TransportEvent::PeerConnected(peer) => Some(*peer),
+            _ => None,
+        })
+        .expect("guest connected");
+    let welcome = Pair::Welcome(Welcome {
+        version: 4,
+        slot: 1,
+        host_name: "Host".to_owned(),
+        rules: rules_for(2),
+    });
+    raw_host
+        .send(
+            guest_id,
+            Channel::ReliableOrdered,
+            &encode(&welcome).expect("encodes"),
+        )
+        .expect("sends");
+    guest.poll(Instant::now(), &mut guest_events);
+    let bad_mask = encode_enveloped(
+        &Envelope {
+            from: 0,
+            to: Target::Slots(0b0011),
+        },
+        &Pair::Chat("dropped".to_owned()),
+    )
+    .expect("encodes");
+    raw_host
+        .send(guest_id, Channel::ReliableOrdered, &bad_mask)
+        .expect("sends");
+    guest.poll(Instant::now(), &mut guest_events);
+    assert!(relayed_chats(&guest_events).is_empty());
+    assert_eq!(guest.ready_peers().len(), 1);
 }

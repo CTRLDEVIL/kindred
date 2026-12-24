@@ -11,8 +11,8 @@ use kindred_net::{
 };
 use kindred_wire::{
     BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, Hello, InvitePrefixes,
-    LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, SessionRules, Welcome,
-    WireError, decode_enveloped, encode_enveloped,
+    LinkPayload, MAX_SESSION_SLOTS, Member, MemberPing, Ping, Pong, Reject, SessionRules, Target,
+    Welcome, WireError, decode_enveloped, encode_enveloped,
 };
 use serde::{Deserialize, Serialize};
 
@@ -336,8 +336,14 @@ impl LinkedWorker {
     }
 
     fn send(&mut self, from: u8, message: &LanternMessage) {
-        let frame =
-            encode_enveloped(&Envelope { from, to: None }, message).expect("a frame encodes");
+        let frame = encode_enveloped(
+            &Envelope {
+                from,
+                to: Target::Everyone,
+            },
+            message,
+        )
+        .expect("a frame encodes");
         self.launcher_end
             .send(self.worker_peer, Channel::ReliableOrdered, &frame)
             .expect("the frame is sent");
@@ -842,14 +848,14 @@ fn addressed_relayed_messages_stamp_the_target_slot_and_require_that_player_in_p
             (
                 Envelope {
                     from: A_SLOT,
-                    to: Some(B_SLOT)
+                    to: Target::Slot(B_SLOT),
                 },
                 22
             ),
             (
                 Envelope {
                     from: A_SLOT,
-                    to: None
+                    to: Target::Everyone,
                 },
                 33
             ),
@@ -881,7 +887,7 @@ fn addressed_relayed_messages_stamp_the_target_slot_and_require_that_player_in_p
         vec![(
             Envelope {
                 from: A_SLOT,
-                to: Some(C_SLOT)
+                to: Target::Slot(C_SLOT),
             },
             44
         )]
@@ -913,5 +919,92 @@ fn player_names_track_joins_and_departures_in_slot_order() {
     assert_eq!(
         view.player_names().collect::<Vec<_>>(),
         vec![(C_SLOT, C_GUARD_NAME)]
+    );
+}
+
+#[test]
+fn bitmask_relayed_messages_intersect_in_play_and_simplify_envelope_target() {
+    const D_SLOT: u8 = 3;
+    const D_GUARD_NAME: &str = "Tamsin";
+    const FOUR_PLAYER_RULES: SessionRules = SessionRules {
+        mode: 0,
+        max_players: 4,
+        map: 0,
+    };
+    let mut linked = LinkedWorker::with_players(
+        FOUR_PLAYER_RULES,
+        &[
+            (B_SLOT, B_GUARD_NAME),
+            (C_SLOT, C_GUARD_NAME),
+            (D_SLOT, D_GUARD_NAME),
+        ],
+    );
+    for slot in [B_SLOT, C_SLOT, D_SLOT] {
+        linked.send(slot, &LanternMessage::InPlay);
+    }
+    assert!(wait_until(|| {
+        [B_SLOT, C_SLOT, D_SLOT].into_iter().all(|slot| {
+            linked
+                .worker
+                .view()
+                .player(slot)
+                .is_some_and(|player| player.watch.in_play)
+        })
+    }));
+
+    linked
+        .worker
+        .send_relayed_to_mask(1 << 5, LanternMessage::Wave { x: 10 });
+    linked
+        .worker
+        .send_relayed_to_mask((1 << B_SLOT) | (1 << 5), LanternMessage::Wave { x: 11 });
+    linked
+        .worker
+        .send_relayed_to_mask((1 << B_SLOT) | (1 << C_SLOT), LanternMessage::Wave { x: 12 });
+    linked.worker.send_relayed_to_mask(
+        (1 << B_SLOT) | (1 << C_SLOT) | (1 << D_SLOT),
+        LanternMessage::Wave { x: 13 },
+    );
+    linked
+        .worker
+        .send_to_launcher(LanternMessage::Ping(Ping { nonce: 901 }));
+
+    let mut seen = Vec::new();
+    assert!(wait_until(|| {
+        let mut flushed = false;
+        for (envelope, message) in linked.received() {
+            match message {
+                LanternMessage::Wave { x } => seen.push((envelope, x)),
+                LanternMessage::Ping(ping) if ping.nonce == 901 => flushed = true,
+                _ => {}
+            }
+        }
+        flushed
+    }));
+    assert_eq!(
+        seen,
+        vec![
+            (
+                Envelope {
+                    from: A_SLOT,
+                    to: Target::Slot(B_SLOT),
+                },
+                11,
+            ),
+            (
+                Envelope {
+                    from: A_SLOT,
+                    to: Target::Slots((1 << B_SLOT) | (1 << C_SLOT)),
+                },
+                12,
+            ),
+            (
+                Envelope {
+                    from: A_SLOT,
+                    to: Target::Everyone,
+                },
+                13,
+            ),
+        ]
     );
 }

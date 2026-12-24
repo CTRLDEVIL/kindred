@@ -1,5 +1,5 @@
 use kindred_wire::{
-    ENVELOPE_BYTES, Envelope, LinkPayload, Member, Reject, Welcome, WireError,
+    Envelope, LinkPayload, Member, Reject, Target, Welcome, WireError,
     decode_enveloped_ignoring_trailing, encode_enveloped, frame_enveloped,
 };
 
@@ -63,11 +63,15 @@ impl<M: BridgeGame> Bridge<M> {
         };
         let kind = message.kind_name();
         let sent = match (envelope.to, extra > 0, message.ordered_tick().is_some()) {
-            (to, true, _) => session.send_unchanged(to, &message, &payload[ENVELOPE_BYTES..]),
-            (Some(target), false, true) => session.send_ordered_to(target, &message),
-            (Some(target), false, false) => session.send_relayed_to(target, &message),
-            (None, false, true) => session.send_ordered(&message),
-            (None, false, false) => session.send_relayed(&message),
+            (to, true, _) => {
+                session.send_unchanged(to, &message, &payload[envelope.wire_len()..])
+            }
+            (Target::Slot(target), false, true) => session.send_ordered_to(target, &message),
+            (Target::Slot(target), false, false) => session.send_relayed_to(target, &message),
+            (Target::Slots(mask), false, true) => session.send_ordered_to_mask(mask, &message),
+            (Target::Slots(mask), false, false) => session.send_relayed_to_mask(mask, &message),
+            (Target::Everyone, false, true) => session.send_ordered(&message),
+            (Target::Everyone, false, false) => session.send_relayed(&message),
         };
         if let Err(error) = sent {
             self.note_refused(kind, &error);
@@ -158,7 +162,10 @@ impl<M: BridgeGame> Bridge<M> {
     }
 
     pub(super) fn relay_to_game(&mut self, from: u8, message: &M, original: Option<&[u8]>) {
-        let envelope = Envelope { from, to: None };
+        let envelope = Envelope {
+            from,
+            to: Target::Everyone,
+        };
         let framed = match original {
             Some(body) => frame_enveloped(&envelope, body),
             None => encode_enveloped(&envelope, message),

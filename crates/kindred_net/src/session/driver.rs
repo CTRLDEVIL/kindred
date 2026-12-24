@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use std::time::{Duration, Instant};
 
 use kindred_wire::{
-    ENVELOPE_BYTES, Envelope, GameMessage, GamePresence, Hello, LinkPayload, MAX_MESSAGE_BYTES,
-    Member, MemberPing, Ping, Pong, Reject, RejectReason, SessionRules, Welcome, WireError, decode,
+    Envelope, GameMessage, GamePresence, Hello, LinkPayload, MAX_MESSAGE_BYTES, Member, MemberPing,
+    Ping, Pong, Reject, RejectReason, SessionRules, Target, Welcome, WireError, decode,
     decode_enveloped_ignoring_trailing, encode, encode_enveloped, frame_enveloped,
 };
 
@@ -182,9 +182,25 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         Ok(())
     }
 
+    pub fn send_ordered_to_mask(&mut self, mask: u16, message: &M) -> Result<(), WireError> {
+        if message.ordered_tick().is_none() {
+            return Err(WireError::OutOfRange { field: "ordered" });
+        }
+        message.validate()?;
+        self.send_to_mask(mask, message, None)
+    }
+
+    pub fn send_relayed_to_mask(&mut self, mask: u16, message: &M) -> Result<(), WireError> {
+        if !message.is_relayed() {
+            return Err(WireError::OutOfRange { field: "relayed" });
+        }
+        message.validate()?;
+        self.send_to_mask(mask, message, None)
+    }
+
     pub fn send_unchanged(
         &mut self,
-        slot: Option<u8>,
+        target: Target,
         message: &M,
         body: &[u8],
     ) -> Result<(), WireError> {
@@ -198,13 +214,14 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
                 limit: MAX_MESSAGE_BYTES,
             });
         }
-        match slot {
-            Some(slot) => self.send_addressed(slot, message, Some(body)),
-            None => {
+        match target {
+            Target::Everyone => {
                 for peer in self.ready_peers() {
                     self.send_to(peer, message, Some(body));
                 }
             }
+            Target::Slot(slot) => self.send_addressed(slot, message, Some(body)),
+            Target::Slots(mask) => return self.send_to_mask(mask, message, Some(body)),
         }
         Ok(())
     }
@@ -311,18 +328,34 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
                 self.drop_peer(peer, LeaveReason::ProtocolViolation, out);
                 return;
             };
-            let original = (extra > 0).then(|| payload[ENVELOPE_BYTES..].to_vec());
-            if original.is_some() && message.clone().into_link().is_ok() {
+            let body = &payload[envelope.wire_len()..];
+            let has_trailing = extra > 0;
+            if has_trailing && message.clone().into_link().is_ok() {
                 self.drop_peer(peer, LeaveReason::ProtocolViolation, out);
                 return;
             }
-            if let Some(to) = envelope.to
-                && Some(to) != self.local_slot
-            {
-                if self.config.role == Role::Host {
-                    self.forward_addressed(peer, peer_slot, to, message, original, out);
+            match envelope.to {
+                Target::Slots(mask) => {
+                    if self.config.role == Role::Host {
+                        self.forward_bitmask(
+                            peer,
+                            peer_slot,
+                            mask,
+                            message,
+                            body,
+                            has_trailing,
+                            out,
+                        );
+                    }
+                    return;
                 }
-                return;
+                Target::Slot(to) if Some(to) != self.local_slot => {
+                    if self.config.role == Role::Host {
+                        self.forward_addressed(peer, peer_slot, to, message, body, out);
+                    }
+                    return;
+                }
+                Target::Everyone | Target::Slot(_) => {}
             }
             // The host writes the sender itself, so a guest cannot speak for another slot.
             let from = match self.config.role {
@@ -332,6 +365,7 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
             if self.config.role == Role::Guest && !self.is_possible_sender(from) {
                 return;
             }
+            let original = has_trailing.then(|| body.to_vec());
             self.on_ready_message(peer, from, message, original, now, out);
             return;
         }
@@ -568,7 +602,7 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         from: u8,
         to: u8,
         message: M,
-        original: Option<Vec<u8>>,
+        body: &[u8],
         out: &mut Vec<SessionEvent<M>>,
     ) {
         if message.clone().into_link().is_ok() {
@@ -587,8 +621,70 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
             return;
         }
         if let Some(target) = self.ready_peer_in_slot(to) {
-            let envelope = Envelope { from, to: Some(to) };
-            self.send_enveloped(target, &envelope, &message, original.as_deref());
+            let envelope = Envelope {
+                from,
+                to: Target::Slot(to),
+            };
+            if let Ok(bytes) = frame_enveloped(&envelope, body) {
+                let _ = self.transport.send(target, channel_for(&message), &bytes);
+            }
+        }
+    }
+
+    fn forward_bitmask(
+        &mut self,
+        peer: PeerId,
+        from: u8,
+        mask: u16,
+        message: M,
+        body: &[u8],
+        has_trailing: bool,
+        out: &mut Vec<SessionEvent<M>>,
+    ) {
+        if message.clone().into_link().is_ok() {
+            self.drop_peer(peer, LeaveReason::ProtocolViolation, out);
+            return;
+        }
+        let targets = mask & valid_players_mask(M::MAX_PLAYERS) & !slot_bit(from);
+        if targets == 0 {
+            return;
+        }
+        match self.accept_game_message(peer, from, &message) {
+            Some(true) => {}
+            Some(false) => return,
+            None => {
+                self.drop_peer(peer, LeaveReason::ProtocolViolation, out);
+                return;
+            }
+        }
+        let channel = channel_for(&message);
+        for slot in 1..M::MAX_PLAYERS {
+            if targets & slot_bit(slot) == 0 {
+                continue;
+            }
+            if let Some(target) = self.ready_peer_in_slot(slot) {
+                let envelope = Envelope {
+                    from,
+                    to: Target::Slot(slot),
+                };
+                if let Ok(bytes) = frame_enveloped(&envelope, body) {
+                    let _ = self.transport.send(target, channel, &bytes);
+                }
+            }
+        }
+        if targets & 1 != 0 {
+            let event = if has_trailing {
+                let own_len = encode(&message).map_or(0, |bytes| bytes.len());
+                SessionEvent::MessageWithTrailingBytes {
+                    from,
+                    message,
+                    extra: body.len().saturating_sub(own_len),
+                    body: body.to_vec(),
+                }
+            } else {
+                SessionEvent::Message { from, message }
+            };
+            out.push(event);
         }
     }
 
@@ -599,7 +695,10 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         message: &M,
         original: Option<&[u8]>,
     ) {
-        let envelope = Envelope { from, to: None };
+        let envelope = Envelope {
+            from,
+            to: Target::Everyone,
+        };
         for target in self.ready_peers() {
             if target != sender {
                 self.send_enveloped(target, &envelope, message, original);
@@ -839,7 +938,7 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
     fn send_to(&mut self, peer: PeerId, message: &M, original: Option<&[u8]>) {
         let envelope = Envelope {
             from: self.local_slot.unwrap_or(0),
-            to: None,
+            to: Target::Everyone,
         };
         self.send_enveloped(peer, &envelope, message, original);
     }
@@ -848,7 +947,7 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         let from = self.local_slot.unwrap_or(0);
         let envelope = Envelope {
             from,
-            to: Some(slot),
+            to: Target::Slot(slot),
         };
         let target = match self.config.role {
             Role::Host => self.ready_peer_in_slot(slot),
@@ -857,6 +956,55 @@ impl<T: Transport, M: GameMessage> Session<T, M> {
         if let Some(target) = target {
             self.send_enveloped(target, &envelope, message, original);
         }
+    }
+
+    fn send_to_mask(
+        &mut self,
+        mask: u16,
+        message: &M,
+        original: Option<&[u8]>,
+    ) -> Result<(), WireError> {
+        let from = self.local_slot.unwrap_or(0);
+        let targets = mask & valid_players_mask(M::MAX_PLAYERS) & !slot_bit(from);
+        if targets == 0 {
+            return Ok(());
+        }
+        match self.config.role {
+            Role::Host => {
+                let encoded;
+                let body = match original {
+                    Some(body) => body,
+                    None => {
+                        encoded = encode(message)?;
+                        &encoded
+                    }
+                };
+                let channel = channel_for(message);
+                for slot in 1..M::MAX_PLAYERS {
+                    if targets & slot_bit(slot) == 0 {
+                        continue;
+                    }
+                    if let Some(peer) = self.ready_peer_in_slot(slot) {
+                        let envelope = Envelope {
+                            from,
+                            to: Target::Slot(slot),
+                        };
+                        if let Ok(bytes) = frame_enveloped(&envelope, body) {
+                            let _ = self.transport.send(peer, channel, &bytes);
+                        }
+                    }
+                }
+            }
+            Role::Guest => {
+                let Some(host) = self.ready_peers().first().copied() else {
+                    return Ok(());
+                };
+                let to = single_slot(targets).map_or(Target::Slots(targets), Target::Slot);
+                let envelope = Envelope { from, to };
+                self.send_enveloped(host, &envelope, message, original);
+            }
+        }
+        Ok(())
     }
 
     fn send_enveloped(
@@ -891,4 +1039,24 @@ fn channel_for<M: GameMessage>(message: &M) -> Channel {
     } else {
         Channel::ReliableOrdered
     }
+}
+
+fn slot_bit(slot: u8) -> u16 {
+    if slot < u16::BITS as u8 {
+        1u16 << slot
+    } else {
+        0
+    }
+}
+
+fn valid_players_mask(max_players: u8) -> u16 {
+    if max_players >= u16::BITS as u8 {
+        u16::MAX
+    } else {
+        (1u16 << max_players) - 1
+    }
+}
+
+fn single_slot(mask: u16) -> Option<u8> {
+    (mask.count_ones() == 1).then(|| mask.trailing_zeros() as u8)
 }

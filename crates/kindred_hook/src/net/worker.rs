@@ -6,8 +6,8 @@ use std::time::Instant;
 use kindred_net::link_traffic::{LinkTraffic, RefusalLog};
 use kindred_net::{Channel, PeerId, Transport, TransportEvent};
 use kindred_wire::{
-    BuildGate, Envelope, GameMessage, Hello, LinkPayload, Member, WireError, decode_enveloped,
-    encode_enveloped,
+    BuildGate, Envelope, GameMessage, Hello, LinkPayload, Member, Target, WireError,
+    decode_enveloped, encode_enveloped,
 };
 
 use crate::diagnostics::log_line;
@@ -61,7 +61,7 @@ impl<G: NetGame, T: Transport> Worker<G, T> {
     pub(super) fn run(
         mut self,
         snapshots: &Receiver<G::Snapshot>,
-        relays: &Receiver<(Option<u8>, G::Message)>,
+        relays: &Receiver<(Target, G::Message)>,
         launcher_messages: &Receiver<G::Message>,
     ) {
         lock_shared::<G>(&self.shared).link_port = Some(self.link.port);
@@ -304,28 +304,50 @@ impl<G: NetGame, T: Transport> Worker<G, T> {
         }
     }
 
-    fn send_relayed(&mut self, relays: &Receiver<(Option<u8>, G::Message)>) {
-        let queued: Vec<(Option<u8>, G::Message)> = relays.try_iter().collect();
+    fn send_relayed(&mut self, relays: &Receiver<(Target, G::Message)>) {
+        let queued: Vec<(Target, G::Message)> = relays.try_iter().collect();
         if queued.is_empty() || !self.wants_snapshots.load(Ordering::Relaxed) {
             return;
         }
-        let (local_slot, in_play_slots) = {
+        let (local_slot, in_play_mask) = {
             let shared = lock_shared::<G>(&self.shared);
-            let in_play_slots: Vec<u8> = shared
+            let mut in_play_mask = 0u16;
+            for player in shared
                 .others()
                 .filter(|player| G::player_in_play(&player.watch))
-                .map(|player| player.slot)
-                .collect();
-            (shared.local_slot.unwrap_or(0), in_play_slots)
-        };
-        for (to, message) in queued {
-            let deliverable = match to {
-                None => !in_play_slots.is_empty(),
-                Some(target) => in_play_slots.contains(&target),
-            };
-            if !deliverable {
-                continue;
+            {
+                if player.slot < u16::BITS as u8 {
+                    in_play_mask |= 1u16 << player.slot;
+                }
             }
+            (shared.local_slot.unwrap_or(0), in_play_mask)
+        };
+        if in_play_mask == 0 {
+            return;
+        }
+        for (target, message) in queued {
+            let to = match target {
+                Target::Everyone => Target::Everyone,
+                Target::Slot(slot) => {
+                    if slot < u16::BITS as u8 && (in_play_mask & (1u16 << slot)) != 0 {
+                        Target::Slot(slot)
+                    } else {
+                        continue;
+                    }
+                }
+                Target::Slots(mask) => {
+                    let effective = mask & in_play_mask;
+                    if effective == 0 {
+                        continue;
+                    } else if effective.count_ones() == 1 {
+                        Target::Slot(effective.trailing_zeros() as u8)
+                    } else if effective == in_play_mask {
+                        Target::Everyone
+                    } else {
+                        Target::Slots(effective)
+                    }
+                }
+            };
             let envelope = Envelope {
                 from: local_slot,
                 to,
@@ -387,7 +409,7 @@ fn own_envelope_of<S, P, Y, X>(shared: &NetShared<S, P, Y, X>) -> Envelope {
     // Before the welcome the slot is unknown; the host stamps `from` on every frame anyway.
     Envelope {
         from: shared.local_slot.unwrap_or(0),
-        to: None,
+        to: Target::Everyone,
     }
 }
 
