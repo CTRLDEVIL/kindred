@@ -2,9 +2,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use kindred_net::{
-    Bridge, BridgeConfig, BridgeGame, Channel, ConnectionState, Invite, LINK_LAUNCHER_PEER,
-    LocalLinkTransport, LoopbackNetwork, Role, Session, SessionConfig, SessionEvent, Transport,
-    TransportEvent, loopback_factory,
+    BackgroundBridge, Bridge, BridgeConfig, BridgeGame, Channel, ConnectionState, Invite,
+    LINK_LAUNCHER_PEER, LocalLinkTransport, LoopbackNetwork, Role, Session, SessionConfig,
+    SessionEvent, Transport, TransportEvent, loopback_factory,
 };
 use kindred_wire::{
     BuildGate, EnvPrefixes, Envelope, GameMessage, GamePresence, GameReadiness, Hello,
@@ -1293,4 +1293,208 @@ fn headless_session_peer_sending_gameplay_implicitly_marks_in_game() {
         .position(|(from, _, m)| *from == 1 && *m == msg)
         .expect("message relayed");
     assert!(member_pos < msg_pos);
+}
+
+fn wait_until(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + limit;
+    while Instant::now() < deadline {
+        if done() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    false
+}
+
+#[test]
+fn background_bridge_forwards_bidirectionally_while_caller_sleeps() {
+    let net = LoopbackNetwork::new();
+    let mut host: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Host")).expect("opens");
+    let mut guest: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Guest")).expect("opens");
+
+    let ticket = host.host().expect("hosts");
+    guest.join(&ticket).expect("joins");
+
+    let mut host_game = Game::attach(host.port());
+    let mut guest_game = Game::attach(guest.port());
+
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_game.poll();
+        guest_game.poll();
+        host.status().state == ConnectionState::Connected
+            && guest.status().state == ConnectionState::Connected
+            && host.status().game_linked
+            && guest.status().game_linked
+            && host_game
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(_)))
+            && guest_game
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(_)))
+    }));
+
+    let traffic = thread::spawn(move || {
+        let mut max_latency = Duration::ZERO;
+        for tick in 1_u32..=10 {
+            let outbound = Msg::Position {
+                tick,
+                x: tick as i32 * 10,
+            };
+            let sent_at = Instant::now();
+            host_game.send(&outbound);
+            assert!(
+                wait_until(Duration::from_millis(250), || {
+                    guest_game.poll();
+                    guest_game.got_from(0, &outbound) == 1
+                }),
+                "host->guest tick {tick} did not arrive"
+            );
+            max_latency = max_latency.max(sent_at.elapsed());
+
+            let reply = Msg::Chat(format!("reply-{tick}"));
+            let reply_sent_at = Instant::now();
+            guest_game.send(&reply);
+            assert!(
+                wait_until(Duration::from_millis(250), || {
+                    host_game.poll();
+                    host_game.got_from(1, &reply) == 1
+                }),
+                "guest->host tick {tick} did not arrive"
+            );
+            max_latency = max_latency.max(reply_sent_at.elapsed());
+
+            thread::sleep(Duration::from_millis(30));
+        }
+        max_latency
+    });
+
+    // Simulate an occluded/stalled GUI thread that never touches either bridge handle for 500 ms.
+    thread::sleep(Duration::from_millis(500));
+
+    let max_latency = traffic.join().expect("traffic thread finished");
+    assert!(
+        max_latency < Duration::from_millis(50),
+        "expected < 50ms forwarding latency while caller slept, got {max_latency:?}"
+    );
+}
+
+#[test]
+fn background_bridge_shuts_down_promptly_on_drop() {
+    let net = LoopbackNetwork::new();
+    let mut host: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Host")).expect("opens");
+    let mut guest: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Guest")).expect("opens");
+
+    let ticket = host.host().expect("hosts");
+    guest.join(&ticket).expect("joins");
+    let mut host_game = Game::attach(host.port());
+
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_game.poll();
+        host.status().state == ConnectionState::Connected
+            && guest.status().state == ConnectionState::Connected
+            && host.status().game_linked
+            && host_game
+                .seen
+                .iter()
+                .any(|(_, _, m)| matches!(m, Msg::Welcome(_)))
+    }));
+
+    let drop_started = Instant::now();
+    drop(host);
+    assert!(
+        drop_started.elapsed() < Duration::from_millis(500),
+        "host BackgroundBridge drop took {:?}",
+        drop_started.elapsed()
+    );
+
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_game.poll();
+        host_game.got(&Msg::Bye) >= 1
+    }));
+
+    let guest_drop_started = Instant::now();
+    drop(guest);
+    assert!(
+        guest_drop_started.elapsed() < Duration::from_millis(500),
+        "guest BackgroundBridge drop took {:?}",
+        guest_drop_started.elapsed()
+    );
+}
+
+#[test]
+fn background_bridge_exposes_status_notes_and_commands_while_pumping() {
+    let net = LoopbackNetwork::new();
+    let mut host: BackgroundBridge<Current> = bridge_on(&net, BUILD, "Host")
+        .into_background()
+        .expect("spawns");
+    let mut guest: BackgroundBridge<Current> =
+        BackgroundBridge::open(loopback_factory(&net), config(BUILD, "Guest")).expect("opens");
+
+    assert_ne!(host.port(), 0);
+    assert_eq!(host.status().state, ConnectionState::Idle);
+
+    let ticket = host.host().expect("hosts");
+    assert_eq!(host.status().state, ConnectionState::Hosting);
+    assert!(host.status().session_open());
+    assert_eq!(host.status().ticket.as_deref(), Some(ticket.as_str()));
+    assert!(
+        host.take_notes()
+            .iter()
+            .any(|note| note == "Waiting for player")
+    );
+
+    guest.set_name("GuestTwo");
+    guest.join(&ticket).expect("joins");
+    assert_eq!(guest.status().state, ConnectionState::Joining);
+    assert!(guest.take_notes().iter().any(|note| note == "Joining"));
+
+    assert!(wait_until(WAIT_LIMIT, || {
+        host.status().state == ConnectionState::Connected
+            && guest.status().state == ConnectionState::Connected
+    }));
+    assert_eq!(host.status().partner_name.as_deref(), Some("GuestTwo"));
+    assert_eq!(guest.status().partner_name.as_deref(), Some("Host"));
+    assert!(
+        host.take_notes()
+            .iter()
+            .any(|note| note.contains("GuestTwo joined"))
+    );
+
+    let host_payload = LobbyPayload::Character(LobbyCharacter { index: 2 });
+    let guest_payload = LobbyPayload::Save(LobbySave { save: Some(3) });
+    host.send_lobby(host_payload);
+    guest.send_lobby(guest_payload);
+
+    let mut host_inbox = Vec::new();
+    let mut guest_inbox = Vec::new();
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_inbox.extend(host.take_lobby_inbox());
+        guest_inbox.extend(guest.take_lobby_inbox());
+        host_inbox.contains(&guest_payload) && guest_inbox.contains(&host_payload)
+    }));
+
+    let mut host_game = Game::attach(host.port());
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_game.poll();
+        host.status().game_linked
+    }));
+    let direct_note = Msg::Note("from-launcher".to_owned());
+    host.send_to_game(&direct_note);
+    assert!(wait_until(WAIT_LIMIT, || {
+        host_game.poll();
+        host_game.got(&direct_note) == 1
+    }));
+
+    guest.stop();
+    assert_eq!(guest.status().state, ConnectionState::Idle);
+    assert!(!guest.status().session_open());
+    assert!(wait_until(WAIT_LIMIT, || {
+        host.status().state == ConnectionState::Hosting && host.status().members.is_empty()
+    }));
 }

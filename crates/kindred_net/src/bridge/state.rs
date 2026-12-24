@@ -5,7 +5,9 @@ use kindred_wire::{
     BuildGate, GameReadiness, LinkPayload, LobbyMessage, LobbyPayload, RejectReason, SessionRules,
 };
 
-use crate::bridge::{ConnectionState, LinkStatus, MemberStatus, TransportFactory};
+use crate::bridge::{
+    BackgroundBridge, ConnectionState, LinkStatus, MemberStatus, TransportFactory,
+};
 use crate::{
     Invite, LinkProgress, LocalLinkTransport, NetError, PeerId, ProgressBoard, Role, Session,
     SessionConfig, Transport,
@@ -201,6 +203,13 @@ impl<M: BridgeGame> Bridge<M> {
         self.log_progress();
         self.give_up_on_a_silent_host(now);
         self.refresh_path_info(now);
+    }
+
+    pub fn into_background(self) -> Result<BackgroundBridge<M>, String>
+    where
+        M: Send + 'static,
+    {
+        BackgroundBridge::spawn(self)
     }
 
     fn new_session(&mut self, role: Role) -> Result<RemoteSession<M>, String> {

@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use eframe::egui;
 use kindred_launcher_core::LauncherScale;
 
@@ -16,6 +18,7 @@ pub struct LauncherApp<S: Session> {
     applied_scale: LauncherScale,
     window_resize_pending: bool,
     pair_parent: Option<u32>,
+    started_at: Instant,
 }
 
 impl<S: Session> LauncherApp<S> {
@@ -46,7 +49,18 @@ impl<S: Session> LauncherApp<S> {
             applied_scale,
             window_resize_pending: false,
             pair_parent,
+            started_at: Instant::now(),
         }
+    }
+
+    fn step_logic(&mut self, ctx: &egui::Context) {
+        self.close_when_the_pair_host_is_gone(ctx);
+        // egui freezes input().time during LogicOnly passes while occluded or minimized, so use
+        // wall-clock elapsed time to keep game polling and session timers advancing.
+        let now = self.started_at.elapsed().as_secs_f64();
+        self.launcher.tick(now, ctx);
+        ctx.request_repaint_after(Duration::from_millis(EVENT_REPAINT_MILLIS));
+        S::frame(&mut self.launcher, &mut self.forms, now);
     }
 
     fn close_when_the_pair_host_is_gone(&mut self, ctx: &egui::Context) {
@@ -100,14 +114,12 @@ impl<S: Session> LauncherApp<S> {
 }
 
 impl<S: Session> eframe::App for LauncherApp<S> {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.step_logic(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.follow_the_scale(ui.ctx());
-        self.close_when_the_pair_host_is_gone(ui.ctx());
-        let now = ui.input(|input| input.time);
-        self.launcher.tick(now, ui.ctx());
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(EVENT_REPAINT_MILLIS));
-        S::frame(&mut self.launcher, &mut self.forms, now);
         draw(ui, &mut self.launcher, &mut self.forms);
     }
 
